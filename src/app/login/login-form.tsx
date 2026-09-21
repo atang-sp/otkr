@@ -6,8 +6,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { login } from "@/app/auth/actions";
 
-export function LoginForm() {
-  const [error, setError] = useState<string | null>(null);
+interface LoginFormProps {
+  redirectUrl?: string;
+  initialError?: string;
+}
+
+export function LoginForm({ redirectUrl = "/", initialError }: LoginFormProps) {
+  const [error, setError] = useState<string | null>(initialError || null);
   const [isPending, startTransition] = useTransition();
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -23,6 +28,8 @@ export function LoginForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
+      <input type="hidden" name="redirect" value={redirectUrl} />
+
       <div className="space-y-1.5">
         <Label htmlFor="email">Email</Label>
         <Input

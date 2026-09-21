@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Card,
   CardContent,
@@ -39,12 +40,12 @@ export default function RegisterPage({
 
         <p className="text-center text-sm text-muted-foreground mt-4">
           Already have an account?{" "}
-          <a
+          <Link
             href="/login"
             className="text-rose-400 hover:text-rose-300 underline underline-offset-4"
           >
             Sign in
-          </a>
+          </Link>
         </p>
       </div>
     </div>

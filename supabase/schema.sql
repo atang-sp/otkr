@@ -25,13 +25,31 @@ RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER SET search_path = public
 AS $$
+DECLARE
+  desired_username TEXT;
+  final_username TEXT;
 BEGIN
-  INSERT INTO public.profiles (id, username)
+  desired_username := NULLIF(TRIM(NEW.raw_user_meta_data->>'username'), '');
+  IF desired_username IS NULL THEN
+    desired_username := SPLIT_PART(NEW.email, '@', 1);
+  END IF;
+
+  -- 避免重名冲突
+  final_username := desired_username;
+  IF EXISTS (SELECT 1 FROM public.profiles WHERE username = final_username) THEN
+    final_username := desired_username || '_' || SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 4);
+  END IF;
+
+  INSERT INTO public.profiles (id, username, invited_by)
   VALUES (
     NEW.id,
-    -- 默认用邮件前缀作为用户名，用户可以后续修改
-    SPLIT_PART(NEW.email, '@', 1)
-  );
+    final_username,
+    NULLIF(NEW.raw_user_meta_data->>'invited_by', '')::UUID
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET username = EXCLUDED.username,
+        invited_by = COALESCE(EXCLUDED.invited_by, public.profiles.invited_by);
+
   RETURN NEW;
 END;
 $$;
@@ -46,7 +64,7 @@ CREATE TRIGGER on_auth_user_created
 CREATE TABLE public.invites (
   id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   code          TEXT UNIQUE NOT NULL,          -- 8位随机邀请码
-  created_by    UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  created_by    UUID REFERENCES public.profiles(id) ON DELETE CASCADE, -- 种子码可为 NULL
   used_by       UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   used_at       TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -58,6 +76,21 @@ RETURNS TEXT
 LANGUAGE sql
 AS $$
   SELECT UPPER(SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 8));
+$$;
+
+-- 校验邀请码是否有效函数（未登录用户可用）
+CREATE OR REPLACE FUNCTION public.check_invite_code(code_input TEXT)
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = public
+AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.invites
+    WHERE code = UPPER(TRIM(code_input))
+      AND used_by IS NULL
+  );
+END;
 $$;
 
 -- ============================================================
@@ -143,7 +176,7 @@ CREATE POLICY "Users can delete own posts"
   ON public.posts FOR DELETE
   TO authenticated USING (auth.uid() = author_id);
 
--- Invites: 只能查看和创建自己的邀请码
+-- Invites: 只能查看和创建自己的邀请码；允许公开核验未被使用的邀请码
 ALTER TABLE public.invites ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Users can view own invites"
   ON public.invites FOR SELECT
@@ -151,6 +184,15 @@ CREATE POLICY "Users can view own invites"
 CREATE POLICY "Users can create invites"
   ON public.invites FOR INSERT
   TO authenticated WITH CHECK (auth.uid() = created_by);
+CREATE POLICY "Allow public to verify unused invites"
+  ON public.invites FOR SELECT
+  TO anon, authenticated
+  USING (used_by IS NULL);
+CREATE POLICY "Users can claim unused invite"
+  ON public.invites FOR UPDATE
+  TO authenticated
+  USING (used_by IS NULL)
+  WITH CHECK (used_by = auth.uid());
 
 -- Likes: 所有登录用户可读，只能操作自己的点赞
 ALTER TABLE public.likes ENABLE ROW LEVEL SECURITY;

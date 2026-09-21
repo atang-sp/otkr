@@ -33,14 +33,16 @@ export type Database = {
           avatar_url?: string | null;
           bio?: string | null;
           is_premium?: boolean;
+          invited_by?: string | null;
         };
+        Relationships: [];
       };
 
       invites: {
         Row: {
           id: string;
           code: string;
-          created_by: string;
+          created_by: string | null;
           used_by: string | null;
           used_at: string | null;
           created_at: string;
@@ -48,7 +50,7 @@ export type Database = {
         Insert: {
           id?: string;
           code: string;
-          created_by: string;
+          created_by?: string | null;
           used_by?: string | null;
           used_at?: string | null;
           created_at?: string;
@@ -57,6 +59,7 @@ export type Database = {
           used_by?: string | null;
           used_at?: string | null;
         };
+        Relationships: [];
       };
 
       posts: {
@@ -89,6 +92,7 @@ export type Database = {
           tags?: string[];
           is_nsfw?: boolean;
         };
+        Relationships: [];
       };
 
       likes: {
@@ -103,6 +107,7 @@ export type Database = {
           created_at?: string;
         };
         Update: Record<string, never>;
+        Relationships: [];
       };
 
       follows: {
@@ -117,7 +122,20 @@ export type Database = {
           created_at?: string;
         };
         Update: Record<string, never>;
+        Relationships: [];
       };
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      [_ in never]: never;
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
     };
   };
 };
