@@ -1,0 +1,135 @@
+/**
+ * OTKr 数据库类型定义
+ * 与 supabase/schema.sql 中的表结构一一对应
+ * 
+ * 后续可通过 `npx supabase gen types typescript` 自动从真实 DB 生成，
+ * 目前为手动维护版本。
+ */
+
+export type Database = {
+  public: {
+    Tables: {
+      profiles: {
+        Row: {
+          id: string;
+          username: string;
+          avatar_url: string | null;
+          bio: string | null;
+          is_premium: boolean;
+          invited_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          username: string;
+          avatar_url?: string | null;
+          bio?: string | null;
+          is_premium?: boolean;
+          invited_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          username?: string;
+          avatar_url?: string | null;
+          bio?: string | null;
+          is_premium?: boolean;
+        };
+      };
+
+      invites: {
+        Row: {
+          id: string;
+          code: string;
+          created_by: string;
+          used_by: string | null;
+          used_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          created_by: string;
+          used_by?: string | null;
+          used_at?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          used_by?: string | null;
+          used_at?: string | null;
+        };
+      };
+
+      posts: {
+        Row: {
+          id: string;
+          author_id: string;
+          image_url: string;
+          caption: string | null;
+          tags: string[];
+          width: number | null;
+          height: number | null;
+          is_nsfw: boolean;
+          likes_count: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          author_id: string;
+          image_url: string;
+          caption?: string | null;
+          tags?: string[];
+          width?: number | null;
+          height?: number | null;
+          is_nsfw?: boolean;
+          likes_count?: number;
+          created_at?: string;
+        };
+        Update: {
+          caption?: string | null;
+          tags?: string[];
+          is_nsfw?: boolean;
+        };
+      };
+
+      likes: {
+        Row: {
+          post_id: string;
+          user_id: string;
+          created_at: string;
+        };
+        Insert: {
+          post_id: string;
+          user_id: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+      };
+
+      follows: {
+        Row: {
+          follower_id: string;
+          following_id: string;
+          created_at: string;
+        };
+        Insert: {
+          follower_id: string;
+          following_id: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+      };
+    };
+  };
+};
+
+// ----------- 常用的便捷类型别名 -----------
+export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
+export type Post    = Database["public"]["Tables"]["posts"]["Row"];
+export type Invite  = Database["public"]["Tables"]["invites"]["Row"];
+export type Like    = Database["public"]["Tables"]["likes"]["Row"];
+export type Follow  = Database["public"]["Tables"]["follows"]["Row"];
+
+// 带作者信息的 Post（join 查询用）
+export type PostWithAuthor = Post & {
+  profiles: Pick<Profile, "username" | "avatar_url">;
+};
