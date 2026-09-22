@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import Masonry from "react-masonry-css";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Sparkles, Plus, Image as ImageIcon } from "lucide-react";
+import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleLike } from "@/app/actions/like";
 import type { PostWithAuthor } from "@/lib/supabase/types";
@@ -143,7 +143,7 @@ export function MasonryFeed({
   );
 }
 
-function PostCard({
+export function PostCard({
   post,
   initiallyLiked,
   currentUserId,
@@ -158,6 +158,20 @@ function PostCard({
   const [isLiked, setIsLiked] = useState(initiallyLiked);
   const [likesCount, setLikesCount] = useState(post.likes_count || 0);
   const [isPending, startTransition] = useTransition();
+
+  // NSFW state
+  const [isRevealed, setIsRevealed] = useState(false);
+
+  useEffect(() => {
+    const checkPref = () => {
+      const pref = localStorage.getItem("nsfw_preference");
+      if (pref === "show_all") setIsRevealed(true);
+      else setIsRevealed(false);
+    };
+    checkPref();
+    window.addEventListener("nsfw_preference_changed", checkPref);
+    return () => window.removeEventListener("nsfw_preference_changed", checkPref);
+  }, []);
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
@@ -191,24 +205,47 @@ function PostCard({
   return (
     <div className="mb-3 group relative rounded-xl overflow-hidden bg-card border border-border/50 hover:border-border transition-all duration-200 shadow-sm flex flex-col">
       {/* Image container */}
-      <div className="relative w-full bg-stone-900/60 overflow-hidden">
+      <Link
+        href={`/post/${post.id}`}
+        className="relative w-full bg-stone-900/60 overflow-hidden block"
+      >
         <Image
           src={post.image_url}
           alt={post.caption || `Post by ${authorName}`}
           width={post.width || 600}
           height={post.height || 800}
-          className="w-full h-auto object-cover group-hover:scale-[1.015] transition-transform duration-300"
+          className={cn(
+            "w-full h-auto object-cover group-hover:scale-[1.015] transition-all duration-500",
+            post.is_nsfw && !isRevealed ? "blur-xl scale-110" : ""
+          )}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           loading="lazy"
         />
 
-        {/* NSFW Badge */}
+        {/* NSFW Overlay & Badge */}
         {post.is_nsfw && (
-          <div className="absolute top-2.5 right-2.5 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-md text-[10px] font-mono font-medium text-stone-300 border border-white/10">
-            18+
-          </div>
+          <>
+            {!isRevealed && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/40 text-white gap-2 pointer-events-none">
+                <div className="w-10 h-10 rounded-full bg-black/60 flex items-center justify-center backdrop-blur-sm pointer-events-auto transition-transform hover:scale-110"
+                     onClick={(e) => {
+                       e.preventDefault();
+                       e.stopPropagation();
+                       setIsRevealed(true);
+                     }}>
+                  <EyeOff className="w-5 h-5" />
+                </div>
+                <span className="text-xs font-medium tracking-wide uppercase shadow-black drop-shadow-md">
+                  Click to Reveal
+                </span>
+              </div>
+            )}
+            <div className="absolute top-2.5 right-2.5 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-md text-[10px] font-mono font-medium text-stone-300 border border-white/10 z-20">
+              18+
+            </div>
+          </>
         )}
-      </div>
+      </Link>
 
       {/* Post Metadata Card Footer */}
       <div className="p-3 space-y-2">

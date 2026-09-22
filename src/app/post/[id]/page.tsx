@@ -1,0 +1,158 @@
+import { notFound } from "next/navigation";
+import Image from "next/image";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { PostActions } from "./post-actions";
+import { Comments } from "./comments";
+import type { PostWithAuthor } from "@/lib/supabase/types";
+
+export const dynamic = "force-dynamic";
+
+interface PostPageProps {
+  params: Promise<{ id: string }>;
+}
+
+export default async function PostPage({ params }: PostPageProps) {
+  const { id } = await params;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const { data: rawPost } = await supabase
+    .from("posts")
+    .select(
+      `
+      *,
+      profiles:author_id (username, avatar_url)
+    `
+    )
+    .eq("id", id)
+    .maybeSingle();
+
+  if (!rawPost) {
+    notFound();
+  }
+
+  const { data: rawComments } = await supabase
+    .from("comments")
+    .select(
+      `
+      *,
+      profiles:author_id (username, avatar_url)
+    `
+    )
+    .eq("post_id", id)
+    .order("created_at", { ascending: true });
+
+  const post = rawPost as unknown as PostWithAuthor;
+  const comments = (rawComments || []) as any[];
+  const isOwner = user?.id === post.author_id;
+
+  let isLiked = false;
+  if (user) {
+    const { data: like } = await supabase
+      .from("likes")
+      .select("post_id")
+      .eq("post_id", post.id)
+      .eq("user_id", user.id)
+      .maybeSingle();
+    isLiked = !!like;
+  }
+
+  const publishDate = new Date(post.created_at).toLocaleString("en-US", {
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+
+  const authorName = post.profiles?.username || "anonymous";
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+      <div className="flex flex-col lg:flex-row gap-8 items-start">
+        {/* Image Section - Takes up more space */}
+        <div className="w-full lg:w-2/3 bg-stone-950 rounded-2xl overflow-hidden shadow-xl border border-border/20 flex items-center justify-center">
+          <Image
+            src={post.image_url}
+            alt={post.caption || "Post Image"}
+            width={post.width || 1200}
+            height={post.height || 1600}
+            className="w-full h-auto max-h-[85vh] object-contain"
+            priority
+          />
+        </div>
+
+        {/* Details Section */}
+        <div className="w-full lg:w-1/3 flex flex-col gap-6 sticky top-20">
+          <div className="flex items-center justify-between">
+            <Link
+              href={`/profile/${authorName}`}
+              className="flex items-center gap-3 group"
+            >
+              {post.profiles?.avatar_url ? (
+                <Image
+                  src={post.profiles.avatar_url}
+                  alt={authorName}
+                  width={48}
+                  height={48}
+                  className="w-12 h-12 rounded-full object-cover border border-border/50 group-hover:border-rose-400 transition-colors"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center font-bold text-lg border border-border/50 group-hover:border-rose-400 transition-colors">
+                  {authorName.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <div>
+                <div className="font-bold text-foreground group-hover:text-rose-400 transition-colors">
+                  {authorName}
+                </div>
+                <div className="text-xs text-muted-foreground">{publishDate}</div>
+              </div>
+            </Link>
+
+            <PostActions
+              postId={post.id}
+              isOwner={isOwner}
+              initialLikesCount={post.likes_count}
+              initialIsLiked={isLiked}
+              currentUserId={user?.id}
+            />
+          </div>
+
+          <hr className="border-border/40" />
+
+          {post.caption && (
+            <div className="text-foreground/90 whitespace-pre-wrap leading-relaxed text-sm">
+              {post.caption}
+            </div>
+          )}
+
+          {post.tags && post.tags.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-2">
+              {post.tags.map((tag) => (
+                <Link
+                  key={tag}
+                  href={`/?tag=${tag}`}
+                  className="px-3 py-1.5 rounded-full bg-muted/50 text-rose-400/90 text-xs font-mono hover:bg-muted hover:text-rose-300 transition-colors"
+                >
+                  #{tag}
+                </Link>
+              ))}
+            </div>
+          )}
+
+          <hr className="border-border/40" />
+
+          <Comments
+            postId={post.id}
+            initialComments={comments}
+            currentUserId={user?.id}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

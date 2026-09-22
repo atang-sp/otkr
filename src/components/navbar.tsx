@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { logout } from "@/app/auth/actions";
+import { NsfwToggle } from "@/components/nsfw-toggle";
 
 export async function Navbar() {
   const supabase = await createClient();
@@ -39,6 +40,9 @@ export async function Navbar() {
             <Link href="/following" className="hover:text-foreground transition-colors">
               Following
             </Link>
+            <Link href="/invites" className="hover:text-foreground transition-colors">
+              Invites
+            </Link>
             <Link href="/upload" className="hover:text-foreground transition-colors">
               + Post
             </Link>
@@ -47,6 +51,7 @@ export async function Navbar() {
 
         {/* Auth area */}
         <div className="flex items-center gap-2">
+          <NsfwToggle />
           {user ? (
             <>
               <Link

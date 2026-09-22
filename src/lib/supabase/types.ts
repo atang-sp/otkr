@@ -124,6 +124,27 @@ export type Database = {
         Update: Record<string, never>;
         Relationships: [];
       };
+
+      comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          author_id: string;
+          content: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          post_id: string;
+          author_id: string;
+          content: string;
+          created_at?: string;
+        };
+        Update: {
+          content?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -146,8 +167,14 @@ export type Post    = Database["public"]["Tables"]["posts"]["Row"];
 export type Invite  = Database["public"]["Tables"]["invites"]["Row"];
 export type Like    = Database["public"]["Tables"]["likes"]["Row"];
 export type Follow  = Database["public"]["Tables"]["follows"]["Row"];
+export type Comment = Database["public"]["Tables"]["comments"]["Row"];
 
 // 带作者信息的 Post（join 查询用）
 export type PostWithAuthor = Post & {
+  profiles: Pick<Profile, "username" | "avatar_url"> | null;
+};
+
+// 带作者信息的 Comment（join 查询用）
+export type CommentWithAuthor = Comment & {
   profiles: Pick<Profile, "username" | "avatar_url"> | null;
 };

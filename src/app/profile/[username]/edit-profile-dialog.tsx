@@ -1,0 +1,102 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { updateProfile } from "./actions";
+import type { Profile } from "@/lib/supabase/types";
+
+export function EditProfileDialog({ profile }: { profile: Profile }) {
+  const [open, setOpen] = useState(false);
+  const [isPending, startTransition] = useTransition();
+  const [error, setError] = useState("");
+
+  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setError("");
+    const formData = new FormData(e.currentTarget);
+
+    startTransition(async () => {
+      const result = await updateProfile(formData);
+      if (result?.error) {
+        setError(result.error);
+      } else {
+        setOpen(false);
+        if (result?.newUsername && result.newUsername !== profile.username) {
+          window.location.href = `/profile/${result.newUsername}`;
+        } else {
+          window.location.reload();
+        }
+      }
+    });
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogTrigger render={<Button variant="outline" />}>
+        Edit Profile
+      </DialogTrigger>
+      <DialogContent className="sm:max-w-[425px]">
+        <form onSubmit={handleSubmit}>
+          <DialogHeader>
+            <DialogTitle>Edit profile</DialogTitle>
+            <DialogDescription>
+              Make changes to your profile here. Click save when you're done.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+              <Label htmlFor="username">Username</Label>
+              <Input
+                id="username"
+                name="username"
+                defaultValue={profile.username}
+                maxLength={30}
+                required
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="bio">Bio</Label>
+              <textarea
+                id="bio"
+                name="bio"
+                className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                defaultValue={profile.bio || ""}
+                maxLength={160}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="avatar">Avatar Image</Label>
+              <Input
+                id="avatar"
+                name="avatar"
+                type="file"
+                accept="image/png, image/jpeg, image/webp"
+              />
+              <p className="text-[10px] text-muted-foreground">
+                Max size 5MB. Leave empty to keep current.
+              </p>
+            </div>
+            {error && (
+              <p className="text-sm text-destructive font-medium">{error}</p>
+            )}
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={isPending}>
+              {isPending ? "Saving..." : "Save changes"}
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
