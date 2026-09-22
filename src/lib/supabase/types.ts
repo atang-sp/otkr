@@ -149,5 +149,5 @@ export type Follow  = Database["public"]["Tables"]["follows"]["Row"];
 
 // 带作者信息的 Post（join 查询用）
 export type PostWithAuthor = Post & {
-  profiles: Pick<Profile, "username" | "avatar_url">;
+  profiles: Pick<Profile, "username" | "avatar_url"> | null;
 };

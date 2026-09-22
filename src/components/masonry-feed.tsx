@@ -1,24 +1,14 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import Masonry from "react-masonry-css";
 import Image from "next/image";
-
-// --------------- Mock data ---------------
-// 用 picsum.photos 作为占位图，后续替换为 Cloudflare R2 的真实图片 URL
-const MOCK_POSTS = [
-  { id: 1, src: "https://picsum.photos/seed/otk1/600/800", alt: "post 1", author: "alice_sp", likes: 42 },
-  { id: 2, src: "https://picsum.photos/seed/otk2/600/400", alt: "post 2", author: "bob_otk", likes: 17 },
-  { id: 3, src: "https://picsum.photos/seed/otk3/600/900", alt: "post 3", author: "carol_dd", likes: 88 },
-  { id: 4, src: "https://picsum.photos/seed/otk4/600/600", alt: "post 4", author: "dave_sp", likes: 31 },
-  { id: 5, src: "https://picsum.photos/seed/otk5/600/750", alt: "post 5", author: "eve_cane", likes: 55 },
-  { id: 6, src: "https://picsum.photos/seed/otk6/600/500", alt: "post 6", author: "frank_m", likes: 22 },
-  { id: 7, src: "https://picsum.photos/seed/otk7/600/850", alt: "post 7", author: "grace_d", likes: 76 },
-  { id: 8, src: "https://picsum.photos/seed/otk8/600/450", alt: "post 8", author: "henry_sp", likes: 14 },
-  { id: 9, src: "https://picsum.photos/seed/otk9/600/700", alt: "post 9", author: "iris_dd", likes: 39 },
-  { id: 10, src: "https://picsum.photos/seed/otk10/600/550", alt: "post 10", author: "jack_otk", likes: 63 },
-  { id: 11, src: "https://picsum.photos/seed/otk11/600/800", alt: "post 11", author: "kate_sp", likes: 91 },
-  { id: 12, src: "https://picsum.photos/seed/otk12/600/650", alt: "post 12", author: "leo_cane", likes: 28 },
-];
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Heart, Sparkles, Plus, Image as ImageIcon } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { toggleLike } from "@/app/actions/like";
+import type { PostWithAuthor } from "@/lib/supabase/types";
 
 // Masonry breakpoints: columns at different viewport widths
 const BREAKPOINTS = {
@@ -30,58 +20,271 @@ const BREAKPOINTS = {
   480: 1,
 };
 
-export function MasonryFeed() {
-  return (
-    <Masonry
-      breakpointCols={BREAKPOINTS}
-      className="flex w-auto -ml-3"
-      columnClassName="pl-3 bg-clip-padding"
-    >
-      {MOCK_POSTS.map((post) => (
-        <PostCard key={post.id} post={post} />
-      ))}
-    </Masonry>
-  );
+interface MasonryFeedProps {
+  initialPosts: PostWithAuthor[];
+  initialLikedPostIds?: string[];
+  currentUserId?: string | null;
 }
 
-function PostCard({ post }: { post: typeof MOCK_POSTS[0] }) {
-  return (
-    <div className="mb-3 group relative rounded-lg overflow-hidden bg-card border border-border/40 cursor-pointer hover:border-rose-500/50 transition-all duration-200">
-      {/* Image */}
-      <div className="relative w-full">
-        <Image
-          src={post.src}
-          alt={post.alt}
-          width={600}
-          height={800}
-          className="w-full h-auto object-cover group-hover:scale-[1.02] transition-transform duration-300"
-          unoptimized // use Next.js image optimization when R2 is connected
-        />
-      </div>
+export function MasonryFeed({
+  initialPosts,
+  initialLikedPostIds = [],
+  currentUserId,
+}: MasonryFeedProps) {
+  const [activeTag, setActiveTag] = useState<string | null>(null);
 
-      {/* Hover overlay */}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-end p-3">
-        <div className="flex items-center justify-between w-full text-white text-sm">
-          <span className="font-medium">@{post.author}</span>
-          <span className="flex items-center gap-1">
-            <HeartIcon />
-            {post.likes}
-          </span>
+  // Extract all unique tags present in posts
+  const availableTags = Array.from(
+    new Set(initialPosts.flatMap((post) => post.tags || []))
+  ).slice(0, 12);
+
+  const filteredPosts = activeTag
+    ? initialPosts.filter((post) => post.tags?.includes(activeTag))
+    : initialPosts;
+
+  const likedSet = new Set(initialLikedPostIds);
+
+  return (
+    <div className="space-y-6">
+      {/* Optional Tag Filter Bar */}
+      {availableTags.length > 0 && (
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-none text-xs">
+          <button
+            type="button"
+            onClick={() => setActiveTag(null)}
+            className={cn(
+              "px-3 py-1.5 rounded-full font-medium transition-colors shrink-0",
+              activeTag === null
+                ? "bg-foreground text-background"
+                : "bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted"
+            )}
+          >
+            All
+          </button>
+          {availableTags.map((tag) => (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => setActiveTag(activeTag === tag ? null : tag)}
+              className={cn(
+                "px-3 py-1.5 rounded-full transition-colors shrink-0 font-mono",
+                activeTag === tag
+                  ? "bg-rose-500 text-white font-medium"
+                  : "bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted"
+              )}
+            >
+              #{tag}
+            </button>
+          ))}
         </div>
-      </div>
+      )}
+
+      {/* Empty State */}
+      {filteredPosts.length === 0 && (
+        <div className="flex flex-col items-center justify-center py-20 px-4 text-center rounded-2xl border border-dashed border-border/70 bg-card/20">
+          <div className="w-14 h-14 rounded-2xl bg-rose-500/10 text-rose-400 flex items-center justify-center mb-4">
+            {activeTag ? <ImageIcon className="w-7 h-7" /> : <Sparkles className="w-7 h-7" />}
+          </div>
+          {activeTag ? (
+            <>
+              <h3 className="text-lg font-semibold text-foreground mb-1">
+                No posts found for #{activeTag}
+              </h3>
+              <p className="text-xs text-muted-foreground mb-4">
+                Try selecting a different tag or view all community posts.
+              </p>
+              <button
+                type="button"
+                onClick={() => setActiveTag(null)}
+                className="text-xs font-medium text-rose-400 hover:text-rose-300 underline underline-offset-4"
+              >
+                Clear tag filter
+              </button>
+            </>
+          ) : (
+            <>
+              <h3 className="text-lg font-semibold text-foreground mb-1">
+                No posts published yet
+              </h3>
+              <p className="text-xs text-muted-foreground max-w-sm mb-6">
+                Be the first member to share authentic spanking or OTK photography and art with the community.
+              </p>
+              <Link
+                href={currentUserId ? "/upload" : "/login?redirect=/upload"}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-sm font-medium transition-colors shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                {currentUserId ? "Publish First Post" : "Sign in to Post"}
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Masonry Grid */}
+      {filteredPosts.length > 0 && (
+        <Masonry
+          breakpointCols={BREAKPOINTS}
+          className="flex w-auto -ml-3"
+          columnClassName="pl-3 bg-clip-padding"
+        >
+          {filteredPosts.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              initiallyLiked={likedSet.has(post.id)}
+              currentUserId={currentUserId}
+              onTagClick={(tag) => setActiveTag(tag)}
+            />
+          ))}
+        </Masonry>
+      )}
     </div>
   );
 }
 
-function HeartIcon() {
+function PostCard({
+  post,
+  initiallyLiked,
+  currentUserId,
+  onTagClick,
+}: {
+  post: PostWithAuthor;
+  initiallyLiked: boolean;
+  currentUserId?: string | null;
+  onTagClick?: (tag: string) => void;
+}) {
+  const router = useRouter();
+  const [isLiked, setIsLiked] = useState(initiallyLiked);
+  const [likesCount, setLikesCount] = useState(post.likes_count || 0);
+  const [isPending, startTransition] = useTransition();
+
+  const authorName = post.profiles?.username || "anonymous";
+  const authorInitial = authorName.charAt(0).toUpperCase();
+
+  function handleLikeClick(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!currentUserId) {
+      router.push(`/login?redirect=/`);
+      return;
+    }
+
+    if (isPending) return;
+
+    // Optimistic UI update
+    const nextLiked = !isLiked;
+    setIsLiked(nextLiked);
+    setLikesCount((prev) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+
+    startTransition(async () => {
+      const result = await toggleLike(post.id);
+      if (!result.success) {
+        // Rollback on server error
+        setIsLiked(!nextLiked);
+        setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+      }
+    });
+  }
+
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      className="w-4 h-4 text-rose-400"
-    >
-      <path d="M11.645 20.91l-.007-.003-.022-.012a15.247 15.247 0 01-.383-.218 25.18 25.18 0 01-4.244-3.17C4.688 15.36 2.25 12.174 2.25 8.25 2.25 5.322 4.714 3 7.688 3A5.5 5.5 0 0112 5.052 5.5 5.5 0 0116.313 3c2.973 0 5.437 2.322 5.437 5.25 0 3.925-2.438 7.111-4.739 9.256a25.175 25.175 0 01-4.244 3.17 15.247 15.247 0 01-.383.219l-.022.012-.007.004-.003.001a.752.752 0 01-.704 0l-.003-.001z" />
-    </svg>
+    <div className="mb-3 group relative rounded-xl overflow-hidden bg-card border border-border/50 hover:border-border transition-all duration-200 shadow-sm flex flex-col">
+      {/* Image container */}
+      <div className="relative w-full bg-stone-900/60 overflow-hidden">
+        <Image
+          src={post.image_url}
+          alt={post.caption || `Post by ${authorName}`}
+          width={post.width || 600}
+          height={post.height || 800}
+          className="w-full h-auto object-cover group-hover:scale-[1.015] transition-transform duration-300"
+          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          loading="lazy"
+        />
+
+        {/* NSFW Badge */}
+        {post.is_nsfw && (
+          <div className="absolute top-2.5 right-2.5 px-1.5 py-0.5 rounded bg-black/60 backdrop-blur-md text-[10px] font-mono font-medium text-stone-300 border border-white/10">
+            18+
+          </div>
+        )}
+      </div>
+
+      {/* Post Metadata Card Footer */}
+      <div className="p-3 space-y-2">
+        {/* Caption */}
+        {post.caption && (
+          <p className="text-xs text-foreground/90 font-medium line-clamp-2 leading-snug">
+            {post.caption}
+          </p>
+        )}
+
+        {/* Tags */}
+        {post.tags && post.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {post.tags.slice(0, 4).map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onTagClick?.(tag);
+                }}
+                className="text-[11px] font-mono text-rose-400/80 hover:text-rose-300 transition-colors"
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* Bottom bar: Author & Like interaction */}
+        <div className="flex items-center justify-between pt-1 border-t border-border/40 text-xs">
+          {/* Author */}
+          <Link
+            href={`/profile/${authorName}`}
+            className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-colors group/author min-w-0"
+          >
+            {post.profiles?.avatar_url ? (
+              <Image
+                src={post.profiles.avatar_url}
+                alt={authorName}
+                width={20}
+                height={20}
+                className="w-5 h-5 rounded-full object-cover"
+              />
+            ) : (
+              <div className="w-5 h-5 rounded-full bg-rose-500/20 text-rose-300 flex items-center justify-center font-bold text-[10px] shrink-0">
+                {authorInitial}
+              </div>
+            )}
+            <span className="truncate font-medium text-[11px]">@{authorName}</span>
+          </Link>
+
+          {/* Interactive Like button */}
+          <button
+            type="button"
+            onClick={handleLikeClick}
+            disabled={isPending}
+            className={cn(
+              "flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors text-xs font-mono",
+              isLiked
+                ? "text-rose-400 bg-rose-500/10 hover:bg-rose-500/20"
+                : "text-muted-foreground hover:text-rose-400 hover:bg-muted/60"
+            )}
+            title={currentUserId ? (isLiked ? "Unlike" : "Like") : "Sign in to like"}
+          >
+            <Heart
+              className={cn(
+                "w-3.5 h-3.5 transition-transform",
+                isLiked ? "fill-rose-500 text-rose-500 scale-110" : ""
+              )}
+            />
+            <span>{likesCount}</span>
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
