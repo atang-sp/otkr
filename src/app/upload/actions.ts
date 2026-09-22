@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { uploadPostImage } from "@/lib/image-service";
 
 export async function createPost(formData: FormData) {
   const supabase = await createClient();
@@ -26,8 +25,9 @@ export async function createPost(formData: FormData) {
     return { error: "Image file size cannot exceed 20MB." };
   }
 
-  if (!file.type.startsWith("image/")) {
-    return { error: "Only valid image files (JPG, PNG, WebP, GIF) are allowed." };
+  const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+  if (!allowedImageTypes.has(file.type)) {
+    return { error: "Only valid JPG, PNG, and WebP images are allowed." };
   }
 
   const caption = String(formData.get("caption") || "").trim();
@@ -49,12 +49,13 @@ export async function createPost(formData: FormData) {
   const isNsfw =
     formData.get("is_nsfw") === "true" || formData.get("is_nsfw") === "on";
 
-  let uploadResult: { imageUrl: string; width: number; height: number };
+  let uploadResult: { originalUrl: string; compressedUrl: string; width: number; height: number };
 
   try {
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
-    uploadResult = await uploadPostImage(supabase, user.id, buffer);
+    const { processAndUploadImage } = await import("@/lib/image-service");
+    uploadResult = await processAndUploadImage(user.id, buffer);
   } catch (err: unknown) {
     console.error("[createPost] Image optimization or upload error:", err);
     return {
@@ -67,7 +68,8 @@ export async function createPost(formData: FormData) {
 
   const { error: insertError } = await supabase.from("posts").insert({
     author_id: user.id,
-    image_url: uploadResult.imageUrl,
+    image_url: uploadResult.originalUrl,
+    compressed_image_url: uploadResult.compressedUrl,
     caption: caption || null,
     tags,
     width: uploadResult.width,
@@ -77,7 +79,14 @@ export async function createPost(formData: FormData) {
 
   if (insertError) {
     console.error("[createPost] Database insert error:", insertError.message);
-    return { error: `Failed to save post: ${insertError.message}` };
+    const { deleteStoredImages } = await import("@/lib/image-service");
+    await deleteStoredImages([
+      uploadResult.originalUrl,
+      uploadResult.compressedUrl,
+    ]).catch((cleanupError: unknown) => {
+      console.error("[createPost] Failed to clean up uploaded images:", cleanupError);
+    });
+    return { error: "Failed to save post. Please try again." };
   }
 
   revalidatePath("/", "layout");

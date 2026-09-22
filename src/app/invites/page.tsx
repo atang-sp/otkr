@@ -4,9 +4,21 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { GenerateInviteButton } from "./generate-invite-button";
 import type { Invite, Profile } from "@/lib/supabase/types";
-import { Ticket, Users, GitMerge } from "lucide-react";
+import { Ticket, GitMerge } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+type RelatedProfile = Pick<Profile, "username" | "avatar_url">;
+type ProfileWithInviter = Profile & {
+  invited_by_profile: RelatedProfile | RelatedProfile[] | null;
+};
+type InviteWithUser = Invite & {
+  used_by_profile: RelatedProfile | RelatedProfile[] | null;
+};
+
+function firstRelated<T>(value: T | T[] | null): T | null {
+  return Array.isArray(value) ? value[0] ?? null : value;
+}
 
 export default async function InvitesPage() {
   const supabase = await createClient();
@@ -25,7 +37,13 @@ export default async function InvitesPage() {
     .eq("id", user.id)
     .single();
 
-  const profile = rawProfile as any;
+  const profileData = rawProfile as unknown as ProfileWithInviter | null;
+  const profile = profileData
+    ? {
+        ...profileData,
+        invited_by_profile: firstRelated(profileData.invited_by_profile),
+      }
+    : null;
 
   // Get invites created by current user
   const { data: rawInvites } = await supabase
@@ -34,9 +52,11 @@ export default async function InvitesPage() {
     .eq("created_by", user.id)
     .order("created_at", { ascending: false });
 
-  const invites = (rawInvites || []) as unknown as (Invite & {
-    used_by_profile: Pick<Profile, "username" | "avatar_url"> | null;
-  })[];
+  const inviteRows = (rawInvites || []) as unknown as InviteWithUser[];
+  const invites = inviteRows.map((invite) => ({
+    ...invite,
+    used_by_profile: firstRelated(invite.used_by_profile),
+  }));
 
   const unusedInvites = invites.filter((i) => !i.used_by);
   const usedInvites = invites.filter((i) => i.used_by);
@@ -212,7 +232,7 @@ export default async function InvitesPage() {
                 </div>
               ) : (
                 <div className="text-sm text-muted-foreground p-3 border border-dashed border-border/50 rounded-lg">
-                  You haven't invited anyone yet.
+                  You haven&apos;t invited anyone yet.
                 </div>
               )}
             </div>

@@ -15,6 +15,7 @@ CREATE TABLE public.profiles (
   avatar_url    TEXT,
   bio           TEXT,
   is_premium    BOOLEAN NOT NULL DEFAULT FALSE,
+  is_banned     BOOLEAN NOT NULL DEFAULT FALSE,
   invited_by    UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -28,7 +29,33 @@ AS $$
 DECLARE
   desired_username TEXT;
   final_username TEXT;
+  passed_invite_code TEXT;
+  valid_invite RECORD;
 BEGIN
+  passed_invite_code := NULLIF(TRIM(NEW.raw_user_meta_data->>'invite_code'), '');
+
+  -- 严格邀请制：除了特定的管理员后门，其余必须有邀请码
+  -- 此处假设所有正常注册必须带有 invite_code
+  IF passed_invite_code IS NULL THEN
+    RAISE EXCEPTION 'Invite code is required to register.';
+  END IF;
+
+  -- 验证邀请码并锁定行
+  SELECT invite.* INTO valid_invite FROM public.invites invite
+  WHERE invite.code = UPPER(passed_invite_code)
+    AND invite.used_by IS NULL
+    AND (
+      invite.created_by IS NULL OR EXISTS (
+        SELECT 1 FROM public.profiles inviter
+        WHERE inviter.id = invite.created_by AND inviter.is_banned = FALSE
+      )
+    )
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Invalid or already used invite code.';
+  END IF;
+
   desired_username := NULLIF(TRIM(NEW.raw_user_meta_data->>'username'), '');
   IF desired_username IS NULL THEN
     desired_username := SPLIT_PART(NEW.email, '@', 1);
@@ -40,15 +67,21 @@ BEGIN
     final_username := desired_username || '_' || SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 4);
   END IF;
 
+  -- 创建 Profile
   INSERT INTO public.profiles (id, username, invited_by)
   VALUES (
     NEW.id,
     final_username,
-    NULLIF(NEW.raw_user_meta_data->>'invited_by', '')::UUID
+    valid_invite.created_by
   )
   ON CONFLICT (id) DO UPDATE
     SET username = EXCLUDED.username,
         invited_by = COALESCE(EXCLUDED.invited_by, public.profiles.invited_by);
+
+  -- 核销邀请码
+  UPDATE public.invites
+  SET used_by = NEW.id, used_at = NOW()
+  WHERE id = valid_invite.id;
 
   RETURN NEW;
 END;
@@ -63,20 +96,66 @@ CREATE TRIGGER on_auth_user_created
 -- ============================================================
 CREATE TABLE public.invites (
   id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  code          TEXT UNIQUE NOT NULL,          -- 8位随机邀请码
+  code          TEXT UNIQUE NOT NULL,          -- 高熵随机邀请码
   created_by    UUID REFERENCES public.profiles(id) ON DELETE CASCADE, -- 种子码可为 NULL
   used_by       UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   used_at       TIMESTAMPTZ,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 生成随机 8 位邀请码的函数
+-- 生成随机 12 位邀请码的函数
 CREATE OR REPLACE FUNCTION public.generate_invite_code()
 RETURNS TEXT
 LANGUAGE sql
 AS $$
-  SELECT UPPER(SUBSTRING(MD5(RANDOM()::TEXT) FROM 1 FOR 8));
+  SELECT UPPER(SUBSTRING(MD5(RANDOM()::TEXT || CLOCK_TIMESTAMP()::TEXT) FROM 1 FOR 12));
 $$;
+
+-- 原子化检查配额并创建邀请码，防止并发请求绕过上限。
+CREATE OR REPLACE FUNCTION public.create_invite_code()
+RETURNS TEXT
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = public
+AS $$
+DECLARE
+  current_user_id UUID := auth.uid();
+  new_code TEXT;
+BEGIN
+  IF current_user_id IS NULL THEN
+    RAISE EXCEPTION 'Authentication required.';
+  END IF;
+
+  PERFORM pg_advisory_xact_lock(hashtext(current_user_id::TEXT));
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.profiles
+    WHERE id = current_user_id AND is_banned = FALSE
+  ) THEN
+    RAISE EXCEPTION 'This account has been suspended.';
+  END IF;
+
+  IF (
+    SELECT COUNT(*) FROM public.invites
+    WHERE created_by = current_user_id AND used_by IS NULL
+  ) >= 3 THEN
+    RAISE EXCEPTION 'You already have 3 unused invite codes.';
+  END IF;
+
+  LOOP
+    new_code := public.generate_invite_code();
+    BEGIN
+      INSERT INTO public.invites (code, created_by)
+      VALUES (new_code, current_user_id);
+      RETURN new_code;
+    EXCEPTION WHEN unique_violation THEN
+      -- Generate another code on the extremely unlikely collision.
+    END;
+  END LOOP;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_invite_code() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.create_invite_code() TO authenticated;
 
 -- 校验邀请码是否有效函数（未登录用户可用）
 CREATE OR REPLACE FUNCTION public.check_invite_code(code_input TEXT)
@@ -89,9 +168,18 @@ BEGIN
     SELECT 1 FROM public.invites
     WHERE code = UPPER(TRIM(code_input))
       AND used_by IS NULL
+      AND (
+        created_by IS NULL OR EXISTS (
+          SELECT 1 FROM public.profiles inviter
+          WHERE inviter.id = invites.created_by AND inviter.is_banned = FALSE
+        )
+      )
   );
 END;
 $$;
+
+REVOKE ALL ON FUNCTION public.check_invite_code(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.check_invite_code(TEXT) TO anon, authenticated;
 
 -- ============================================================
 -- 3. POSTS（图片帖子，核心内容）
@@ -100,6 +188,7 @@ CREATE TABLE public.posts (
   id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   author_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
   image_url     TEXT NOT NULL,                 -- Cloudflare R2 WebP 图片 URL
+  compressed_image_url TEXT,                   -- 低流量标清版
   caption       TEXT,                          -- 可选文字说明
   tags          TEXT[] DEFAULT '{}',           -- 标签数组，如 ['spanking', 'otk', 'paddle']
   width         INTEGER,                       -- 原始宽度（瀑布流布局用）
@@ -151,7 +240,24 @@ CREATE TABLE public.follows (
 );
 
 -- ============================================================
--- 6. ROW LEVEL SECURITY (RLS) — 行级安全策略
+-- 6. COMMENTS
+-- ============================================================
+CREATE TABLE public.comments (
+  id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  post_id       UUID NOT NULL REFERENCES public.posts(id) ON DELETE CASCADE,
+  author_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  content       TEXT NOT NULL CHECK (CHAR_LENGTH(content) BETWEEN 1 AND 500),
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX posts_created_at_idx ON public.posts (created_at DESC);
+CREATE INDEX comments_post_created_at_idx ON public.comments (post_id, created_at);
+CREATE INDEX likes_user_id_idx ON public.likes (user_id);
+CREATE INDEX follows_follower_id_idx ON public.follows (follower_id);
+CREATE INDEX profiles_invited_by_idx ON public.profiles (invited_by);
+
+-- ============================================================
+-- 7. ROW LEVEL SECURITY (RLS) — 行级安全策略
 --    确保用户只能读写自己有权限的数据
 -- ============================================================
 
@@ -159,22 +265,42 @@ CREATE TABLE public.follows (
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Profiles are viewable by authenticated users"
   ON public.profiles FOR SELECT
-  TO authenticated USING (TRUE);
+  TO anon, authenticated USING (TRUE);
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE
-  TO authenticated USING (auth.uid() = id);
+  TO authenticated USING (
+    auth.uid() = id AND is_banned = FALSE
+  ) WITH CHECK (
+    auth.uid() = id AND is_banned = FALSE
+  );
+
+-- 普通用户不能通过 REST API 修改会员、封禁或邀请链字段。
+REVOKE UPDATE ON public.profiles FROM authenticated;
+GRANT UPDATE (username, avatar_url, bio) ON public.profiles TO authenticated;
 
 -- Posts: 所有登录用户可读，只能删除自己的帖子
 ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Posts are viewable by authenticated users"
   ON public.posts FOR SELECT
-  TO authenticated USING (TRUE);
+  TO anon, authenticated USING (TRUE);
 CREATE POLICY "Users can insert own posts"
   ON public.posts FOR INSERT
-  TO authenticated WITH CHECK (auth.uid() = author_id);
+  TO authenticated WITH CHECK (
+    auth.uid() = author_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  );
 CREATE POLICY "Users can delete own posts"
   ON public.posts FOR DELETE
-  TO authenticated USING (auth.uid() = author_id);
+  TO authenticated USING (
+    auth.uid() = author_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  );
 
 -- Invites: 只能查看和创建自己的邀请码；允许公开核验未被使用的邀请码
 ALTER TABLE public.invites ENABLE ROW LEVEL SECURITY;
@@ -183,16 +309,13 @@ CREATE POLICY "Users can view own invites"
   TO authenticated USING (auth.uid() = created_by);
 CREATE POLICY "Users can create invites"
   ON public.invites FOR INSERT
-  TO authenticated WITH CHECK (auth.uid() = created_by);
-CREATE POLICY "Allow public to verify unused invites"
-  ON public.invites FOR SELECT
-  TO anon, authenticated
-  USING (used_by IS NULL);
-CREATE POLICY "Users can claim unused invite"
-  ON public.invites FOR UPDATE
-  TO authenticated
-  USING (used_by IS NULL)
-  WITH CHECK (used_by = auth.uid());
+  TO authenticated WITH CHECK (
+    auth.uid() = created_by
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  );
 
 -- Likes: 所有登录用户可读，只能操作自己的点赞
 ALTER TABLE public.likes ENABLE ROW LEVEL SECURITY;
@@ -201,7 +324,19 @@ CREATE POLICY "Likes are viewable by authenticated users"
   TO authenticated USING (TRUE);
 CREATE POLICY "Users can manage own likes"
   ON public.likes FOR ALL
-  TO authenticated USING (auth.uid() = user_id);
+  TO authenticated USING (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  ) WITH CHECK (
+    auth.uid() = user_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  );
 
 -- Follows: 公开可读，只能操作自己的关注
 ALTER TABLE public.follows ENABLE ROW LEVEL SECURITY;
@@ -210,4 +345,64 @@ CREATE POLICY "Follows are viewable by authenticated users"
   TO authenticated USING (TRUE);
 CREATE POLICY "Users can manage own follows"
   ON public.follows FOR ALL
-  TO authenticated USING (auth.uid() = follower_id);
+  TO authenticated USING (
+    auth.uid() = follower_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  ) WITH CHECK (
+    auth.uid() = follower_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  );
+
+ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Comments are viewable by everyone"
+  ON public.comments FOR SELECT
+  TO anon, authenticated USING (TRUE);
+CREATE POLICY "Users can insert own comments"
+  ON public.comments FOR INSERT
+  TO authenticated WITH CHECK (
+    auth.uid() = author_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  );
+CREATE POLICY "Users can delete own comments"
+  ON public.comments FOR DELETE
+  TO authenticated USING (
+    auth.uid() = author_id
+    AND EXISTS (
+      SELECT 1 FROM public.profiles
+      WHERE id = auth.uid() AND is_banned = FALSE
+    )
+  );
+
+-- ============================================================
+-- 8. ADMIN FUNCTIONS (连坐封禁 - Chained Ban)
+-- ============================================================
+CREATE OR REPLACE FUNCTION public.ban_user_and_downstream(target_user_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER SET search_path = public
+AS $$
+BEGIN
+  -- 使用 CTE 递归查找所有下线
+  WITH RECURSIVE downstream AS (
+    SELECT id FROM public.profiles WHERE id = target_user_id
+    UNION
+    SELECT p.id FROM public.profiles p
+    INNER JOIN downstream d ON p.invited_by = d.id
+  )
+  UPDATE public.profiles
+  SET is_banned = TRUE
+  WHERE id IN (SELECT id FROM downstream);
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.ban_user_and_downstream(UUID) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.ban_user_and_downstream(UUID) TO service_role;

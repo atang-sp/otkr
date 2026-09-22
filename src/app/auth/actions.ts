@@ -52,6 +52,21 @@ export async function login(formData: FormData) {
       return { error: error.message };
     }
 
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (user) {
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("is_banned")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (profile?.is_banned) {
+        await supabase.auth.signOut();
+        return { error: "This account has been suspended." };
+      }
+    }
+
     revalidatePath("/", "layout");
     redirect(redirectTo);
   } catch (err: unknown) {
@@ -82,11 +97,9 @@ export async function validateInviteCode(
 
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("invites")
-    .select("id, used_by")
-    .eq("code", normalizedCode)
-    .maybeSingle();
+  const { data, error } = await supabase.rpc("check_invite_code", {
+    code_input: normalizedCode,
+  });
 
   if (error) {
     console.error("[auth.validateInviteCode] query error:", error.message);
@@ -94,11 +107,7 @@ export async function validateInviteCode(
   }
 
   if (!data) {
-    return { valid: false, error: "Invite code not found." };
-  }
-
-  if (data.used_by) {
-    return { valid: false, error: "This invite code has already been used." };
+    return { valid: false, error: "Invite code is invalid or has already been used." };
   }
 
   return { valid: true };
@@ -133,18 +142,14 @@ export async function register(formData: FormData) {
     return { error: "Password must be at least 8 characters long." };
   }
 
-  // 1. 再次验证邀请码（防止并发抢用）
-  const { data: invite, error: inviteError } = await supabase
-    .from("invites")
-    .select("id, created_by, used_by")
-    .eq("code", code)
-    .maybeSingle();
+  // 1. 快速校验用户输入；真正的并发校验和核销在数据库触发器内完成。
+  const { data: isInviteValid, error: inviteError } = await supabase.rpc(
+    "check_invite_code",
+    { code_input: code }
+  );
 
-  if (inviteError || !invite) {
-    return { error: "Invalid invite code." };
-  }
-  if (invite.used_by) {
-    return { error: "This invite code has already been used." };
+  if (inviteError || !isInviteValid) {
+    return { error: "Invite code is invalid or has already been used." };
   }
 
   // 2. 检查用户名是否已被占用
@@ -165,7 +170,6 @@ export async function register(formData: FormData) {
     options: {
       data: {
         username,
-        invited_by: invite.created_by,
         invite_code: code,
       },
     },
@@ -183,30 +187,11 @@ export async function register(formData: FormData) {
     };
   }
 
-  const userId = authData.user.id;
-
-  // 4. 更新 profile（trigger 已自动创建行，补充用户名和 invited_by）
-  const { error: profileError } = await supabase
-    .from("profiles")
-    .update({
-      username,
-      invited_by: invite.created_by,
-    })
-    .eq("id", userId);
-
-  if (profileError) {
-    console.error("[auth.register] profile update error:", profileError.message);
-  }
-
-  // 5. 标记邀请码为已使用
-  const { error: inviteUpdateError } = await supabase
-    .from("invites")
-    .update({ used_by: userId, used_at: new Date().toISOString() })
-    .eq("id", invite.id);
-
-  if (inviteUpdateError) {
-    console.error("[auth.register] invite update error:", inviteUpdateError.message);
-  }
+  // 由于数据库配置了 handle_new_user 触发器，
+  // user 在 auth.users 表中创建后，将由触发器自动：
+  // 1. 创建 public.profiles 行 (包含 username, invited_by)
+  // 2. 将 public.invites 表中对应的 invite_code 标记为已使用
+  // 我们不需要在此处重复调用 update。
 
   // 若需要邮箱确认（session 为空）
   if (!authData.session) {

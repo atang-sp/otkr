@@ -47,9 +47,14 @@ export function PostActions({
     });
   };
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(window.location.href);
-    alert("Link copied to clipboard!");
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      alert("Link copied to clipboard!");
+    } catch (error) {
+      console.error("Failed to copy link", error);
+      alert("Could not copy the link. Please copy it from the address bar.");
+    }
   };
 
   const handleDelete = () => {

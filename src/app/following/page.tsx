@@ -36,14 +36,19 @@ export default async function FollowingPage() {
       .from("posts")
       .select(
         `
-        id, author_id, image_url, caption, tags, width, height, is_nsfw, likes_count, created_at,
+        *,
         profiles:author_id (username, avatar_url)
       `
       )
       .in("author_id", followingIds)
       .order("created_at", { ascending: false });
 
-    if (rawPosts) posts = rawPosts as unknown as PostWithAuthor[];
+    if (rawPosts) {
+      posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
+        ...post,
+        image_url: post.compressed_image_url || post.image_url,
+      }));
+    }
 
     if (posts.length > 0) {
       const { data: userLikes } = await supabase

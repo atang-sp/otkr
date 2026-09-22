@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import { uploadPostImage } from "@/lib/image-service";
+import type { Database } from "@/lib/supabase/types";
 
 export async function toggleFollow(followingId: string) {
   const supabase = await createClient();
@@ -73,6 +73,14 @@ export async function updateProfile(formData: FormData) {
   if (!username) {
     return { error: "Username is required" };
   }
+  if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
+    return {
+      error: "Username must be 3-30 characters (letters, numbers, and underscores only)",
+    };
+  }
+  if (bio.length > 160) {
+    return { error: "Bio cannot exceed 160 characters" };
+  }
 
   // Check for username conflicts
   const { data: existingUser } = await supabase
@@ -87,24 +95,38 @@ export async function updateProfile(formData: FormData) {
   }
 
   let avatarUrl: string | undefined = undefined;
+  let previousAvatarUrl: string | null = null;
 
   if (avatarFile && avatarFile.size > 0) {
     if (avatarFile.size > 5 * 1024 * 1024) {
       return { error: "Avatar size must be less than 5MB" };
     }
+    if (!["image/jpeg", "image/png", "image/webp"].includes(avatarFile.type)) {
+      return { error: "Avatar must be a JPG, PNG, or WebP image" };
+    }
 
     try {
+      const { data: currentProfile } = await supabase
+        .from("profiles")
+        .select("avatar_url")
+        .eq("id", user.id)
+        .single();
+      previousAvatarUrl = currentProfile?.avatar_url ?? null;
+
       const arrayBuffer = await avatarFile.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
-      // We reuse the uploadPostImage which uploads to "posts" bucket for now
-      const result = await uploadPostImage(supabase, user.id, buffer);
-      avatarUrl = result.imageUrl;
-    } catch (err: unknown) {
+      const { processAndUploadAvatar } = await import("@/lib/image-service");
+      avatarUrl = await processAndUploadAvatar(user.id, buffer);
+    } catch (error: unknown) {
+      console.error("Avatar upload error", error);
       return { error: "Failed to upload avatar image" };
     }
   }
 
-  const updateData: any = { username, bio };
+  const updateData: Database["public"]["Tables"]["profiles"]["Update"] = {
+    username,
+    bio,
+  };
   if (avatarUrl) {
     updateData.avatar_url = avatarUrl;
   }
@@ -116,7 +138,32 @@ export async function updateProfile(formData: FormData) {
 
   if (error) {
     console.error("Update profile error", error);
+    if (avatarUrl) {
+      const { deleteStoredImages } = await import("@/lib/image-service");
+      await deleteStoredImages([avatarUrl]).catch((cleanupError: unknown) => {
+        console.error("Failed to clean up new avatar", cleanupError);
+      });
+    }
     return { error: "Failed to update profile" };
+  }
+
+  if (avatarUrl && previousAvatarUrl) {
+    const { deleteStoredImages } = await import("@/lib/image-service");
+    await deleteStoredImages([previousAvatarUrl]).catch((cleanupError: unknown) => {
+      console.error("Failed to remove previous avatar", cleanupError);
+    });
+
+    const [, legacyPath] = previousAvatarUrl.split(
+      "/storage/v1/object/public/posts/"
+    );
+    if (legacyPath) {
+      const { error: legacyDeleteError } = await supabase.storage
+        .from("posts")
+        .remove([decodeURIComponent(legacyPath)]);
+      if (legacyDeleteError) {
+        console.error("Failed to remove legacy avatar", legacyDeleteError);
+      }
+    }
   }
 
   // If username changed, we should probably redirect, but we'll let the client handle it if needed

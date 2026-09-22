@@ -4,7 +4,8 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { PostActions } from "./post-actions";
 import { Comments } from "./comments";
-import type { PostWithAuthor } from "@/lib/supabase/types";
+import type { CommentWithAuthor, PostWithAuthor } from "@/lib/supabase/types";
+import { SensitivePostImage } from "./sensitive-image";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +47,21 @@ export default async function PostPage({ params }: PostPageProps) {
     .order("created_at", { ascending: true });
 
   const post = rawPost as unknown as PostWithAuthor;
-  const comments = (rawComments || []) as any[];
+  const comments = (rawComments || []) as unknown as CommentWithAuthor[];
   const isOwner = user?.id === post.author_id;
+
+  let canViewHighResolution = false;
+  if (user) {
+    const { data: viewerProfile } = await supabase
+      .from("profiles")
+      .select("is_premium")
+      .eq("id", user.id)
+      .maybeSingle();
+    canViewHighResolution = viewerProfile?.is_premium === true;
+  }
+  const displayImageUrl = canViewHighResolution
+    ? post.image_url
+    : post.compressed_image_url || post.image_url;
 
   let isLiked = false;
   if (user) {
@@ -75,13 +89,12 @@ export default async function PostPage({ params }: PostPageProps) {
       <div className="flex flex-col lg:flex-row gap-8 items-start">
         {/* Image Section - Takes up more space */}
         <div className="w-full lg:w-2/3 bg-stone-950 rounded-2xl overflow-hidden shadow-xl border border-border/20 flex items-center justify-center">
-          <Image
-            src={post.image_url}
+          <SensitivePostImage
+            src={displayImageUrl}
             alt={post.caption || "Post Image"}
             width={post.width || 1200}
             height={post.height || 1600}
-            className="w-full h-auto max-h-[85vh] object-contain"
-            priority
+            isNsfw={post.is_nsfw}
           />
         </div>
 
@@ -135,7 +148,7 @@ export default async function PostPage({ params }: PostPageProps) {
               {post.tags.map((tag) => (
                 <Link
                   key={tag}
-                  href={`/?tag=${tag}`}
+                  href={`/?tag=${encodeURIComponent(tag)}`}
                   className="px-3 py-1.5 rounded-full bg-muted/50 text-rose-400/90 text-xs font-mono hover:bg-muted hover:text-rose-300 transition-colors"
                 >
                   #{tag}
