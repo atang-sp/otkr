@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
-import { MasonryFeed } from "@/components/masonry-feed";
+import { SingleColumnFeed } from "@/components/single-column-feed";
 import type { PostWithAuthor, Profile } from "@/lib/supabase/types";
 import { Users } from "lucide-react";
 
@@ -45,7 +45,6 @@ export default async function FollowingPage() {
 
     if (rawPosts) posts = rawPosts as unknown as PostWithAuthor[];
 
-    // Fetch likes for MasonryFeed
     if (posts.length > 0) {
       const { data: userLikes } = await supabase
         .from("likes")
@@ -54,7 +53,7 @@ export default async function FollowingPage() {
       if (userLikes) likedPostIds = userLikes.map((l) => l.post_id);
     }
   } else {
-    // Empty state: Fetch recommended creators (e.g. premium users or most recent signups with avatars)
+    // Empty state: Fetch recommended creators
     const { data: creators } = await supabase
       .from("profiles")
       .select("*")
@@ -65,31 +64,39 @@ export default async function FollowingPage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-      <div className="mb-6">
-        <h1 className="text-xl font-bold text-foreground tracking-tight">
+    <div className="w-full">
+      {/* Sticky Mobile/Desktop Header */}
+      <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border/50 flex flex-col pt-3 px-4 pb-0">
+        <h1 className="text-xl font-bold text-foreground tracking-tight pb-3">
           Following
         </h1>
-        <p className="text-xs text-muted-foreground mt-0.5">
-          Posts from creators you follow
-        </p>
+        {/* Fake tab navigation for Twitter feel */}
+        <div className="flex w-full mt-1 relative h-[53px]">
+           <Link href="/" className="flex-1 flex justify-center hover:bg-muted/50 transition cursor-pointer relative h-full">
+             <div className="py-4 text-[15px] font-medium text-muted-foreground">For you</div>
+           </Link>
+           <div className="flex-1 flex justify-center hover:bg-muted/50 transition cursor-pointer relative h-full">
+             <div className="py-4 text-[15px] font-bold text-foreground">Following</div>
+             <div className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full"></div>
+           </div>
+        </div>
       </div>
 
       {followingIds.length > 0 ? (
         posts.length > 0 ? (
-          <MasonryFeed
+          <SingleColumnFeed
             initialPosts={posts}
             initialLikedPostIds={likedPostIds}
             currentUserId={user.id}
           />
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 px-4 text-center rounded-2xl border border-dashed border-border/70 bg-card/20">
+          <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
             <Users className="w-10 h-10 text-muted-foreground mb-4" />
             <h3 className="text-lg font-semibold text-foreground mb-1">
               No recent posts
             </h3>
             <p className="text-sm text-muted-foreground max-w-sm mb-6">
-              The creators you follow haven't posted anything yet.
+              The creators you follow haven&apos;t posted anything yet.
             </p>
             <Link
               href="/"
@@ -100,17 +107,17 @@ export default async function FollowingPage() {
           </div>
         )
       ) : (
-        <div className="flex flex-col items-center justify-center py-20 px-4 text-center rounded-2xl border border-dashed border-border/70 bg-card/20">
+        <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
           <Users className="w-10 h-10 text-rose-400 mb-4" />
           <h3 className="text-lg font-semibold text-foreground mb-1">
-            You aren't following anyone yet
+            You aren&apos;t following anyone yet
           </h3>
           <p className="text-sm text-muted-foreground max-w-sm mb-8">
             When you follow creators, their posts will show up here.
           </p>
 
           {recommendedCreators.length > 0 && (
-            <div className="w-full max-w-md bg-background rounded-xl p-4 border border-border text-left shadow-sm">
+            <div className="w-full max-w-md bg-card rounded-xl p-4 border border-border/50 text-left shadow-sm">
               <h4 className="text-sm font-semibold mb-4 text-foreground">
                 Suggested Creators
               </h4>

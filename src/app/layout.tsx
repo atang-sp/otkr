@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/navbar";
+import { Sidebar } from "@/components/sidebar";
+import { RightSidebar } from "@/components/right-sidebar";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -18,17 +19,19 @@ export const metadata: Metadata = {
   description: "A private, invite-only community for spanking enthusiasts.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-background text-foreground">
-        <Navbar />
-        <main className="flex-1">{children}</main>
+      <body className="min-h-full flex justify-center w-full mx-auto max-w-[1265px] bg-background text-foreground">
+        <Sidebar />
+        <main className="w-full sm:w-[600px] shrink-0 border-x border-border/50 min-h-screen pb-20 sm:pb-0">
+          {children}
+        </main>
+        <RightSidebar />
       </body>
     </html>
   );
 }
-

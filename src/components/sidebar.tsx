@@ -1,0 +1,108 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { logout } from "@/app/auth/actions";
+import { NsfwToggle } from "@/components/nsfw-toggle";
+import { Home, Users, Ticket, Plus, User, LogOut } from "lucide-react";
+
+export async function Sidebar() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  let username: string | null = null;
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", user.id)
+      .maybeSingle();
+    username = profile?.username ?? null;
+  }
+
+  const displayName = username || (user?.email ? user.email.split("@")[0] : "user");
+
+  return (
+    <aside className="w-[68px] xl:w-[275px] shrink-0 hidden sm:flex flex-col items-end pr-0 xl:pr-4">
+      <div className="w-[68px] xl:w-[275px] fixed h-screen flex flex-col pt-4 pb-6 overflow-y-auto no-scrollbar">
+        {/* Logo */}
+        <Link href="/" className="flex items-center justify-center xl:justify-start xl:px-4 mb-4">
+          <span className="font-bold text-2xl tracking-tight flex items-center">
+            <span className="text-rose-400">OTK</span>
+            <span className="text-foreground hidden xl:inline">r</span>
+          </span>
+        </Link>
+
+        {/* Nav links */}
+        <nav className="flex flex-col gap-2 w-full items-center xl:items-start">
+          <Link href="/" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
+            <Home className="w-6 h-6" />
+            <span className="text-xl hidden xl:inline">Explore</span>
+          </Link>
+
+          {user && (
+            <>
+              <Link href="/following" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
+                <Users className="w-6 h-6" />
+                <span className="text-xl hidden xl:inline">Following</span>
+              </Link>
+              <Link href="/invites" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
+                <Ticket className="w-6 h-6" />
+                <span className="text-xl hidden xl:inline">Invites</span>
+              </Link>
+              <Link href={`/profile/${displayName}`} className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
+                <User className="w-6 h-6" />
+                <span className="text-xl hidden xl:inline">Profile</span>
+              </Link>
+            </>
+          )}
+
+          {!user && (
+            <Link href="/login" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
+              <User className="w-6 h-6" />
+              <span className="text-xl hidden xl:inline">Sign in</span>
+            </Link>
+          )}
+
+          {/* Mobile bottom nav equivalent or NSFW toggle spacing */}
+          <div className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 w-max xl:w-full text-foreground">
+             <NsfwToggle />
+             <span className="text-xl hidden xl:inline">18+ Content</span>
+          </div>
+        </nav>
+
+        {/* Post Button */}
+        {user ? (
+          <Link href="/upload" className="mt-4 bg-rose-500 hover:bg-rose-600 text-white font-bold w-[52px] h-[52px] xl:w-[90%] xl:h-[52px] rounded-full flex items-center justify-center transition shadow-md mx-auto xl:mx-0">
+            <Plus className="w-6 h-6 xl:hidden" />
+            <span className="hidden xl:inline text-[17px]">Post</span>
+          </Link>
+        ) : (
+          <Link href="/register" className="mt-4 bg-rose-500 hover:bg-rose-600 text-white font-bold w-[52px] h-[52px] xl:w-[90%] xl:h-[52px] rounded-full flex items-center justify-center transition shadow-md mx-auto xl:mx-0">
+            <Plus className="w-6 h-6 xl:hidden" />
+            <span className="hidden xl:inline text-[17px]">Request Invite</span>
+          </Link>
+        )}
+
+        {/* Bottom Profile / Logout */}
+        {user && (
+          <div className="mt-auto w-full flex flex-col gap-2 items-center xl:items-start pt-4 xl:w-[110%]">
+            <Link href={`/profile/${displayName}`} className="w-full flex items-center justify-center xl:justify-start gap-3 p-3 rounded-full hover:bg-muted cursor-pointer transition">
+              <div className="w-10 h-10 bg-rose-500/20 text-rose-300 rounded-full shrink-0 flex items-center justify-center font-bold">
+                {displayName.charAt(0).toUpperCase()}
+              </div>
+              <div className="hidden xl:block flex-1 min-w-0">
+                <p className="font-bold text-[15px] truncate text-foreground leading-tight">@{displayName}</p>
+              </div>
+            </Link>
+            
+            <form action={logout} className="w-full">
+              <button type="submit" className="w-full flex items-center justify-center xl:justify-start gap-3 p-3 rounded-full hover:bg-rose-500/10 text-rose-400 transition cursor-pointer">
+                <LogOut className="w-[22px] h-[22px]" />
+                <span className="hidden xl:inline font-medium text-[15px]">Sign out</span>
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </aside>
+  );
+}

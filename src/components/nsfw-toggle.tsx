@@ -8,9 +8,9 @@ export function NsfwToggle() {
   const [showNsfw, setShowNsfw] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     const pref = localStorage.getItem("nsfw_preference");
     setShowNsfw(pref === "show_all");
+    setMounted(true);
   }, []);
 
   const toggleNsfw = () => {

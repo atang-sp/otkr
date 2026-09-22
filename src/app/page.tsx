@@ -1,8 +1,6 @@
-import { MasonryFeed } from "@/components/masonry-feed";
+import { SingleColumnFeed } from "@/components/single-column-feed";
 import { createClient } from "@/lib/supabase/server";
 import type { PostWithAuthor } from "@/lib/supabase/types";
-import Link from "next/link";
-import { Plus } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -53,31 +51,26 @@ export default async function HomePage() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6">
-      {/* Page header */}
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-bold text-foreground tracking-tight">
-            Explore
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            A private community for OTK & spanking art · Invite only
-          </p>
+    <div className="w-full">
+      {/* Sticky Mobile/Desktop Header */}
+      <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border/50 flex flex-col pt-3 px-4 pb-0">
+        <h1 className="text-xl font-bold text-foreground tracking-tight pb-3">
+          Explore
+        </h1>
+        {/* Fake tab navigation for Twitter feel */}
+        <div className="flex w-full mt-1 relative h-[53px]">
+           <div className="flex-1 flex justify-center hover:bg-muted/50 transition cursor-pointer relative h-full">
+             <div className="py-4 text-[15px] font-bold text-foreground">For you</div>
+             <div className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full"></div>
+           </div>
+           <div className="flex-1 flex justify-center hover:bg-muted/50 transition cursor-pointer h-full">
+             <div className="py-4 text-[15px] font-medium text-muted-foreground">Following</div>
+           </div>
         </div>
-
-        {user && (
-          <Link
-            href="/upload"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-rose-500 hover:bg-rose-600 text-white transition-colors shadow-sm"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New Post
-          </Link>
-        )}
       </div>
 
-      {/* Masonry photo feed */}
-      <MasonryFeed
+      {/* Feed */}
+      <SingleColumnFeed
         initialPosts={posts}
         initialLikedPostIds={likedPostIds}
         currentUserId={user?.id ?? null}

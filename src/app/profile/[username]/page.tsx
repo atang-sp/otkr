@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { MasonryFeed } from "@/components/masonry-feed";
+import { SingleColumnFeed } from "@/components/single-column-feed";
 import { ProfileHeader } from "./profile-header";
-import type { PostWithAuthor, Profile } from "@/lib/supabase/types";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { PostWithAuthor } from "@/lib/supabase/types";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -53,7 +53,6 @@ export default async function ProfilePage({
 
   // Fetch posts based on tab
   let posts: PostWithAuthor[] = [];
-  let fetchPosts = true;
 
   if (tab === "likes") {
     const { data: userLikes } = await supabase
@@ -61,9 +60,7 @@ export default async function ProfilePage({
       .select("post_id")
       .eq("user_id", profile.id);
 
-    if (!userLikes || userLikes.length === 0) {
-      fetchPosts = false;
-    } else {
+    if (userLikes && userLikes.length > 0) {
       const postIds = userLikes.map((l) => l.post_id);
       const { data: rawPosts } = await supabase
         .from("posts")
@@ -92,7 +89,7 @@ export default async function ProfilePage({
     if (rawPosts) posts = rawPosts as unknown as PostWithAuthor[];
   }
 
-  // Fetch current user liked post IDs for MasonryFeed
+  // Fetch current user liked post IDs for Feed
   let currentUserLikedPostIds: string[] = [];
   if (currentUser && posts.length > 0) {
     const { data: userLikes } = await supabase
@@ -106,42 +103,60 @@ export default async function ProfilePage({
   }
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <ProfileHeader
-        profile={profile}
-        isOwner={isOwner}
-        initialIsFollowing={isFollowing}
-        currentUserId={currentUser?.id}
-      />
+    <div className="w-full relative">
+      {/* Sticky header for Twitter feel */}
+      <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border/50 px-4 py-3 flex items-center gap-6">
+        <div className="flex flex-col">
+          <h1 className="text-xl font-bold text-foreground leading-tight">{profile.username}</h1>
+          <span className="text-[13px] text-muted-foreground leading-tight">{posts.length} posts</span>
+        </div>
+      </div>
+      
+      <div className="px-4 py-6 border-b border-border/50">
+        <ProfileHeader
+          profile={profile}
+          isOwner={isOwner}
+          initialIsFollowing={isFollowing}
+          currentUserId={currentUser?.id}
+        />
+      </div>
 
-      <div className="mt-10">
-        <Tabs defaultValue={tab} className="w-full">
-          <TabsList className="mb-6">
-            <TabsTrigger value="posts" render={<Link href={`/profile/${username}?tab=posts`} />}>
-              Posts
-            </TabsTrigger>
-            <TabsTrigger value="likes" render={<Link href={`/profile/${username}?tab=likes`} />}>
-              Likes
-            </TabsTrigger>
-          </TabsList>
-          
-          <div className="mt-4">
-            {posts.length > 0 ? (
-              <MasonryFeed
-                initialPosts={posts}
-                initialLikedPostIds={currentUserLikedPostIds}
-                currentUserId={currentUser?.id ?? null}
-              />
-            ) : (
-              <div className="text-center py-20 text-muted-foreground bg-muted/20 rounded-xl border border-border/40">
+      <Tabs defaultValue={tab} className="w-full">
+        <TabsList className="w-full flex bg-transparent border-b border-border/50 rounded-none h-[53px] p-0">
+          <TabsTrigger 
+            value="posts" 
+            render={<Link href={`/profile/${username}?tab=posts`} />}
+            className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
+          >
+            Posts
+          </TabsTrigger>
+          <TabsTrigger 
+            value="likes" 
+            render={<Link href={`/profile/${username}?tab=likes`} />}
+            className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
+          >
+            Likes
+          </TabsTrigger>
+        </TabsList>
+        
+        <div className="w-full">
+          {posts.length > 0 ? (
+            <SingleColumnFeed
+              initialPosts={posts}
+              initialLikedPostIds={currentUserLikedPostIds}
+              currentUserId={currentUser?.id ?? null}
+            />
+          ) : (
+            <div className="text-center py-20 px-4 text-muted-foreground">
+              <p className="text-[15px]">
                 {tab === "likes"
                   ? "This user hasn't liked any posts yet."
                   : "This user hasn't published any posts yet."}
-              </div>
-            )}
-          </div>
-        </Tabs>
-      </div>
+              </p>
+            </div>
+          )}
+        </div>
+      </Tabs>
     </div>
   );
 }

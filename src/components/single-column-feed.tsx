@@ -1,0 +1,265 @@
+"use client";
+
+import { useState, useTransition, useEffect } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { Heart, MessageCircle, Repeat2, Share, EyeOff, Plus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { cn } from "@/lib/utils";
+import type { PostWithAuthor } from "@/lib/supabase/types";
+import { toggleLike } from "@/app/actions/like";
+
+export function SingleColumnFeed({
+  initialPosts,
+  initialLikedPostIds,
+  currentUserId,
+}: {
+  initialPosts: PostWithAuthor[];
+  initialLikedPostIds: string[];
+  currentUserId: string | null;
+}) {
+  const [likedSet] = useState<Set<string>>(new Set(initialLikedPostIds));
+  const [activeTag, setActiveTag] = useState<string | null>(null);
+
+  const filteredPosts = activeTag
+    ? initialPosts.filter((p) => p.tags?.includes(activeTag))
+    : initialPosts;
+
+  return (
+    <div className="w-full">
+      {/* Active Tag Filter Indicator */}
+      {activeTag && (
+        <div className="px-4 py-3 bg-muted/30 border-b border-border/50 flex items-center justify-between">
+          <p className="text-sm">
+            Showing posts tagged with <span className="font-bold text-rose-400">#{activeTag}</span>
+          </p>
+          <button
+            onClick={() => setActiveTag(null)}
+            className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
+          >
+            Clear
+          </button>
+        </div>
+      )}
+
+      {/* Empty State */}
+      {filteredPosts.length === 0 && (
+        <div className="p-8 text-center flex flex-col items-center border-b border-border/50">
+          {activeTag ? (
+            <p className="text-muted-foreground">No posts found with tag #{activeTag}.</p>
+          ) : (
+            <>
+              <h3 className="text-lg font-semibold text-foreground mb-1">No posts published yet</h3>
+              <p className="text-sm text-muted-foreground max-w-sm mb-6">
+                Be the first member to share authentic spanking or OTK photography and art with the community.
+              </p>
+              <Link
+                href={currentUserId ? "/upload" : "/login?redirect=/upload"}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-sm font-medium transition-colors shadow-sm"
+              >
+                <Plus className="w-4 h-4" />
+                {currentUserId ? "Publish First Post" : "Sign in to Post"}
+              </Link>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Feed List */}
+      <div className="flex flex-col pb-32">
+        {filteredPosts.map((post) => (
+          <FeedPostCard
+            key={post.id}
+            post={post}
+            initiallyLiked={likedSet.has(post.id)}
+            currentUserId={currentUserId}
+            onTagClick={(tag) => setActiveTag(tag)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function FeedPostCard({
+  post,
+  initiallyLiked,
+  currentUserId,
+  onTagClick,
+}: {
+  post: PostWithAuthor;
+  initiallyLiked: boolean;
+  currentUserId?: string | null;
+  onTagClick?: (tag: string) => void;
+}) {
+  const router = useRouter();
+  const [isLiked, setIsLiked] = useState(initiallyLiked);
+  const [likesCount, setLikesCount] = useState(post.likes_count || 0);
+  const [isPending, startTransition] = useTransition();
+
+  // NSFW state
+  const [isRevealed, setIsRevealed] = useState(false);
+
+  useEffect(() => {
+    const checkPref = () => {
+      const pref = localStorage.getItem("nsfw_preference");
+      if (pref === "show_all") setIsRevealed(true);
+      else setIsRevealed(false);
+    };
+    checkPref();
+    window.addEventListener("nsfw_preference_changed", checkPref);
+    return () => window.removeEventListener("nsfw_preference_changed", checkPref);
+  }, []);
+
+  const authorName = post.profiles?.username || "anonymous";
+  const authorInitial = authorName.charAt(0).toUpperCase();
+
+  function handleLikeClick(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!currentUserId) {
+      router.push(`/login?redirect=/`);
+      return;
+    }
+
+    if (isPending) return;
+
+    const nextLiked = !isLiked;
+    setIsLiked(nextLiked);
+    setLikesCount((prev) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+
+    startTransition(async () => {
+      const result = await toggleLike(post.id);
+      if (!result.success) {
+        setIsLiked(!nextLiked);
+        setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+      }
+    });
+  }
+
+  return (
+    <article className="border-b border-border/50 px-4 py-3 hover:bg-muted/10 transition cursor-pointer flex gap-3">
+      {/* Left Avatar */}
+      <Link href={`/profile/${authorName}`} className="w-10 h-10 bg-rose-500/20 text-rose-300 rounded-full shrink-0 overflow-hidden cursor-pointer hover:opacity-90 mt-1 flex items-center justify-center font-bold">
+        {post.profiles?.avatar_url ? (
+          <Image
+            src={post.profiles.avatar_url}
+            alt={authorName}
+            width={40}
+            height={40}
+            className="w-full h-full object-cover"
+          />
+        ) : (
+          authorInitial
+        )}
+      </Link>
+      
+      {/* Right Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Header */}
+        <div className="flex items-center gap-1 text-[15px] leading-tight mb-1">
+          <Link href={`/profile/${authorName}`} className="font-bold text-foreground hover:underline cursor-pointer truncate">
+            {authorName}
+          </Link>
+          <span className="text-muted-foreground truncate">@{authorName}</span>
+          <span className="text-muted-foreground">·</span>
+          {/* Mock Time */}
+          <span className="text-muted-foreground hover:underline">2h</span>
+        </div>
+        
+        {/* Caption */}
+        {post.caption && (
+          <p className="text-[15px] text-foreground whitespace-pre-wrap break-words leading-normal mt-0.5">
+            {post.caption}
+          </p>
+        )}
+
+        {/* Tags */}
+        {post.tags && post.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-1.5">
+            {post.tags.map((tag) => (
+              <button
+                key={tag}
+                type="button"
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onTagClick?.(tag);
+                }}
+                className="text-[14px] text-rose-400 hover:underline"
+              >
+                #{tag}
+              </button>
+            ))}
+          </div>
+        )}
+        
+        {/* Media */}
+        <Link
+          href={`/post/${post.id}`}
+          className="mt-3 relative rounded-2xl overflow-hidden border border-border/50 flex justify-center items-center group max-h-[512px] bg-black block"
+        >
+          {post.is_nsfw && !isRevealed && (
+            <div 
+              className="absolute inset-0 bg-background/90 backdrop-blur-2xl z-10 flex flex-col items-center justify-center cursor-pointer transition hover:bg-background/80"
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setIsRevealed(true);
+              }}
+            >
+              <EyeOff size={32} className="mb-2 text-foreground/80" />
+              <span className="font-bold text-[17px] text-foreground">Sensitive Content</span>
+              <span className="text-[15px] text-rose-500 mt-1 hover:underline">Click to show</span>
+            </div>
+          )}
+          <Image
+            src={post.image_url}
+            alt={post.caption || `Post by ${authorName}`}
+            width={post.width || 600}
+            height={post.height || 800}
+            className={cn(
+              "w-full max-h-[512px] object-cover transition duration-300",
+              post.is_nsfw && !isRevealed ? "blur-xl scale-110" : ""
+            )}
+            sizes="(max-width: 600px) 100vw, 600px"
+            loading="lazy"
+          />
+        </Link>
+        
+        {/* Actions */}
+        <div className="flex items-center justify-between text-muted-foreground mt-3 max-w-[425px]" onClick={(e) => e.preventDefault()}>
+          <button className="flex items-center gap-2 group transition flex-1" title="Reply">
+            <div className="p-2 rounded-full group-hover:bg-blue-500/10 group-hover:text-blue-500 transition -ml-2"><MessageCircle size={18.5} /></div>
+            <span className="text-[13px] group-hover:text-blue-500 transition">0</span>
+          </button>
+          <button className="flex items-center gap-2 group transition flex-1" title="Reblog/Retweet">
+            <div className="p-2 rounded-full group-hover:bg-green-500/10 group-hover:text-green-500 transition"><Repeat2 size={18.5} /></div>
+            <span className="text-[13px] group-hover:text-green-500 transition">0</span>
+          </button>
+          <button 
+            className="flex items-center gap-2 group transition flex-1"
+            onClick={handleLikeClick}
+            disabled={isPending}
+            title={isLiked ? "Unlike" : "Like"}
+          >
+            <div className={cn(
+              "p-2 rounded-full transition",
+              isLiked ? "text-rose-500" : "group-hover:bg-rose-500/10 group-hover:text-rose-500"
+            )}>
+              <Heart size={18.5} className={isLiked ? "fill-current" : ""} />
+            </div>
+            <span className={cn(
+              "text-[13px] transition",
+              isLiked ? "text-rose-500" : "group-hover:text-rose-500"
+            )}>{likesCount}</span>
+          </button>
+          <button className="flex items-center gap-2 group transition flex-1 justify-end pr-2" title="Share">
+            <div className="p-2 rounded-full group-hover:bg-blue-500/10 group-hover:text-blue-500 transition"><Share size={18.5} /></div>
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
