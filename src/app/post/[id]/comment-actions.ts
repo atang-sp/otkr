@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import type { CommentWithAuthor } from "@/lib/supabase/types";
 
 export async function addComment(postId: string, content: string) {
   const supabase = await createClient();
@@ -13,8 +14,12 @@ export async function addComment(postId: string, content: string) {
     return { error: "You must be signed in to comment." };
   }
 
-  if (!content || content.trim().length === 0) {
+  const normalizedContent = content.trim();
+  if (!normalizedContent) {
     return { error: "Comment cannot be empty." };
+  }
+  if (normalizedContent.length > 500) {
+    return { error: "Comment cannot exceed 500 characters." };
   }
 
   const { data, error } = await supabase
@@ -22,7 +27,7 @@ export async function addComment(postId: string, content: string) {
     .insert({
       post_id: postId,
       author_id: user.id,
-      content: content.trim(),
+      content: normalizedContent,
     })
     .select(
       `
@@ -37,8 +42,8 @@ export async function addComment(postId: string, content: string) {
     return { error: "Failed to post comment." };
   }
 
-  revalidatePath(`/post/[id]`, "page");
-  return { success: true, comment: data };
+  revalidatePath(`/post/${postId}`);
+  return { success: true, comment: data as unknown as CommentWithAuthor };
 }
 
 export async function deleteComment(commentId: string) {

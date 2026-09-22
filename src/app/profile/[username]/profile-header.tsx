@@ -7,7 +7,7 @@ import { EditProfileDialog } from "./edit-profile-dialog";
 import { toggleFollow } from "./actions";
 import type { Profile } from "@/lib/supabase/types";
 import { useRouter } from "next/navigation";
-import { CalendarDays, Link as LinkIcon, MapPin } from "lucide-react";
+import { CalendarDays } from "lucide-react";
 
 interface ProfileHeaderProps {
   profile: Profile;

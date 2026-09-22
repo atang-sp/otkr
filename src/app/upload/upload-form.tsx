@@ -24,8 +24,8 @@ export function UploadForm() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function handleFileSelect(file: File) {
-    if (!file.type.startsWith("image/")) {
-      setError("Please select a valid image file (JPG, PNG, WebP, GIF).");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      setError("Please select a valid JPG, PNG, or WebP image.");
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
@@ -139,7 +139,7 @@ export function UploadForm() {
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/png,image/jpeg,image/webp,image/gif"
+            accept="image/png,image/jpeg,image/webp"
             className="hidden"
             onChange={(e) => {
               if (e.target.files && e.target.files[0]) {

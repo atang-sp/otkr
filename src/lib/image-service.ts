@@ -1,77 +1,196 @@
 import sharp from "sharp";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database } from "@/lib/supabase/types";
+import {
+  DeleteObjectsCommand,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
-export interface ProcessedImage {
-  buffer: Buffer;
+const MAX_INPUT_PIXELS = 40_000_000;
+
+type R2Config = {
+  bucketName: string;
+  publicUrl: URL;
+  client: S3Client;
+};
+
+export interface ProcessedImages {
+  originalUrl: string;
+  compressedUrl: string;
   width: number;
   height: number;
-  mimeType: string;
 }
 
-/**
- * 使用 sharp 压缩图片并转换为 WebP 格式
- * 限制最大宽度 1920px，保持宽高比
- */
-export async function optimizeImage(buffer: Buffer): Promise<ProcessedImage> {
-  const image = sharp(buffer);
+function getR2Config(): R2Config {
+  const accountId = process.env.R2_ACCOUNT_ID?.trim();
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+  const bucketName = process.env.R2_BUCKET_NAME?.trim();
+  const publicUrlValue = process.env.R2_PUBLIC_URL?.trim();
+
+  if (
+    !accountId ||
+    !accessKeyId ||
+    !secretAccessKey ||
+    !bucketName ||
+    !publicUrlValue
+  ) {
+    throw new Error("Cloudflare R2 configuration is incomplete.");
+  }
+
+  let publicUrl: URL;
+  try {
+    publicUrl = new URL(
+      publicUrlValue.endsWith("/") ? publicUrlValue : `${publicUrlValue}/`
+    );
+  } catch {
+    throw new Error("R2_PUBLIC_URL must be a valid absolute URL.");
+  }
+
+  if (publicUrl.protocol !== "https:") {
+    throw new Error("R2_PUBLIC_URL must use HTTPS.");
+  }
+
+  return {
+    bucketName,
+    publicUrl,
+    client: new S3Client({
+      region: "auto",
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      credentials: { accessKeyId, secretAccessKey },
+    }),
+  };
+}
+
+function publicObjectUrl(publicUrl: URL, key: string): string {
+  return new URL(key, publicUrl).toString();
+}
+
+async function uploadWebp(
+  config: R2Config,
+  key: string,
+  body: Buffer
+): Promise<void> {
+  await config.client.send(
+    new PutObjectCommand({
+      Bucket: config.bucketName,
+      Key: key,
+      Body: body,
+      ContentType: "image/webp",
+      CacheControl: "public, max-age=31536000, immutable",
+    })
+  );
+}
+
+async function deleteKeys(config: R2Config, keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+
+  await config.client.send(
+    new DeleteObjectsCommand({
+      Bucket: config.bucketName,
+      Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+    })
+  );
+}
+
+/** Generates HD and bandwidth-friendly WebP variants and uploads them to R2. */
+export async function processAndUploadImage(
+  userId: string,
+  buffer: Buffer
+): Promise<ProcessedImages> {
+  const image = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS });
   const metadata = await image.metadata();
 
   if (!metadata.width || !metadata.height) {
     throw new Error("Could not parse image dimensions.");
   }
 
-  const maxWidth = 1920;
-  const shouldResize = metadata.width > maxWidth;
+  const [highResBuffer, lowResBuffer] = await Promise.all([
+    image
+      .clone()
+      .rotate()
+      .resize({ width: 1920, withoutEnlargement: true })
+      .webp({ quality: 85, effort: 4 })
+      .toBuffer(),
+    image
+      .clone()
+      .rotate()
+      .resize({ width: 800, withoutEnlargement: true })
+      .webp({ quality: 60, effort: 4 })
+      .toBuffer(),
+  ]);
 
-  let pipeline = image;
-  if (shouldResize) {
-    pipeline = pipeline.resize({ width: maxWidth, withoutEnlargement: true });
+  const highResMeta = await sharp(highResBuffer).metadata();
+  if (!highResMeta.width || !highResMeta.height) {
+    throw new Error("Could not determine processed image dimensions.");
   }
 
-  const webpBuffer = await pipeline.webp({ quality: 82, effort: 4 }).toBuffer();
-  const finalMeta = await sharp(webpBuffer).metadata();
+  const config = getR2Config();
+  // Use unrelated object names so the public SD URL does not reveal the HD URL.
+  const highResKey = `posts/${userId}/${crypto.randomUUID()}-hd.webp`;
+  const lowResKey = `posts/${userId}/${crypto.randomUUID()}-sd.webp`;
+
+  try {
+    await Promise.all([
+      uploadWebp(config, highResKey, highResBuffer),
+      uploadWebp(config, lowResKey, lowResBuffer),
+    ]);
+  } catch (error) {
+    // One parallel upload may have succeeded.
+    await deleteKeys(config, [highResKey, lowResKey]).catch(() => undefined);
+    throw error;
+  }
 
   return {
-    buffer: webpBuffer,
-    width: finalMeta.width || metadata.width,
-    height: finalMeta.height || metadata.height,
-    mimeType: "image/webp",
+    originalUrl: publicObjectUrl(config.publicUrl, highResKey),
+    compressedUrl: publicObjectUrl(config.publicUrl, lowResKey),
+    width: highResMeta.width,
+    height: highResMeta.height,
   };
 }
 
-/**
- * 将图片上传至 Storage 并返回可公开访问的 URL
- * 默认使用 Supabase Storage 'posts' 存储桶
- */
-export async function uploadPostImage(
-  supabase: SupabaseClient<Database>,
+/** Uploads one square avatar instead of creating an unused HD copy. */
+export async function processAndUploadAvatar(
   userId: string,
   buffer: Buffer
-): Promise<{ imageUrl: string; width: number; height: number }> {
-  const optimized = await optimizeImage(buffer);
-  const fileName = `${userId}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}.webp`;
+): Promise<string> {
+  const avatarBuffer = await sharp(buffer, {
+    limitInputPixels: MAX_INPUT_PIXELS,
+  })
+    .rotate()
+    .resize({ width: 400, height: 400, fit: "cover", withoutEnlargement: true })
+    .webp({ quality: 80, effort: 4 })
+    .toBuffer();
 
-  const { error: uploadError } = await supabase.storage
-    .from("posts")
-    .upload(fileName, optimized.buffer, {
-      contentType: "image/webp",
-      cacheControl: "31536000",
-      upsert: false,
-    });
+  const config = getR2Config();
+  const key = `avatars/${userId}/${Date.now()}-${crypto.randomUUID()}.webp`;
+  await uploadWebp(config, key, avatarBuffer);
+  return publicObjectUrl(config.publicUrl, key);
+}
 
-  if (uploadError) {
-    console.error("[storage.uploadPostImage] failed:", uploadError);
-    throw new Error(`Failed to upload image: ${uploadError.message}`);
-  }
+/** Deletes only URLs that belong to the configured R2 public base URL. */
+export async function deleteStoredImages(
+  urls: Array<string | null | undefined>
+): Promise<void> {
+  const config = getR2Config();
+  const basePath = config.publicUrl.pathname;
+  const keys = urls.flatMap((value) => {
+    if (!value) return [];
 
-  const { data: publicUrlData } = supabase.storage
-    .from("posts")
-    .getPublicUrl(fileName);
+    try {
+      const url = new URL(value);
+      if (
+        url.origin !== config.publicUrl.origin ||
+        !url.pathname.startsWith(basePath)
+      ) {
+        return [];
+      }
 
-  return {
-    imageUrl: publicUrlData.publicUrl,
-    width: optimized.width,
-    height: optimized.height,
-  };
+      const key = decodeURIComponent(url.pathname.slice(basePath.length));
+      return key ? [key] : [];
+    } catch {
+      return [];
+    }
+  });
+
+  await deleteKeys(config, [...new Set(keys)]);
 }

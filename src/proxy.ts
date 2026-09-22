@@ -39,14 +39,20 @@ export async function proxy(request: NextRequest) {
 
   // 受保护的路由列表：未登录时重定向到 /login
   const protectedPaths = ["/feed", "/upload", "/profile", "/settings", "/invites"];
-  const isProtected = protectedPaths.some((path) =>
-    request.nextUrl.pathname.startsWith(path)
+  const isProtected = protectedPaths.some(
+    (path) =>
+      request.nextUrl.pathname === path ||
+      request.nextUrl.pathname.startsWith(`${path}/`)
   );
 
   if (isProtected && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("redirect", request.nextUrl.pathname);
+    loginUrl.search = "";
+    loginUrl.searchParams.set(
+      "redirect",
+      `${request.nextUrl.pathname}${request.nextUrl.search}`
+    );
     const redirectResponse = NextResponse.redirect(loginUrl);
     supabaseResponse.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie.name, cookie.value, cookie);
@@ -62,6 +68,7 @@ export async function proxy(request: NextRequest) {
   ) {
     const homeUrl = request.nextUrl.clone();
     homeUrl.pathname = "/";
+    homeUrl.search = "";
     const redirectResponse = NextResponse.redirect(homeUrl);
     supabaseResponse.cookies.getAll().forEach((cookie) => {
       redirectResponse.cookies.set(cookie.name, cookie.value, cookie);

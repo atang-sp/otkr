@@ -19,9 +19,11 @@ export async function Sidebar() {
   }
 
   const displayName = username || (user?.email ? user.email.split("@")[0] : "user");
+  const profileHref = `/profile/${encodeURIComponent(displayName)}`;
 
   return (
-    <aside className="w-[68px] xl:w-[275px] shrink-0 hidden sm:flex flex-col items-end pr-0 xl:pr-4">
+    <>
+      <aside className="w-[68px] xl:w-[275px] shrink-0 hidden sm:flex flex-col items-end pr-0 xl:pr-4">
       <div className="w-[68px] xl:w-[275px] fixed h-screen flex flex-col pt-4 pb-6 overflow-y-auto no-scrollbar">
         {/* Logo */}
         <Link href="/" className="flex items-center justify-center xl:justify-start xl:px-4 mb-4">
@@ -48,7 +50,7 @@ export async function Sidebar() {
                 <Ticket className="w-6 h-6" />
                 <span className="text-xl hidden xl:inline">Invites</span>
               </Link>
-              <Link href={`/profile/${displayName}`} className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
+              <Link href={profileHref} className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <User className="w-6 h-6" />
                 <span className="text-xl hidden xl:inline">Profile</span>
               </Link>
@@ -85,7 +87,7 @@ export async function Sidebar() {
         {/* Bottom Profile / Logout */}
         {user && (
           <div className="mt-auto w-full flex flex-col gap-2 items-center xl:items-start pt-4 xl:w-[110%]">
-            <Link href={`/profile/${displayName}`} className="w-full flex items-center justify-center xl:justify-start gap-3 p-3 rounded-full hover:bg-muted cursor-pointer transition">
+            <Link href={profileHref} className="w-full flex items-center justify-center xl:justify-start gap-3 p-3 rounded-full hover:bg-muted cursor-pointer transition">
               <div className="w-10 h-10 bg-rose-500/20 text-rose-300 rounded-full shrink-0 flex items-center justify-center font-bold">
                 {displayName.charAt(0).toUpperCase()}
               </div>
@@ -103,6 +105,50 @@ export async function Sidebar() {
           </div>
         )}
       </div>
-    </aside>
+      </aside>
+
+      <nav
+        aria-label="Mobile navigation"
+        className="sm:hidden fixed inset-x-0 bottom-0 z-50 h-16 border-t border-border/70 bg-background/95 backdrop-blur-md flex items-center justify-around px-2"
+      >
+        <Link href="/" aria-label="Explore" className="p-3 text-foreground">
+          <Home className="w-5 h-5" />
+        </Link>
+        {user ? (
+          <>
+            <Link href="/following" aria-label="Following" className="p-3 text-foreground">
+              <Users className="w-5 h-5" />
+            </Link>
+            <Link
+              href="/upload"
+              aria-label="Create post"
+              className="p-3 rounded-full bg-rose-500 text-white"
+            >
+              <Plus className="w-5 h-5" />
+            </Link>
+            <Link href="/invites" aria-label="Invites" className="p-3 text-foreground">
+              <Ticket className="w-5 h-5" />
+            </Link>
+            <Link href={profileHref} aria-label="Profile" className="p-3 text-foreground">
+              <User className="w-5 h-5" />
+            </Link>
+          </>
+        ) : (
+          <>
+            <Link href="/login" aria-label="Sign in" className="p-3 text-foreground">
+              <User className="w-5 h-5" />
+            </Link>
+            <Link
+              href="/register"
+              aria-label="Register"
+              className="p-3 rounded-full bg-rose-500 text-white"
+            >
+              <Ticket className="w-5 h-5" />
+            </Link>
+            <NsfwToggle />
+          </>
+        )}
+      </nav>
+    </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import Masonry from "react-masonry-css";
 import Image from "next/image";
 import Link from "next/link";
@@ -9,6 +9,7 @@ import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils";
 import { toggleLike } from "@/app/actions/like";
 import type { PostWithAuthor } from "@/lib/supabase/types";
+import { useNsfwPreference } from "@/lib/nsfw-preference";
 
 // Masonry breakpoints: columns at different viewport widths
 const BREAKPOINTS = {
@@ -160,18 +161,9 @@ export function PostCard({
   const [isPending, startTransition] = useTransition();
 
   // NSFW state
-  const [isRevealed, setIsRevealed] = useState(false);
-
-  useEffect(() => {
-    const checkPref = () => {
-      const pref = localStorage.getItem("nsfw_preference");
-      if (pref === "show_all") setIsRevealed(true);
-      else setIsRevealed(false);
-    };
-    checkPref();
-    window.addEventListener("nsfw_preference_changed", checkPref);
-    return () => window.removeEventListener("nsfw_preference_changed", checkPref);
-  }, []);
+  const showNsfw = useNsfwPreference();
+  const [locallyRevealed, setLocallyRevealed] = useState(false);
+  const isRevealed = showNsfw || locallyRevealed;
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
@@ -231,7 +223,7 @@ export function PostCard({
                      onClick={(e) => {
                        e.preventDefault();
                        e.stopPropagation();
-                       setIsRevealed(true);
+                       setLocallyRevealed(true);
                      }}>
                   <EyeOff className="w-5 h-5" />
                 </div>

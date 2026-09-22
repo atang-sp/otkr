@@ -8,7 +8,9 @@ export async function GET(request: Request) {
 
   // 防止开放重定向漏洞
   const safeNext =
-    next.startsWith("/") && !next.startsWith("//") ? next : "/";
+    next.startsWith("/") && !next.startsWith("//") && !next.includes("\\")
+      ? next
+      : "/";
 
   if (code) {
     const supabase = await createClient();

@@ -16,6 +16,7 @@ export type Database = {
           avatar_url: string | null;
           bio: string | null;
           is_premium: boolean;
+          is_banned: boolean;
           invited_by: string | null;
           created_at: string;
         };
@@ -25,6 +26,7 @@ export type Database = {
           avatar_url?: string | null;
           bio?: string | null;
           is_premium?: boolean;
+          is_banned?: boolean;
           invited_by?: string | null;
           created_at?: string;
         };
@@ -33,6 +35,7 @@ export type Database = {
           avatar_url?: string | null;
           bio?: string | null;
           is_premium?: boolean;
+          is_banned?: boolean;
           invited_by?: string | null;
         };
         Relationships: [];
@@ -67,6 +70,7 @@ export type Database = {
           id: string;
           author_id: string;
           image_url: string;
+          compressed_image_url: string | null;
           caption: string | null;
           tags: string[];
           width: number | null;
@@ -79,6 +83,7 @@ export type Database = {
           id?: string;
           author_id: string;
           image_url: string;
+          compressed_image_url?: string | null;
           caption?: string | null;
           tags?: string[];
           width?: number | null;
@@ -88,6 +93,8 @@ export type Database = {
           created_at?: string;
         };
         Update: {
+          image_url?: string;
+          compressed_image_url?: string | null;
           caption?: string | null;
           tags?: string[];
           is_nsfw?: boolean;
@@ -150,7 +157,14 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      check_invite_code: {
+        Args: { code_input: string };
+        Returns: boolean;
+      };
+      create_invite_code: {
+        Args: Record<PropertyKey, never>;
+        Returns: string;
+      };
     };
     Enums: {
       [_ in never]: never;

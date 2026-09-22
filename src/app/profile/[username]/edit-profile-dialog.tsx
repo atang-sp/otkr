@@ -14,8 +14,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updateProfile } from "./actions";
 import type { Profile } from "@/lib/supabase/types";
+import { useRouter } from "next/navigation";
 
 export function EditProfileDialog({ profile }: { profile: Profile }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState("");
@@ -32,9 +34,9 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
       } else {
         setOpen(false);
         if (result?.newUsername && result.newUsername !== profile.username) {
-          window.location.href = `/profile/${result.newUsername}`;
+          router.replace(`/profile/${result.newUsername}`);
         } else {
-          window.location.reload();
+          router.refresh();
         }
       }
     });
@@ -50,7 +52,7 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
           <DialogHeader>
             <DialogTitle>Edit profile</DialogTitle>
             <DialogDescription>
-              Make changes to your profile here. Click save when you're done.
+              Make changes to your profile here. Click save when you&apos;re done.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 py-4">
@@ -61,6 +63,8 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
                 name="username"
                 defaultValue={profile.username}
                 maxLength={30}
+                minLength={3}
+                pattern="^[a-zA-Z0-9_]+$"
                 required
               />
             </div>

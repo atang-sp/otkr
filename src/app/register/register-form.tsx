@@ -18,7 +18,7 @@ export function RegisterForm({
   searchParams: Promise<{ code?: string }>;
 }) {
   const params = use(searchParams);
-  const [step, setStep] = useState<Step>(params.code ? "details" : "invite");
+  const [step, setStep] = useState<Step>("invite");
   const [inviteCode, setInviteCode] = useState(params.code?.toUpperCase() ?? "");
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
@@ -58,10 +58,10 @@ export function RegisterForm({
           <Label htmlFor="invite-code">Invite Code</Label>
           <Input
             id="invite-code"
-            placeholder="e.g. A3F9B2DC"
+            placeholder="e.g. A3F9B2DC9E71"
             value={inviteCode}
             onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-            maxLength={8}
+            maxLength={12}
             required
             className="font-mono tracking-widest text-center text-lg uppercase"
           />

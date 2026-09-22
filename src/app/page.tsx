@@ -1,10 +1,20 @@
 import { SingleColumnFeed } from "@/components/single-column-feed";
 import { createClient } from "@/lib/supabase/server";
 import type { PostWithAuthor } from "@/lib/supabase/types";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
-export default async function HomePage() {
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tag?: string | string[] }>;
+}) {
+  const requestedTag = (await searchParams).tag;
+  const initialActiveTag =
+    typeof requestedTag === "string" && requestedTag.length <= 30
+      ? requestedTag.toLowerCase()
+      : null;
   const supabase = await createClient();
   const {
     data: { user },
@@ -14,16 +24,7 @@ export default async function HomePage() {
   const { data: rawPosts, error: postsError } = await supabase
     .from("posts")
     .select(`
-      id,
-      author_id,
-      image_url,
-      caption,
-      tags,
-      width,
-      height,
-      is_nsfw,
-      likes_count,
-      created_at,
+      *,
       profiles:author_id (
         username,
         avatar_url
@@ -35,7 +36,10 @@ export default async function HomePage() {
     console.error("[HomePage] Error fetching posts:", postsError.message);
   }
 
-  const posts = (rawPosts as unknown as PostWithAuthor[]) || [];
+  const posts = ((rawPosts as unknown as PostWithAuthor[]) || []).map((post) => ({
+    ...post,
+    image_url: post.compressed_image_url || post.image_url,
+  }));
 
   // 获取当前登录用户已点赞的帖子 ID 列表
   let likedPostIds: string[] = [];
@@ -63,9 +67,9 @@ export default async function HomePage() {
              <div className="py-4 text-[15px] font-bold text-foreground">For you</div>
              <div className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full"></div>
            </div>
-           <div className="flex-1 flex justify-center hover:bg-muted/50 transition cursor-pointer h-full">
+           <Link href="/following" className="flex-1 flex justify-center hover:bg-muted/50 transition cursor-pointer h-full">
              <div className="py-4 text-[15px] font-medium text-muted-foreground">Following</div>
-           </div>
+           </Link>
         </div>
       </div>
 
@@ -74,6 +78,7 @@ export default async function HomePage() {
         initialPosts={posts}
         initialLikedPostIds={likedPostIds}
         currentUserId={user?.id ?? null}
+        initialActiveTag={initialActiveTag}
       />
     </div>
   );

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { addComment, deleteComment } from "./comment-actions";
 import { Trash2 } from "lucide-react";
+import type { CommentWithAuthor } from "@/lib/supabase/types";
 
 export function Comments({
   postId,
@@ -13,7 +14,7 @@ export function Comments({
   currentUserId,
 }: {
   postId: string;
-  initialComments: any[];
+  initialComments: CommentWithAuthor[];
   currentUserId?: string;
 }) {
   const [comments, setComments] = useState(initialComments);
@@ -29,7 +30,7 @@ export function Comments({
       if (result?.error) {
         alert(result.error);
       } else if (result?.comment) {
-        setComments([...comments, result.comment]);
+        setComments((current) => [...current, result.comment]);
         setNewComment("");
       }
     });
@@ -43,7 +44,7 @@ export function Comments({
       if (result?.error) {
         alert(result.error);
       } else {
-        setComments(comments.filter((c) => c.id !== commentId));
+        setComments((current) => current.filter((comment) => comment.id !== commentId));
       }
     });
   };
@@ -56,7 +57,10 @@ export function Comments({
 
       <div className="space-y-4">
         {comments.map((comment) => {
-          const author = comment.profiles || { username: "anonymous" };
+          const author = comment.profiles || {
+            username: "anonymous",
+            avatar_url: null,
+          };
           const isOwner = currentUserId === comment.author_id;
 
           return (
@@ -84,9 +88,17 @@ export function Comments({
                   >
                     {author.username}
                   </Link>
-                  <span className="text-[10px] text-muted-foreground">
-                    {new Date(comment.created_at).toLocaleDateString()}
-                  </span>
+                  <time
+                    dateTime={comment.created_at}
+                    className="text-[10px] text-muted-foreground"
+                  >
+                    {new Intl.DateTimeFormat("en-US", {
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                      timeZone: "UTC",
+                    }).format(new Date(comment.created_at))}
+                  </time>
                 </div>
                 <p className="text-sm text-foreground/90 whitespace-pre-wrap">
                   {comment.content}
@@ -94,7 +106,7 @@ export function Comments({
                 {isOwner && (
                   <button
                     onClick={() => handleDeleteComment(comment.id)}
-                    className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                    className="absolute top-2 right-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

@@ -24,13 +24,11 @@ export default async function ProfilePage({
     data: { user: currentUser },
   } = await supabase.auth.getUser();
 
-  const decodedUsername = decodeURIComponent(username);
-
   // Fetch the target profile
   const { data: profile } = await supabase
     .from("profiles")
     .select("*")
-    .eq("username", decodedUsername)
+    .eq("username", username)
     .single();
 
   if (!profile) {
@@ -66,13 +64,18 @@ export default async function ProfilePage({
         .from("posts")
         .select(
           `
-          id, author_id, image_url, caption, tags, width, height, is_nsfw, likes_count, created_at,
+          *,
           profiles:author_id (username, avatar_url)
         `
         )
         .in("id", postIds)
         .order("created_at", { ascending: false });
-      if (rawPosts) posts = rawPosts as unknown as PostWithAuthor[];
+      if (rawPosts) {
+        posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
+          ...post,
+          image_url: post.compressed_image_url || post.image_url,
+        }));
+      }
     }
   } else {
     // default to posts
@@ -80,13 +83,18 @@ export default async function ProfilePage({
       .from("posts")
       .select(
         `
-        id, author_id, image_url, caption, tags, width, height, is_nsfw, likes_count, created_at,
+        *,
         profiles:author_id (username, avatar_url)
       `
       )
       .eq("author_id", profile.id)
       .order("created_at", { ascending: false });
-    if (rawPosts) posts = rawPosts as unknown as PostWithAuthor[];
+    if (rawPosts) {
+      posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
+        ...post,
+        image_url: post.compressed_image_url || post.image_url,
+      }));
+    }
   }
 
   // Fetch current user liked post IDs for Feed

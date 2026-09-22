@@ -1,25 +1,28 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MessageCircle, Repeat2, Share, EyeOff, Plus } from "lucide-react";
+import { Heart, MessageCircle, Share, EyeOff, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { toggleLike } from "@/app/actions/like";
+import { useNsfwPreference } from "@/lib/nsfw-preference";
 
 export function SingleColumnFeed({
   initialPosts,
   initialLikedPostIds,
   currentUserId,
+  initialActiveTag = null,
 }: {
   initialPosts: PostWithAuthor[];
   initialLikedPostIds: string[];
   currentUserId: string | null;
+  initialActiveTag?: string | null;
 }) {
   const [likedSet] = useState<Set<string>>(new Set(initialLikedPostIds));
-  const [activeTag, setActiveTag] = useState<string | null>(null);
+  const [activeTag, setActiveTag] = useState<string | null>(initialActiveTag);
 
   const filteredPosts = activeTag
     ? initialPosts.filter((p) => p.tags?.includes(activeTag))
@@ -98,21 +101,17 @@ export function FeedPostCard({
   const [isPending, startTransition] = useTransition();
 
   // NSFW state
-  const [isRevealed, setIsRevealed] = useState(false);
-
-  useEffect(() => {
-    const checkPref = () => {
-      const pref = localStorage.getItem("nsfw_preference");
-      if (pref === "show_all") setIsRevealed(true);
-      else setIsRevealed(false);
-    };
-    checkPref();
-    window.addEventListener("nsfw_preference_changed", checkPref);
-    return () => window.removeEventListener("nsfw_preference_changed", checkPref);
-  }, []);
+  const showNsfw = useNsfwPreference();
+  const [locallyRevealed, setLocallyRevealed] = useState(false);
+  const isRevealed = showNsfw || locallyRevealed;
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
+  const publishedDate = new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(post.created_at));
 
   function handleLikeClick(e: React.MouseEvent) {
     e.preventDefault();
@@ -136,6 +135,20 @@ export function FeedPostCard({
         setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
       }
     });
+  }
+
+  async function handleShareClick() {
+    const url = new URL(`/post/${post.id}`, window.location.origin).toString();
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: post.caption || "OTKr post", url });
+      } else {
+        await navigator.clipboard.writeText(url);
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      console.error("Failed to share post", error);
+    }
   }
 
   return (
@@ -164,8 +177,9 @@ export function FeedPostCard({
           </Link>
           <span className="text-muted-foreground truncate">@{authorName}</span>
           <span className="text-muted-foreground">·</span>
-          {/* Mock Time */}
-          <span className="text-muted-foreground hover:underline">2h</span>
+          <time dateTime={post.created_at} className="text-muted-foreground">
+            {publishedDate}
+          </time>
         </div>
         
         {/* Caption */}
@@ -206,7 +220,7 @@ export function FeedPostCard({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                setIsRevealed(true);
+                setLocallyRevealed(true);
               }}
             >
               <EyeOff size={32} className="mb-2 text-foreground/80" />
@@ -229,15 +243,11 @@ export function FeedPostCard({
         </Link>
         
         {/* Actions */}
-        <div className="flex items-center justify-between text-muted-foreground mt-3 max-w-[425px]" onClick={(e) => e.preventDefault()}>
-          <button className="flex items-center gap-2 group transition flex-1" title="Reply">
+        <div className="flex items-center justify-between text-muted-foreground mt-3 max-w-[425px]">
+          <Link href={`/post/${post.id}`} className="flex items-center gap-2 group transition flex-1" title="Reply">
             <div className="p-2 rounded-full group-hover:bg-blue-500/10 group-hover:text-blue-500 transition -ml-2"><MessageCircle size={18.5} /></div>
-            <span className="text-[13px] group-hover:text-blue-500 transition">0</span>
-          </button>
-          <button className="flex items-center gap-2 group transition flex-1" title="Reblog/Retweet">
-            <div className="p-2 rounded-full group-hover:bg-green-500/10 group-hover:text-green-500 transition"><Repeat2 size={18.5} /></div>
-            <span className="text-[13px] group-hover:text-green-500 transition">0</span>
-          </button>
+            <span className="sr-only">View comments</span>
+          </Link>
           <button 
             className="flex items-center gap-2 group transition flex-1"
             onClick={handleLikeClick}
@@ -255,7 +265,12 @@ export function FeedPostCard({
               isLiked ? "text-rose-500" : "group-hover:text-rose-500"
             )}>{likesCount}</span>
           </button>
-          <button className="flex items-center gap-2 group transition flex-1 justify-end pr-2" title="Share">
+          <button
+            type="button"
+            onClick={handleShareClick}
+            className="flex items-center gap-2 group transition flex-1 justify-end pr-2"
+            title="Share"
+          >
             <div className="p-2 rounded-full group-hover:bg-blue-500/10 group-hover:text-blue-500 transition"><Share size={18.5} /></div>
           </button>
         </div>
