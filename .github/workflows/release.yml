@@ -20,6 +20,7 @@ jobs:
   quality:
     name: Quality checks
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       # Build-time placeholders only. Production values are managed by Vercel.
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
@@ -50,6 +51,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/master'
     needs: quality
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     environment:
       name: production
       url: ${{ steps.deploy.outputs.deployment-url }}
