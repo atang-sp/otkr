@@ -3,7 +3,7 @@ name: CI & Release
 on:
   push:
     branches:
-      - main
+      - master
       - feature/core-community-loops
 
 permissions:
