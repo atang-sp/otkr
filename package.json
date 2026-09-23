@@ -5,6 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "db:status": "node scripts/db-migrate.mjs status",
+    "db:apply": "node scripts/db-migrate.mjs apply",
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit"

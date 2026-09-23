@@ -74,6 +74,9 @@ jobs:
       - name: Pull Vercel configuration
         run: npx --yes vercel@59.25.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
 
+      - name: Check production configuration
+        run: node scripts/check-production-env.mjs
+
       - name: Build deployment
         run: npx --yes vercel@59.25.0 build --prod --token="$VERCEL_TOKEN"
 
