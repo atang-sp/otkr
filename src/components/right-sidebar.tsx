@@ -2,7 +2,7 @@ import { Search } from "lucide-react";
 
 export function RightSidebar() {
   return (
-    <div className="w-[350px] shrink-0 hidden lg:block pl-8 py-3">
+    <div data-site-right-sidebar className="w-[350px] shrink-0 hidden lg:block pl-8 py-3">
       <div className="w-[300px] fixed h-screen flex flex-col gap-4">
         {/* Search Bar */}
         <div className="relative sticky top-0 py-1 bg-background z-10">

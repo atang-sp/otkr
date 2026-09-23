@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
@@ -19,6 +19,9 @@ export default async function PostPage({ params }: PostPageProps) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  if (!user) {
+    redirect(`/login?redirect=${encodeURIComponent(`/post/${id}`)}`);
+  }
 
   const { data: rawPost } = await supabase
     .from("posts")

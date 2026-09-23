@@ -128,3 +128,19 @@
     @apply font-sans;
   }
 }
+
+/* Visitor pages occupy the whole viewport without the community chrome. */
+body:has([data-auth-screen]) {
+  max-width: none;
+}
+
+body:has([data-auth-screen]) [data-site-navigation],
+body:has([data-auth-screen]) [data-site-right-sidebar] {
+  display: none;
+}
+
+body:has([data-auth-screen]) [data-site-main] {
+  width: 100%;
+  border: 0;
+  padding-bottom: 0;
+}

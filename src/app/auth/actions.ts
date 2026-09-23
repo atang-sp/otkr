@@ -153,13 +153,16 @@ export async function register(formData: FormData) {
   }
 
   // 2. 检查用户名是否已被占用
-  const { data: existingUser } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("username", username)
-    .maybeSingle();
+  const { data: usernameAvailable, error: usernameError } = await supabase.rpc(
+    "is_username_available",
+    { candidate: username }
+  );
 
-  if (existingUser) {
+  if (usernameError) {
+    console.error("[auth.register] username check error:", usernameError.message);
+    return { error: "Could not check username availability. Please try again." };
+  }
+  if (!usernameAvailable) {
     return { error: "Username is already taken." };
   }
 

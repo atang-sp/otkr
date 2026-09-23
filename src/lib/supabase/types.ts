@@ -157,6 +157,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      is_username_available: {
+        Args: { candidate: string };
+        Returns: boolean;
+      };
       check_invite_code: {
         Args: { code_input: string };
         Returns: boolean;

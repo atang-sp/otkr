@@ -14,7 +14,7 @@ export default function RegisterPage({
   searchParams: Promise<{ code?: string }>;
 }) {
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4">
+    <div data-auth-screen className="min-h-screen flex items-center justify-center bg-[radial-gradient(circle_at_50%_0%,#38202c_0%,#100d11_55%)] px-4 py-10">
       <div className="w-full max-w-sm">
         {/* Logo */}
         <div className="text-center mb-8">

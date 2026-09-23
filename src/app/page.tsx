@@ -2,6 +2,7 @@ import { SingleColumnFeed } from "@/components/single-column-feed";
 import { createClient } from "@/lib/supabase/server";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,9 @@ export default async function HomePage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  if (!user) {
+    redirect("/login");
+  }
 
   // 从 posts 表获取真实数据，关联 profiles 查询作者信息
   const { data: rawPosts, error: postsError } = await supabase
@@ -43,7 +47,7 @@ export default async function HomePage({
 
   // 获取当前登录用户已点赞的帖子 ID 列表
   let likedPostIds: string[] = [];
-  if (user && posts.length > 0) {
+  if (posts.length > 0) {
     const { data: userLikes } = await supabase
       .from("likes")
       .select("post_id")
@@ -77,7 +81,7 @@ export default async function HomePage({
       <SingleColumnFeed
         initialPosts={posts}
         initialLikedPostIds={likedPostIds}
-        currentUserId={user?.id ?? null}
+        currentUserId={user.id}
         initialActiveTag={initialActiveTag}
       />
     </div>

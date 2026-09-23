@@ -27,15 +27,16 @@ export function LoginForm({ redirectUrl = "/", initialError }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       <input type="hidden" name="redirect" value={redirectUrl} />
 
       <div className="space-y-1.5">
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email" className="text-stone-200">Email</Label>
         <Input
           id="email"
           name="email"
           type="email"
+          className="h-12 rounded-xl border-white/15 bg-white/5 px-4 text-stone-100 placeholder:text-stone-500 focus-visible:border-rose-300 focus-visible:ring-rose-300/20"
           placeholder="you@example.com"
           required
           autoComplete="email"
@@ -43,11 +44,12 @@ export function LoginForm({ redirectUrl = "/", initialError }: LoginFormProps) {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password" className="text-stone-200">Password</Label>
         <Input
           id="password"
           name="password"
           type="password"
+          className="h-12 rounded-xl border-white/15 bg-white/5 px-4 text-stone-100 placeholder:text-stone-500 focus-visible:border-rose-300 focus-visible:ring-rose-300/20"
           placeholder="••••••••"
           required
           autoComplete="current-password"
@@ -55,14 +57,14 @@ export function LoginForm({ redirectUrl = "/", initialError }: LoginFormProps) {
       </div>
 
       {error && (
-        <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
+        <p role="alert" className="rounded-xl border border-red-400/25 bg-red-400/10 px-4 py-3 text-sm text-red-200">
           {error}
         </p>
       )}
 
       <Button
         type="submit"
-        className="w-full bg-rose-500 hover:bg-rose-600 text-white"
+        className="mt-2 h-12 w-full rounded-full bg-rose-400 text-[#240f19] font-bold hover:bg-rose-300"
         disabled={isPending}
       >
         {isPending ? "Signing in…" : "Sign in"}

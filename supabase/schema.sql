@@ -181,6 +181,20 @@ $$;
 REVOKE ALL ON FUNCTION public.check_invite_code(TEXT) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.check_invite_code(TEXT) TO anon, authenticated;
 
+-- 注册时只返回用户名是否可用，不公开读取用户资料。
+CREATE OR REPLACE FUNCTION public.is_username_available(candidate TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+SECURITY DEFINER SET search_path = public
+AS $$
+  SELECT candidate ~ '^[a-zA-Z0-9_]{3,30}$'
+    AND NOT EXISTS (
+      SELECT 1 FROM public.profiles WHERE username = candidate
+    );
+$$;
+REVOKE ALL ON FUNCTION public.is_username_available(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.is_username_available(TEXT) TO anon, authenticated;
+
 -- ============================================================
 -- 3. POSTS（图片帖子，核心内容）
 -- ============================================================
@@ -265,7 +279,7 @@ CREATE INDEX profiles_invited_by_idx ON public.profiles (invited_by);
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Profiles are viewable by authenticated users"
   ON public.profiles FOR SELECT
-  TO anon, authenticated USING (TRUE);
+  TO authenticated USING (TRUE);
 CREATE POLICY "Users can update own profile"
   ON public.profiles FOR UPDATE
   TO authenticated USING (
@@ -282,7 +296,7 @@ GRANT UPDATE (username, avatar_url, bio) ON public.profiles TO authenticated;
 ALTER TABLE public.posts ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Posts are viewable by authenticated users"
   ON public.posts FOR SELECT
-  TO anon, authenticated USING (TRUE);
+  TO authenticated USING (TRUE);
 CREATE POLICY "Users can insert own posts"
   ON public.posts FOR INSERT
   TO authenticated WITH CHECK (
@@ -360,9 +374,9 @@ CREATE POLICY "Users can manage own follows"
   );
 
 ALTER TABLE public.comments ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Comments are viewable by everyone"
+CREATE POLICY "Comments are viewable by authenticated users"
   ON public.comments FOR SELECT
-  TO anon, authenticated USING (TRUE);
+  TO authenticated USING (TRUE);
 CREATE POLICY "Users can insert own comments"
   ON public.comments FOR INSERT
   TO authenticated WITH CHECK (

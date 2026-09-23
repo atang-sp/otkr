@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { SingleColumnFeed } from "@/components/single-column-feed";
 import { ProfileHeader } from "./profile-header";
@@ -23,6 +23,9 @@ export default async function ProfilePage({
   const {
     data: { user: currentUser },
   } = await supabase.auth.getUser();
+  if (!currentUser) {
+    redirect(`/login?redirect=${encodeURIComponent(`/profile/${username}`)}`);
+  }
 
   // Fetch the target profile
   const { data: profile } = await supabase

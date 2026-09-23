@@ -32,20 +32,19 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // 刷新 session（重要：不要在此处写任何其他逻辑）
+  // 验证并刷新 session。
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // 受保护的路由列表：未登录时重定向到 /login
-  const protectedPaths = ["/feed", "/upload", "/profile", "/settings", "/invites"];
-  const isProtected = protectedPaths.some(
-    (path) =>
-      request.nextUrl.pathname === path ||
-      request.nextUrl.pathname.startsWith(`${path}/`)
-  );
+  // 默认保护应用页面；登录、注册和认证回调必须允许匿名访问。
+  const pathname = request.nextUrl.pathname;
+  const isPublicRoute =
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname === "/auth/callback";
 
-  if (isProtected && !user) {
+  if (!isPublicRoute && !user) {
     const loginUrl = request.nextUrl.clone();
     loginUrl.pathname = "/login";
     loginUrl.search = "";

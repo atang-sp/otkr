@@ -23,7 +23,7 @@ export async function Sidebar() {
 
   return (
     <>
-      <aside className="w-[68px] xl:w-[275px] shrink-0 hidden sm:flex flex-col items-end pr-0 xl:pr-4">
+      <aside data-site-navigation className="w-[68px] xl:w-[275px] shrink-0 hidden sm:flex flex-col items-end pr-0 xl:pr-4">
       <div className="w-[68px] xl:w-[275px] fixed h-screen flex flex-col pt-4 pb-6 overflow-y-auto no-scrollbar">
         {/* Logo */}
         <Link href="/" className="flex items-center justify-center xl:justify-start xl:px-4 mb-4">
@@ -108,6 +108,7 @@ export async function Sidebar() {
       </aside>
 
       <nav
+        data-site-navigation
         aria-label="Mobile navigation"
         className="sm:hidden fixed inset-x-0 bottom-0 z-50 h-16 border-t border-border/70 bg-background/95 backdrop-blur-md flex items-center justify-around px-2"
       >

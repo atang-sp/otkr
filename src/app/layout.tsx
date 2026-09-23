@@ -27,7 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body className="min-h-full flex justify-center w-full mx-auto max-w-[1265px] bg-background text-foreground">
         <Sidebar />
-        <main className="w-full sm:w-[600px] shrink-0 border-x border-border/50 min-h-screen pb-20 sm:pb-0">
+        <main data-site-main className="w-full sm:w-[600px] shrink-0 border-x border-border/50 min-h-screen pb-20 sm:pb-0">
           {children}
         </main>
         <RightSidebar />

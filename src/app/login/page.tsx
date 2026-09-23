@@ -1,11 +1,5 @@
 import Link from "next/link";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { ArrowUpRight, LockKeyhole, UsersRound } from "lucide-react";
 import { LoginForm } from "./login-form";
 
 export default async function LoginPage({
@@ -14,49 +8,66 @@ export default async function LoginPage({
   searchParams: Promise<{ redirect?: string; error?: string; notice?: string }>;
 }) {
   const params = await searchParams;
-  const redirectUrl = params.redirect || "/";
-  const error = params.error;
-  const notice = params.notice;
-
   return (
-    <div className="min-h-[calc(100vh-3.5rem)] flex items-center justify-center px-4">
-      <div className="w-full max-w-sm">
-        {/* Logo */}
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold">
-            <span className="text-rose-400">OTK</span>r
+    <div
+      data-auth-screen
+      className="min-h-screen w-full bg-[#100d11] text-stone-100 lg:grid lg:grid-cols-[minmax(0,1.1fr)_minmax(420px,0.9fr)]"
+    >
+      <section className="relative isolate flex min-h-[320px] flex-col overflow-hidden border-b border-white/10 bg-[radial-gradient(circle_at_20%_20%,#703349_0%,#351c2a_38%,#171116_75%)] px-7 py-8 sm:px-12 lg:min-h-screen lg:justify-between lg:border-r lg:border-b-0 lg:px-16 lg:py-12">
+        <div className="pointer-events-none absolute -right-28 -bottom-72 h-[620px] w-[620px] rounded-full border border-rose-200/10 sm:-right-8 lg:-right-52 lg:-bottom-40 lg:h-[800px] lg:w-[800px]" />
+        <div className="pointer-events-none absolute -right-8 -bottom-56 h-[440px] w-[440px] rounded-full border border-rose-200/10 sm:right-20 lg:-right-12 lg:-bottom-12 lg:h-[590px] lg:w-[590px]" />
+        <div className="pointer-events-none absolute right-20 -bottom-28 h-[280px] w-[280px] rounded-full border border-rose-200/10 lg:right-28 lg:bottom-20 lg:h-[380px] lg:w-[380px]" />
+
+        <Link href="/login" className="relative z-10 flex w-fit items-center gap-3 text-2xl font-black tracking-tight">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-400 text-[#220f19]">O</span>
+          <span>OTKr</span>
+        </Link>
+
+        <div className="relative z-10 mt-16 max-w-2xl sm:mt-20 lg:my-auto">
+          <p className="mb-5 text-xs font-bold tracking-[0.3em] text-rose-200/80 uppercase">A space for your people</p>
+          <h1 className="text-4xl leading-[1.08] font-black tracking-tight sm:text-6xl lg:text-[clamp(3.5rem,5.4vw,6rem)]">
+            Your community.<br />
+            <span className="text-rose-300">Your space.</span>
           </h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            A private community for spanking enthusiasts
+          <p className="mt-6 max-w-md text-base leading-relaxed text-rose-50/70 sm:text-lg">
+            Share, discover, and connect with people who understand. The conversation starts when you sign in.
           </p>
         </div>
 
-        {notice && (
-          <div className="mb-4 text-sm bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 px-3.5 py-2.5 rounded-lg">
-            {notice}
+        <div className="relative z-10 mt-12 hidden items-center gap-7 text-sm text-rose-50/60 lg:flex">
+          <span className="flex items-center gap-2"><LockKeyhole className="h-4 w-4 text-rose-300" /> Members-only feed</span>
+          <span className="flex items-center gap-2"><UsersRound className="h-4 w-4 text-rose-300" /> Invite-only community</span>
+        </div>
+      </section>
+
+      <section className="flex min-h-[calc(100vh-320px)] items-center justify-center px-7 py-12 sm:px-12 lg:min-h-screen lg:px-16">
+        <div className="w-full max-w-[400px]">
+          <p className="mb-3 text-xs font-bold tracking-[0.25em] text-rose-300 uppercase">Welcome back</p>
+          <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Sign in to OTKr</h2>
+          <p className="mt-3 text-sm leading-relaxed text-stone-400">Pick up where your community left off.</p>
+
+          {params.notice && (
+            <p role="status" className="mt-7 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200">
+              {params.notice}
+            </p>
+          )}
+
+          <div className="mt-9">
+            <LoginForm redirectUrl={params.redirect || "/"} initialError={params.error} />
           </div>
-        )}
 
-        <Card className="border-border/40">
-          <CardHeader>
-            <CardTitle className="text-lg">Welcome back</CardTitle>
-            <CardDescription>Sign in to your OTKr account</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <LoginForm redirectUrl={redirectUrl} initialError={error} />
-          </CardContent>
-        </Card>
-
-        <p className="text-center text-sm text-muted-foreground mt-4">
-          New here?{" "}
-          <Link
-            href="/register"
-            className="text-rose-400 hover:text-rose-300 underline underline-offset-4"
-          >
-            Use an invite code
-          </Link>
-        </p>
-      </div>
+          <div className="mt-9 border-t border-white/10 pt-7">
+            <p className="text-sm text-stone-400">New to OTKr?</p>
+            <Link
+              href="/register"
+              className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full border border-rose-300/50 px-5 font-semibold text-rose-200 transition hover:border-rose-200 hover:bg-rose-300/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-300"
+            >
+              Join with an invite code <ArrowUpRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <p className="mt-10 text-xs leading-relaxed text-stone-500">An invite-only community for adults.</p>
+        </div>
+      </section>
     </div>
   );
 }
