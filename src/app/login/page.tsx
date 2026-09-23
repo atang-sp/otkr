@@ -54,6 +54,9 @@ export default async function LoginPage({
 
           <div className="mt-9">
             <LoginForm redirectUrl={params.redirect || "/"} initialError={params.error} />
+            <Link href="/forgot-password" className="mt-4 block text-right text-sm font-medium text-rose-300 hover:text-rose-200">
+              Forgot password?
+            </Link>
           </div>
 
           <div className="mt-9 border-t border-white/10 pt-7">

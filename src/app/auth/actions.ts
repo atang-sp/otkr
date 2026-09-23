@@ -83,6 +83,58 @@ export async function login(formData: FormData) {
   }
 }
 
+export async function requestPasswordReset(formData: FormData) {
+  const email = String(formData.get("email") || "").trim().toLowerCase();
+  if (!email || !email.includes("@")) {
+    return { error: "Please enter a valid email address." };
+  }
+
+  const supabase = await createClient();
+  const siteOrigin = process.env.NODE_ENV === "production"
+    ? "https://otkr.vercel.app"
+    : "http://localhost:3000";
+  const redirectTo = `${siteOrigin}/auth/callback?next=/reset-password`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+
+  if (error) {
+    console.error("[auth.requestPasswordReset] error:", error.message, error.status);
+    if (error.status === 429) {
+      return { error: "Too many requests. Please wait a little before trying again." };
+    }
+    return { error: "Could not send the reset email. Please try again later." };
+  }
+
+  return { success: true };
+}
+
+export async function updatePassword(formData: FormData) {
+  const password = String(formData.get("password") || "");
+  const confirmation = String(formData.get("confirmation") || "");
+
+  if (password.length < 8) {
+    return { error: "Password must be at least 8 characters long." };
+  }
+  if (password !== confirmation) {
+    return { error: "Passwords do not match." };
+  }
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    return { error: "Your reset link has expired. Please request a new one." };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) {
+    console.error("[auth.updatePassword] error:", error.message, error.status);
+    return { error: "Could not update your password. Please try again." };
+  }
+
+  await supabase.auth.signOut();
+  revalidatePath("/", "layout");
+  redirect(`/login?notice=${encodeURIComponent("Password updated. Sign in with your new password.")}`);
+}
+
 // ─────────────────────────────────────────────
 // 验证邀请码（第一步）
 // ─────────────────────────────────────────────
