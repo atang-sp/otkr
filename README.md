@@ -1,5 +1,7 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+服务作用、`otkr` 当前接入情况及成本边界见 [初创项目服务选型与成本速查](./STARTUP_STACK.md)。
+
 ## Getting Started
 
 First, run the development server:
