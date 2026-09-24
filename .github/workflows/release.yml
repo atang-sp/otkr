@@ -89,5 +89,10 @@ jobs:
       - name: Deploy production
         id: deploy
         run: |
-          deployment_url=$(npx --yes vercel@59.25.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN")
+          deployment_url=$(npx --yes vercel@59.25.0 deploy --prebuilt --prod --meta "githubCommitSha=$GITHUB_SHA" --token="$VERCEL_TOKEN")
           echo "deployment-url=$deployment_url" >> "$GITHUB_OUTPUT"
+
+      - name: Verify production deployment
+        env:
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
+        run: node scripts/verify-deployment.mjs

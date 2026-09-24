@@ -16,7 +16,7 @@
 ## Release evidence
 
 - Run `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run db:status`.
-- GitHub Actions must show both **Quality checks** and **Deploy production** succeeding for a `master` push or manual workflow dispatch. Confirm the Vercel deployment metadata `githubCommitSha` equals that commit, and `https://otkr.vercel.app` resolves to the deployment.
+- GitHub Actions must show both **Quality checks** and **Deploy production** succeeding for a `master` push or manual workflow dispatch. The deployment job verifies Vercel metadata `githubCommitSha` matches the workflow commit and `otkr.vercel.app` points to that deployment.
 - Check anonymous redirects for `/`, `/post/<id>`, `/profile/<username>`, and `/upload`; `/login`, `/register`, and `/forgot-password` should remain reachable.
 - Use two disposable invited accounts to verify login/logout, profile edit, post upload, comment, like count, follow/unfollow, and invite consumption. Remove test users and content afterward. Verify R2 object URLs return image content and that cleanup removes them.
 
