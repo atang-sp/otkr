@@ -7,14 +7,14 @@ if (!VERCEL_TOKEN || !VERCEL_ORG_ID || !VERCEL_PROJECT_ID) {
 
 const checks = [
   ["Account", "https://api.vercel.com/v2/user"],
-  ["Team", `https://api.vercel.com/v2/teams/${encodeURIComponent(VERCEL_ORG_ID)}`],
+  ["Team", `https://api.vercel.com/teams/${encodeURIComponent(VERCEL_ORG_ID)}`],
   [
     "Project",
     `https://api.vercel.com/v9/projects/${encodeURIComponent(VERCEL_PROJECT_ID)}?teamId=${encodeURIComponent(VERCEL_ORG_ID)}`,
   ],
 ];
 
-let projectAccessible = false;
+let allAccessible = true;
 
 for (const [name, url] of checks) {
   const response = await fetch(url, {
@@ -22,10 +22,10 @@ for (const [name, url] of checks) {
     redirect: "error",
   });
   console.log(`${name} access: HTTP ${response.status}`);
-  if (name === "Project") projectAccessible = response.ok;
+  if (!response.ok) allAccessible = false;
 }
 
-if (!projectAccessible) {
-  console.error("The CI token cannot read the configured Vercel project in its team scope.");
+if (!allAccessible) {
+  console.error("The CI token needs team scope to access the account, team, and project through Vercel CLI.");
   process.exit(1);
 }
