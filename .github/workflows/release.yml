@@ -80,6 +80,9 @@ jobs:
       - name: Check production configuration
         run: node scripts/check-production-env.mjs
 
+      - name: Verify R2 upload and public access
+        run: node --env-file=.vercel/.env.production.local scripts/check-r2.mjs
+
       - name: Build deployment
         run: npx --yes vercel@59.25.0 build --prod --token="$VERCEL_TOKEN"
 
