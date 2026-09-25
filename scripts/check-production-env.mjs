@@ -5,11 +5,6 @@ const contents = readFileSync(path, 'utf8');
 const required = [
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
-  'R2_ACCOUNT_ID',
-  'R2_ACCESS_KEY_ID',
-  'R2_SECRET_ACCESS_KEY',
-  'R2_BUCKET_NAME',
-  'R2_PUBLIC_URL',
 ];
 const configured = new Map(contents.split('\n')
   .filter(line => line && !line.startsWith('#'))
@@ -19,9 +14,23 @@ const configured = new Map(contents.split('\n')
     const raw = line.slice(separator + 1).trim();
     return [name, raw.replace(/^"(.*)"$/, '$1')];
   }));
+const provider = configured.get('IMAGE_STORAGE_PROVIDER') || 'supabase';
+if (!['supabase', 'r2'].includes(provider)) {
+  console.error(`Unsupported IMAGE_STORAGE_PROVIDER: ${provider}`);
+  process.exit(1);
+}
+if (provider === 'r2') {
+  required.push(
+    'R2_ACCOUNT_ID',
+    'R2_ACCESS_KEY_ID',
+    'R2_SECRET_ACCESS_KEY',
+    'R2_BUCKET_NAME',
+    'R2_PUBLIC_URL',
+  );
+}
 const missing = required.filter(name => !configured.get(name));
 if (missing.length) {
   console.error(`Missing Vercel production variables: ${missing.join(', ')}`);
   process.exit(1);
 }
-console.log('Required production variables are configured');
+console.log(`Required production variables are configured for ${provider}`);

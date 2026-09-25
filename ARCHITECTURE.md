@@ -61,9 +61,9 @@
   - RLS (行级安全策略) 完美解决数据权限控制（比如私密内容只有邀请用户可见）。
 
 ### 3. 存储与分发 (Storage & CDN)
-- **对象存储**: **Cloudflare R2**
-  - **核心优势**: 出站流量费（Egress）为 $0，对海量图片的 UGC 社区是降维打击。
-- **CDN 与缓存**: **Cloudflare**
+- **对象存储**: 封闭测试使用 **Supabase Storage** 的公开 `posts` 桶；图片处理与存储适配器分离，可通过 `IMAGE_STORAGE_PROVIDER` 切换到 **Cloudflare R2**。
+  - Supabase 免费额度适合小规模测试；图片流量增加后可比较 R2 等对象存储的费用和迁移成本。
+- **CDN 与缓存**: 当前图片使用 Supabase Storage 的公开地址；后续按流量需求评估 Cloudflare。
 
 ### 4. 数据处理 (Data Processing)
 - **图片极速压缩**:

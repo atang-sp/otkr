@@ -7,7 +7,7 @@
 | 服务 | 作用与适用场景 | `otkr` 当前状态 | 价格与边界（核对时） |
 | --- | --- | --- | --- |
 | [Claude](https://claude.com/pricing) | 辅助写代码、分析问题和文档；Claude Code 是开发工具，网站运行本身不需要订阅 Claude。若产品调用模型 API，需另算 API 费用。 | 无法从仓库判断个人订阅情况；不是运行依赖。 | 个人 Pro 按月付约 **$20/月**，有使用限制；税费和地区价格可能不同。 |
-| [Supabase](https://supabase.com/pricing) | 托管 PostgreSQL、用户认证、权限规则、API 和文件存储。 | **已接入**：数据库、Supabase Auth、RLS；图片新流程使用 R2。 | Free 为 $0，含 500 MB 数据库、50,000 月活跃用户等；空闲约 1 周可暂停，免费层没有自动备份。Pro 从 $25/月起。 |
+| [Supabase](https://supabase.com/pricing) | 托管 PostgreSQL、用户认证、权限规则、API 和文件存储。 | **已接入**：数据库、Supabase Auth、RLS；封闭测试图片使用 Storage 的 `posts` 桶。 | Free 为 $0，含 500 MB 数据库、1 GB 文件存储、5 GB 出站流量、50,000 月活跃用户等；空闲约 1 周可暂停，免费层没有自动备份。Pro 从 $25/月起。 |
 | [Vercel](https://vercel.com/pricing) | 部署和运行网站、提供域名入口、构建与函数计算。 | **已接入**：生产项目和 GitHub Actions 发布流程。 | Hobby $0，**只允许个人、非商业用途**；商业化前需核对并选择合适方案。Pro 起价 $20/月，含 $20 资源用量额度，超额或增加团队席位可能另收费。参见 [Hobby 条款](https://vercel.com/docs/plans/hobby)。 |
 | [Namecheap](https://www.namecheap.com/domains/registration/gtld/com/) | 注册和续费域名；域名注册商与 DNS 托管商可以不同。 | 仓库无法确认现有域名是否在 Namecheap 购买。 | “$12/年”只能作示例。以 `.com` 为例，核对时首年促销价和续费价不同，续费标价约 **$18.48/年**，部分订单另有 ICANN 费用；实际按域名和结算页计算。 |
 | [Stripe](https://stripe.com/pricing) | 接收付款、结账、订阅和支付相关管理；只有开始收费时才需要。 | **未接入**；当前没有支付流程。 | 美国标准线上本地银行卡示例为 **2.9% + $0.30/笔**，不是单独 2.9%；跨境、换汇、支付方式及所在国家/地区可能改变费率。 |
@@ -21,11 +21,11 @@
 | [Upstash Redis](https://upstash.com/pricing/redis) | 托管 Redis，适合限流、短期缓存、验证码或队列等需要快速读写的场景。 | **未接入**；先确认具体性能或限流需求。 | Free $0，当前含 **256 MB、每月 50 万命令、10 GB 带宽**；升级到按量付费会改变计费方式。 |
 | [Pinecone](https://www.pinecone.io/pricing/) | 托管向量检索，适合语义搜索、推荐和 RAG 等已有向量数据的功能。 | **未接入**；当前功能没有此依赖。 | Starter 免费但有限额；扩大用量或生产级能力可能需要 Builder（$20/月）或 Standard（最低 $50/月用量）等方案。向量化所用模型可能另收费。 |
 
-## `otkr` 还需要清单外的 Cloudflare R2
+## 图片存储的当前选择与切换
 
-[Cloudflare R2](https://developers.cloudflare.com/r2/get-started/) 是图片对象存储，和 Cloudflare DNS 是两项不同服务。项目中的图片上传代码已使用 R2 的 S3 API；生产发布仍要求在 Vercel Production 保存 `R2_ACCOUNT_ID`、`R2_ACCESS_KEY_ID`、`R2_SECRET_ACCESS_KEY`、`R2_BUCKET_NAME`、`R2_PUBLIC_URL`，见 `RELEASE.md`。未配置前，图片上传与公开读取的发布检查无法通过。
+封闭测试选用已有的 Supabase Storage `posts` 桶，无需另开 R2 账号。图片处理代码通过存储适配器上传；`IMAGE_STORAGE_PROVIDER` 省略或设为 `supabase` 时使用 Supabase，设为 `r2` 时使用 Cloudflare R2。切换前需核对免费额度、配置、旧图片 URL 和发布验证，见 `RELEASE.md`。
 
-R2 的 Standard 存储每月免费额度当前为 **10 GB-month 存储、100 万次 A 类操作、1,000 万次 B 类操作**；超出额度计费，出站流量本身免费。开通 R2 需完成订阅结算流程，免费月额度不代表无需付款方式。生产图片地址应使用绑定存储桶的 HTTPS 自定义域名；`r2.dev` 是受限的开发地址。参见 [R2 价格](https://developers.cloudflare.com/r2/pricing/)、[开通](https://developers.cloudflare.com/r2/get-started/)、[公开访问](https://developers.cloudflare.com/r2/buckets/public-buckets/)。
+[Cloudflare R2](https://developers.cloudflare.com/r2/get-started/) 是另一项图片对象存储服务，和 Cloudflare DNS 不同。它的 Standard 存储每月免费额度当前为 **10 GB-month 存储、100 万次 A 类操作、1,000 万次 B 类操作**；超出额度计费，出站流量本身免费。开通 R2 需完成订阅结算流程。生产图片地址应使用绑定存储桶的 HTTPS 自定义域名；`r2.dev` 是受限的开发地址。参见 [R2 价格](https://developers.cloudflare.com/r2/pricing/) 和 [公开访问](https://developers.cloudflare.com/r2/buckets/public-buckets/)。
 
 ## 如何理解“总月成本约 $20”
 

@@ -46,23 +46,8 @@ export async function deletePost(postId: string) {
   await deleteStoredImages(imageUrls).catch((storageError: unknown) => {
     // The post is already gone; log an orphan for later cleanup rather than
     // presenting a failed deletion to the user.
-    console.error("Failed to delete post images from R2:", storageError);
+    console.error("Failed to delete post images:", storageError);
   });
-
-  // Posts created before the R2 migration still live in Supabase Storage.
-  const legacyPaths = imageUrls.flatMap((url) => {
-    if (!url) return [];
-    const [, path] = url.split("/storage/v1/object/public/posts/");
-    return path ? [decodeURIComponent(path)] : [];
-  });
-  if (legacyPaths.length > 0) {
-    const { error: legacyStorageError } = await supabase.storage
-      .from("posts")
-      .remove(legacyPaths);
-    if (legacyStorageError) {
-      console.error("Failed to delete legacy post images:", legacyStorageError);
-    }
-  }
 
   revalidatePath("/", "layout");
   return { success: true };

@@ -16,6 +16,9 @@ const r2RemotePattern = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  experimental: {
+    serverActions: { bodySizeLimit: "4mb" },
+  },
   images: {
     remotePatterns: [
       // Dev mock images (picsum)
@@ -28,8 +31,7 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "*.supabase.co",
       },
-      // Production: Cloudflare R2 public bucket
-      // Replace <YOUR_ACCOUNT_ID> with your actual Cloudflare account ID
+      // Existing R2 images remain readable after changing storage providers.
       {
         protocol: "https",
         hostname: "*.r2.dev",

@@ -153,17 +153,6 @@ export async function updateProfile(formData: FormData) {
       console.error("Failed to remove previous avatar", cleanupError);
     });
 
-    const [, legacyPath] = previousAvatarUrl.split(
-      "/storage/v1/object/public/posts/"
-    );
-    if (legacyPath) {
-      const { error: legacyDeleteError } = await supabase.storage
-        .from("posts")
-        .remove([decodeURIComponent(legacyPath)]);
-      if (legacyDeleteError) {
-        console.error("Failed to remove legacy avatar", legacyDeleteError);
-      }
-    }
   }
 
   // If username changed, we should probably redirect, but we'll let the client handle it if needed

@@ -18,7 +18,7 @@
 - [x] 搭建前端 Auth 页面（登录、注册带邀请码输入）与 Server Actions
 
 ## 4. ☁️ 降本极致化：图片存储与压缩 Pipeline
-- [x] 配置 Cloudflare R2 对象存储 API 并在后端打通上传逻辑
+- [x] 将图片处理与存储适配器分离，封闭测试使用 Supabase Storage，保留 R2 适配器供后续切换
 - [x] 引入 `sharp` 在服务端实现图片强制 WebP 转换和分辨率限制
 - [x] 数据库保存 `image_url` 与 `compressed_image_url`
 

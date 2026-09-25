@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { createPost } from "./actions";
+import { prepareImageUpload } from "@/lib/prepare-image-upload";
 import { UploadCloud, X, Image as ImageIcon, Check, Loader2 } from "lucide-react";
 
 const PRESET_TAGS = ["spanking", "otk", "paddle", "cane", "discipline", "corner", "manual"];
@@ -20,6 +21,7 @@ export function UploadForm() {
   const [isNsfw, setIsNsfw] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const [isPreparing, setIsPreparing] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -99,18 +101,27 @@ export function UploadForm() {
     }
 
     setError(null);
-    const formData = new FormData();
-    formData.append("image", selectedFile);
-    formData.append("caption", caption);
-    formData.append("tags", tags.join(","));
-    formData.append("is_nsfw", isNsfw ? "true" : "false");
-
-    startTransition(async () => {
-      const result = await createPost(formData);
-      if (result?.error) {
-        setError(result.error);
-      }
-    });
+    setIsPreparing(true);
+    try {
+      const preparedFile = await prepareImageUpload(selectedFile, 1920);
+      const formData = new FormData();
+      formData.append("image", preparedFile);
+      formData.append("caption", caption);
+      formData.append("tags", tags.join(","));
+      formData.append("is_nsfw", isNsfw ? "true" : "false");
+      startTransition(async () => {
+        try {
+          const result = await createPost(formData);
+          if (result?.error) setError(result.error);
+        } catch {
+          setError("Failed to publish the image. Please try again.");
+        }
+      });
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not prepare the image.");
+    } finally {
+      setIsPreparing(false);
+    }
   }
 
   return (
@@ -304,10 +315,10 @@ export function UploadForm() {
         </Link>
         <Button
           type="submit"
-          disabled={!selectedFile || isPending}
+          disabled={!selectedFile || isPending || isPreparing}
           className="flex-1 bg-rose-500 hover:bg-rose-600 text-white gap-2 font-medium"
         >
-          {isPending ? (
+          {isPending || isPreparing ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
               Compressing & Publishing…

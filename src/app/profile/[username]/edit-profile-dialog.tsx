@@ -15,29 +15,52 @@ import { Label } from "@/components/ui/label";
 import { updateProfile } from "./actions";
 import type { Profile } from "@/lib/supabase/types";
 import { useRouter } from "next/navigation";
+import { prepareImageUpload } from "@/lib/prepare-image-upload";
 
 export function EditProfileDialog({ profile }: { profile: Profile }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
+  const [isPreparing, setIsPreparing] = useState(false);
   const [error, setError] = useState("");
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError("");
     const formData = new FormData(e.currentTarget);
 
+    const avatar = formData.get("avatar");
+    if (avatar instanceof File && avatar.size > 0) {
+      if (avatar.size > 5 * 1024 * 1024) {
+        setError("Avatar size must be less than 5MB");
+        return;
+      }
+      setIsPreparing(true);
+      try {
+        formData.set("avatar", await prepareImageUpload(avatar, 400));
+      } catch (error) {
+        setError(error instanceof Error ? error.message : "Could not prepare the avatar.");
+        setIsPreparing(false);
+        return;
+      }
+      setIsPreparing(false);
+    }
+
     startTransition(async () => {
-      const result = await updateProfile(formData);
-      if (result?.error) {
-        setError(result.error);
-      } else {
-        setOpen(false);
-        if (result?.newUsername && result.newUsername !== profile.username) {
-          router.replace(`/profile/${result.newUsername}`);
+      try {
+        const result = await updateProfile(formData);
+        if (result?.error) {
+          setError(result.error);
         } else {
-          router.refresh();
+          setOpen(false);
+          if (result?.newUsername && result.newUsername !== profile.username) {
+            router.replace(`/profile/${result.newUsername}`);
+          } else {
+            router.refresh();
+          }
         }
+      } catch {
+        setError("Failed to save the profile. Please try again.");
       }
     });
   };
@@ -95,8 +118,8 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
             )}
           </div>
           <div className="flex justify-end">
-            <Button type="submit" disabled={isPending}>
-              {isPending ? "Saving..." : "Save changes"}
+            <Button type="submit" disabled={isPending || isPreparing}>
+              {isPending || isPreparing ? "Saving..." : "Save changes"}
             </Button>
           </div>
         </form>
