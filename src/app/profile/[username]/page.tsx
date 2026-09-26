@@ -5,6 +5,8 @@ import { ProfileHeader } from "./profile-header";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
+import { getUserBottles } from "@/app/actions/bottles";
+import { BottleGrid } from "@/components/bottles/bottle-grid";
 
 export const dynamic = "force-dynamic";
 
@@ -141,7 +143,11 @@ export default async function ProfilePage({
   // Fetch current user liked and reposted post IDs for Feed
   let currentUserLikedPostIds: string[] = [];
   let currentUserRepostedPostIds: string[] = [];
-  if (currentUser && posts.length > 0) {
+  let userBottles: any[] = [];
+
+  if (tab === "bottles") {
+    userBottles = await getUserBottles(profile.id);
+  } else if (currentUser && posts.length > 0) {
     const { data: userLikes } = await supabase
       .from("likes")
       .select("post_id")
@@ -196,10 +202,42 @@ export default async function ProfilePage({
           >
             收录 (Collections)
           </TabsTrigger>
+          <TabsTrigger 
+            value="bottles" 
+            render={<Link href={`/profile/${username}?tab=bottles`} />}
+            className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
+          >
+            属性瓶子 (Bottles)
+          </TabsTrigger>
         </TabsList>
         
         <div className="w-full p-4">
-          {posts.length > 0 ? (
+          {tab === "bottles" ? (
+            userBottles.length > 0 ? (
+              <div className="space-y-12">
+                {userBottles.map((bottle) => (
+                  <BottleGrid
+                    key={bottle.id}
+                    title={bottle.bottle_templates.title}
+                    description={bottle.bottle_templates.description}
+                    sections={bottle.bottle_templates.sections}
+                    initialAnswers={bottle.answers}
+                    initialColor={bottle.color_hex}
+                    isEditable={false}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-20 px-4 text-muted-foreground">
+                <p className="text-[15px]">This user hasn't created any attribute bottles yet.</p>
+                {isOwner && (
+                  <Link href="/bottles" className="text-rose-500 hover:underline mt-4 inline-block">
+                    去创建我的属性瓶子
+                  </Link>
+                )}
+              </div>
+            )
+          ) : posts.length > 0 ? (
             <MasonryFeed
               initialPosts={posts}
               initialLikedPostIds={currentUserLikedPostIds}
