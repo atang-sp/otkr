@@ -13,18 +13,37 @@ export interface ProcessedImages {
 /** Generate WebP variants, then upload them through the selected storage provider. */
 export async function processAndUploadImage(
   userId: string,
-  buffer: Buffer
+  buffer: Buffer,
+  username?: string
 ): Promise<ProcessedImages> {
-  const image = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS });
-  const metadata = await image.metadata();
-  if (!metadata.width || !metadata.height) {
+  const rawMetadata = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+  if (!rawMetadata.width || !rawMetadata.height) {
     throw new Error("Could not parse image dimensions.");
   }
 
+  const orientation = rawMetadata.orientation || 1;
+  const isRotated = orientation >= 5;
+  const width = isRotated ? rawMetadata.height : rawMetadata.width;
+  const height = isRotated ? rawMetadata.width : rawMetadata.height;
+
+  // Auto-rotate the image to its upright orientation before any further processing
+  let image = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+
+  if (username) {
+    // Generate a semi-transparent watermark with drop shadow (stroke) for better visibility
+    const fontSize = Math.max(16, Math.floor(width * 0.03));
+    const svgWatermark = `
+      <svg width="${width}" height="${height}">
+        <text x="20" y="${height - 20}" font-family="sans-serif" font-weight="bold" font-size="${fontSize}px" fill="rgba(255, 255, 255, 0.6)" stroke="rgba(0, 0, 0, 0.6)" stroke-width="2">@${username}</text>
+      </svg>
+    `;
+    image = image.composite([{ input: Buffer.from(svgWatermark), blend: 'over' }]);
+  }
+
   const [highResBuffer, lowResBuffer] = await Promise.all([
-    image.clone().rotate().resize({ width: 1920, withoutEnlargement: true })
+    image.clone().resize({ width: 1920, withoutEnlargement: true })
       .webp({ quality: 85, effort: 4 }).toBuffer(),
-    image.clone().rotate().resize({ width: 800, withoutEnlargement: true })
+    image.clone().resize({ width: 800, withoutEnlargement: true })
       .webp({ quality: 60, effort: 4 }).toBuffer(),
   ]);
   const highResMeta = await sharp(highResBuffer).metadata();

@@ -40,11 +40,12 @@ export async function createPost(formData: FormData) {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("is_premium")
+    .select("is_premium, username")
     .eq("id", user.id)
     .single();
     
   const isPremium = profile?.is_premium ?? false;
+  const username = profile?.username;
   const maxCaptionLength = isPremium ? 10000 : 300;
 
   if (caption.length > maxCaptionLength) {
@@ -77,7 +78,7 @@ export async function createPost(formData: FormData) {
       const arrayBuffer = await file.arrayBuffer();
       const buffer = Buffer.from(arrayBuffer);
       const { processAndUploadImage } = await import("@/lib/image-service");
-      const result = await processAndUploadImage(user.id, buffer);
+      const result = await processAndUploadImage(user.id, buffer, username);
       uploadResult = {
         originalUrl: result.originalUrl,
         compressedUrl: result.compressedUrl,

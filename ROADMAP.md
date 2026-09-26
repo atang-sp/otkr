@@ -65,5 +65,5 @@
 
 ### 8.4 创作者保护与激励机制 (Creator Protection & Incentives)
 - [ ] **防盗图机制 (前端)**: 针对帖子图片组件实现全局防护，禁用右键菜单 (`onContextMenu`) 和拖拽操作 (`onDragStart`)。
-- [ ] **服务端动态水印**: 扩展已有的 `sharp` 图片处理 Pipeline。在服务端压缩转换为 WebP 存入 Supabase Storage 前，将发帖人的 Username 或特定标识作为半透明水印合成到图片边缘，增加盗图开盒成本。
+- [x] **服务端动态水印**: 扩展已有的 `sharp` 图片处理 Pipeline。在服务端压缩转换为 WebP 存入 Supabase Storage 前，将发帖人的 Username 或特定标识作为半透明水印合成到图片边缘，增加盗图开盒成本。
 - [ ] **创作者商业化探索**: 允许用户在个人主页挂载第三方赞赏链接（如 Patreon, Buy Me a Coffee），后期探索“打赏解锁专属图集”功能，形成优质内容生产的正向闭环。
