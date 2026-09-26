@@ -135,6 +135,12 @@ export async function updateProfile(formData: FormData) {
           .map(k => k.trim())
           .filter(Boolean) 
       : null,
+    muted_tags: formData.get("muted_tags") 
+      ? String(formData.get("muted_tags"))
+          .split(",")
+          .map(k => k.trim().toLowerCase())
+          .filter(Boolean) 
+      : [],
   };
   if (avatarUrl) {
     updateData.avatar_url = avatarUrl;

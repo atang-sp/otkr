@@ -66,6 +66,13 @@ export default async function ProfilePage({
 
   const isOwner = currentUser?.id === profile.id;
 
+  const { data: currentUserProfile } = await supabase
+    .from("profiles")
+    .select("muted_tags")
+    .eq("id", currentUser.id)
+    .single();
+  const mutedTags = currentUserProfile?.muted_tags || [];
+
   // Fetch posts based on tab
   let posts: (PostWithAuthor & { is_reposted?: boolean; reposts_count?: number })[] = [];
 
@@ -79,10 +86,16 @@ export default async function ProfilePage({
 
     if (userReposts && userReposts.length > 0) {
       const postIds = userReposts.map((r) => r.post_id);
-      const { data: rawPosts } = await supabase
+      let query = supabase
         .from("posts")
         .select(`*, profiles:author_id (username, avatar_url), answered_asks (id, content, is_anonymous, asker_id)`)
         .in("id", postIds);
+        
+      if (mutedTags.length > 0) {
+        query = query.not("tags", "ov", mutedTags);
+      }
+      
+      const { data: rawPosts } = await query;
         
       if (rawPosts) {
         // Map raw posts to dict for easy access
@@ -100,7 +113,7 @@ export default async function ProfilePage({
     }
   } else {
     // 默认: Originals (获取用户发布的原创帖子)
-    const { data: rawPosts } = await supabase
+    let query = supabase
       .from("posts")
       .select(
         `
@@ -111,6 +124,12 @@ export default async function ProfilePage({
       )
       .eq("author_id", profile.id)
       .order("created_at", { ascending: false });
+      
+    if (mutedTags.length > 0) {
+      query = query.not("tags", "ov", mutedTags);
+    }
+    
+    const { data: rawPosts } = await query;
     if (rawPosts) {
       posts = (rawPosts as any[]).map((post) => ({
         ...post,

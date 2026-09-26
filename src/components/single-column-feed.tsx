@@ -3,13 +3,14 @@
 import { useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MessageCircle, Share, EyeOff, Plus, Repeat } from "lucide-react";
+import { Heart, MessageCircle, Share, EyeOff, Plus, Repeat, Lock, Users, UserCheck } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { toggleLike } from "@/app/actions/like";
 import { toggleRepost } from "@/app/actions/repost";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
+import { hasSensitiveTags } from "@/lib/content-warning";
 
 export function SingleColumnFeed({
   initialPosts,
@@ -115,6 +116,7 @@ export function FeedPostCard({
   const showNsfw = useNsfwPreference();
   const [locallyRevealed, setLocallyRevealed] = useState(false);
   const isRevealed = showNsfw || locallyRevealed;
+  const isSensitive = post.is_nsfw || hasSensitiveTags(post.tags);
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
@@ -212,8 +214,11 @@ export function FeedPostCard({
           </Link>
           <span className="text-muted-foreground truncate">@{authorName}</span>
           <span className="text-muted-foreground">·</span>
-          <time dateTime={post.created_at} className="text-muted-foreground">
+          <time dateTime={post.created_at} className="text-muted-foreground flex items-center gap-1">
             {publishedDate}
+            {post.visibility === "private" && <span title="Private"><Lock size={12} className="text-muted-foreground" /></span>}
+            {post.visibility === "followers_only" && <span title="Followers Only"><Users size={12} className="text-muted-foreground" /></span>}
+            {post.visibility === "mutuals_only" && <span title="Mutuals Only"><UserCheck size={12} className="text-muted-foreground" /></span>}
           </time>
         </div>
         
@@ -267,7 +272,7 @@ export function FeedPostCard({
           href={`/post/${post.id}`}
           className="mt-3 relative rounded-2xl overflow-hidden border border-border/50 flex justify-center items-center group max-h-[512px] bg-black block"
         >
-          {post.is_nsfw && !isRevealed && (
+          {isSensitive && !isRevealed && (
             <div 
               className="absolute inset-0 bg-background/90 backdrop-blur-2xl z-10 flex flex-col items-center justify-center cursor-pointer transition hover:bg-background/80"
               onClick={(e) => {
@@ -288,7 +293,7 @@ export function FeedPostCard({
             height={post.height || 800}
             className={cn(
               "w-full max-h-[512px] object-cover transition duration-300",
-              post.is_nsfw && !isRevealed ? "blur-xl scale-110" : ""
+              isSensitive && !isRevealed ? "blur-xl scale-110" : ""
             )}
             sizes="(max-width: 600px) 100vw, 600px"
             loading="lazy"

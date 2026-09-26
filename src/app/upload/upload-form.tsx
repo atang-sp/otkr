@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useRef } from "react";
+import { useState, useTransition, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { UploadCloud, X, Image as ImageIcon, Check, Loader2 } from "lucide-react
 
 const PRESET_TAGS = ["spanking", "otk", "paddle", "cane", "discipline", "corner", "manual"];
 
-export function UploadForm({ asks = [] }: { asks?: any[] }) {
+export function UploadForm({ asks = [], isPremium = false }: { asks?: any[], isPremium?: boolean }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileDetails, setFileDetails] = useState<{ width?: number; height?: number; sizeStr: string } | null>(null);
@@ -19,6 +19,20 @@ export function UploadForm({ asks = [] }: { asks?: any[] }) {
   const [tags, setTags] = useState<string[]>(["otk"]);
   const [tagInput, setTagInput] = useState("");
   const [isNsfw, setIsNsfw] = useState(true);
+  const [visibility, setVisibility] = useState("public");
+
+  useEffect(() => {
+    const saved = localStorage.getItem("otkr_last_visibility");
+    if (saved) {
+      setVisibility(saved);
+    }
+  }, []);
+
+  const handleVisibilityChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const val = e.target.value;
+    setVisibility(val);
+    localStorage.setItem("otkr_last_visibility", val);
+  };
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isPreparing, setIsPreparing] = useState(false);
@@ -111,6 +125,7 @@ export function UploadForm({ asks = [] }: { asks?: any[] }) {
       formData.append("caption", caption);
       formData.append("tags", tags.join(","));
       formData.append("is_nsfw", isNsfw ? "true" : "false");
+      formData.append("visibility", visibility);
       if (asks.length > 0) {
         formData.append("ask_ids", asks.map((a: any) => a.id).join(","));
       }
@@ -229,20 +244,28 @@ export function UploadForm({ asks = [] }: { asks?: any[] }) {
       {/* Caption 描述说明 */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <Label htmlFor="caption" className="text-sm font-medium">
-            Caption <span className="text-muted-foreground font-normal">(optional)</span>
+          <Label htmlFor="caption" className="text-sm font-medium flex items-center gap-2">
+            Text / Caption 
+            {!selectedFile && <span className="text-rose-500 text-xs">(Required for text-only posts)</span>}
           </Label>
-          <span className="text-xs text-muted-foreground">{caption.length} / 1000</span>
+          <span className={`text-xs ${caption.length > (isPremium ? 10000 : 300) ? 'text-destructive font-bold' : 'text-muted-foreground'}`}>
+            {caption.length} / {isPremium ? 10000 : 300}
+          </span>
         </div>
         <textarea
           id="caption"
-          rows={3}
+          rows={selectedFile ? 3 : 8}
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
-          maxLength={1000}
-          placeholder="Add context, roleplay background, or instructions..."
+          maxLength={isPremium ? 10000 : 300}
+          placeholder={selectedFile ? "Add context, roleplay background, or instructions..." : "Write a session report, story, or thoughts..."}
           className="w-full rounded-xl border border-input bg-card/50 px-3.5 py-2.5 text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 resize-none text-foreground placeholder:text-muted-foreground"
         />
+        {!isPremium && caption.length >= 280 && (
+          <p className="text-xs text-rose-500">
+            Reach the 300 character limit? Upgrade to Premium to write long-form stories up to 10,000 characters!
+          </p>
+        )}
       </div>
 
       {/* 标签 Tags 输入 */}
@@ -308,6 +331,21 @@ export function UploadForm({ asks = [] }: { asks?: any[] }) {
             />
           )}
         </div>
+      </div>
+
+      {/* Visibility Selector */}
+      <div className="space-y-2">
+        <Label className="text-sm font-semibold">Post Visibility</Label>
+        <select
+          value={visibility}
+          onChange={handleVisibilityChange}
+          className="w-full h-10 px-3 rounded-lg border border-border/50 bg-background/50 text-sm focus:outline-none focus:ring-1 focus:ring-rose-500/50"
+        >
+          <option value="public">Public (Everyone)</option>
+          <option value="followers_only">Followers Only</option>
+          <option value="mutuals_only">Mutuals Only (You follow each other)</option>
+          <option value="private">Private (Only You)</option>
+        </select>
       </div>
 
       {/* NSFW 选项 */}

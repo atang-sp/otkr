@@ -426,6 +426,7 @@ export type Database = {
           reposts_count: number
           tags: string[] | null
           width: number | null
+          visibility: Database["public"]["Enums"]["post_visibility"]
         }
         Insert: {
           author_id: string
@@ -440,6 +441,7 @@ export type Database = {
           reposts_count?: number
           tags?: string[] | null
           width?: number | null
+          visibility?: Database["public"]["Enums"]["post_visibility"]
         }
         Update: {
           author_id?: string
@@ -454,6 +456,7 @@ export type Database = {
           reposts_count?: number
           tags?: string[] | null
           width?: number | null
+          visibility?: Database["public"]["Enums"]["post_visibility"]
         }
         Relationships: [
           {
@@ -480,6 +483,7 @@ export type Database = {
           pronouns: string | null
           kinks: string[] | null
           location_region: string | null
+          muted_tags: string[] | null
         }
         Insert: {
           allow_anonymous_asks?: boolean
@@ -495,6 +499,7 @@ export type Database = {
           pronouns?: string | null
           kinks?: string[] | null
           location_region?: string | null
+          muted_tags?: string[] | null
         }
         Update: {
           allow_anonymous_asks?: boolean
@@ -510,6 +515,7 @@ export type Database = {
           pronouns?: string | null
           kinks?: string[] | null
           location_region?: string | null
+          muted_tags?: string[] | null
         }
         Relationships: [
           {
@@ -661,6 +667,7 @@ export type Database = {
       is_username_available: { Args: { candidate: string }; Returns: boolean }
     }
     Enums: {
+      post_visibility: "public" | "followers_only" | "mutuals_only" | "private"
       notification_type:
         | "LIKE"
         | "COMMENT"

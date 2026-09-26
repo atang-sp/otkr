@@ -24,8 +24,15 @@ export default async function HomePage({
     redirect("/login");
   }
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("muted_tags")
+    .eq("id", user.id)
+    .single();
+  const mutedTags = profile?.muted_tags || [];
+
   // 从 posts 表获取真实数据，关联 profiles 查询作者信息
-  const { data: rawPosts, error: postsError } = await supabase
+  let query = supabase
     .from("posts")
     .select(`
       *,
@@ -41,6 +48,12 @@ export default async function HomePage({
       )
     `)
     .order("created_at", { ascending: false });
+    
+  if (mutedTags.length > 0) {
+    query = query.not("tags", "ov", mutedTags);
+  }
+
+  const { data: rawPosts, error: postsError } = await query;
 
   if (postsError) {
     console.error("[HomePage] Error fetching posts:", postsError.message);

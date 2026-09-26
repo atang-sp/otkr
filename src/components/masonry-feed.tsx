@@ -5,12 +5,13 @@ import Masonry from "react-masonry-css";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff, Repeat } from "lucide-react";
+import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff, Repeat , Lock, Users, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleLike } from "@/app/actions/like";
 import { toggleRepost } from "@/app/actions/repost";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
+import { hasSensitiveTags } from "@/lib/content-warning";
 
 // Masonry breakpoints: columns at different viewport widths
 const BREAKPOINTS = {
@@ -175,6 +176,7 @@ export function PostCard({
   const showNsfw = useNsfwPreference();
   const [locallyRevealed, setLocallyRevealed] = useState(false);
   const isRevealed = showNsfw || locallyRevealed;
+  const isSensitive = post.is_nsfw || hasSensitiveTags(post.tags);
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
@@ -264,7 +266,7 @@ export function PostCard({
             height={post.height || 800}
             className={cn(
               "w-full h-auto object-cover group-hover:scale-[1.015] transition-all duration-500",
-              post.is_nsfw && !isRevealed ? "blur-xl scale-110" : ""
+              isSensitive && !isRevealed ? "blur-xl scale-110" : ""
             )}
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
             loading="lazy"
@@ -276,7 +278,7 @@ export function PostCard({
         )}
 
         {/* NSFW Overlay & Badge */}
-        {post.is_nsfw && (
+        {isSensitive && (
           <>
             {!isRevealed && (
               <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/40 text-white gap-2 pointer-events-none">
@@ -302,8 +304,8 @@ export function PostCard({
 
       {/* Post Metadata Card Footer */}
       <div className="p-3 space-y-2">
-        {/* Caption */}
-        {post.caption && (
+        {/* Caption (only for image posts, text posts show it above) */}
+        {post.image_url && post.caption && (
           <p className="text-xs text-foreground/90 font-medium line-clamp-2 leading-snug">
             {post.caption}
           </p>
@@ -349,7 +351,12 @@ export function PostCard({
                 {authorInitial}
               </div>
             )}
-            <span className="truncate font-medium text-[11px]">@{authorName}</span>
+            <span className="truncate font-medium text-[11px] flex items-center gap-1">
+              @{authorName}
+              {post.visibility === "private" && <span title="Private"><Lock size={10} className="text-muted-foreground" /></span>}
+              {post.visibility === "followers_only" && <span title="Followers Only"><Users size={10} className="text-muted-foreground" /></span>}
+              {post.visibility === "mutuals_only" && <span title="Mutuals Only"><UserCheck size={10} className="text-muted-foreground" /></span>}
+            </span>
           </Link>
 
           {/* Interactive Buttons */}

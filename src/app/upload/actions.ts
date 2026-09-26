@@ -38,10 +38,18 @@ export async function createPost(formData: FormData) {
     }
   }
 
-  if (caption.length > 1000) {
-    return { error: "Caption cannot exceed 1000 characters." };
-  }
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_premium")
+    .eq("id", user.id)
+    .single();
+    
+  const isPremium = profile?.is_premium ?? false;
+  const maxCaptionLength = isPremium ? 10000 : 300;
 
+  if (caption.length > maxCaptionLength) {
+    return { error: `Caption cannot exceed ${maxCaptionLength} characters.` };
+  }
   // 解析并清洗标签（支持空格、逗号与 # 前缀分隔）
   const rawTags = String(formData.get("tags") || "");
   const tags = Array.from(
@@ -55,6 +63,7 @@ export async function createPost(formData: FormData) {
 
   const isNsfw =
     formData.get("is_nsfw") === "true" || formData.get("is_nsfw") === "on";
+  const visibility = (formData.get("visibility") as any) || "public";
 
   let uploadResult: { originalUrl: string | null; compressedUrl: string | null; width: number | null; height: number | null } = {
     originalUrl: null,
@@ -95,6 +104,7 @@ export async function createPost(formData: FormData) {
     width: uploadResult.width,
     height: uploadResult.height,
     is_nsfw: isNsfw,
+    visibility,
   }).select('id').single();
 
   if (insertError) {

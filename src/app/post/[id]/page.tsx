@@ -7,6 +7,8 @@ import { Comments } from "./comments";
 import type { CommentWithAuthor, PostWithAuthor } from "@/lib/supabase/types";
 import { SensitivePostImage } from "./sensitive-image";
 import { cn } from "@/lib/utils";
+import { hasSensitiveTags } from "@/lib/content-warning";
+import { Lock, Users, UserCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -100,7 +102,7 @@ export default async function PostPage({ params }: PostPageProps) {
               alt={post.caption || "Post Image"}
               width={post.width || 1200}
               height={post.height || 1600}
-              isNsfw={post.is_nsfw}
+              isNsfw={post.is_nsfw || hasSensitiveTags(post.tags)}
             />
           </div>
         )}
@@ -145,7 +147,12 @@ export default async function PostPage({ params }: PostPageProps) {
                 <div className="font-bold text-foreground group-hover:text-rose-400 transition-colors">
                   {authorName}
                 </div>
-                <div className="text-xs text-muted-foreground">{publishDate}</div>
+                <div className="text-xs text-muted-foreground flex items-center gap-1">
+                  {publishDate}
+                  {post.visibility === "private" && <span title="Private"><Lock size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "followers_only" && <span title="Followers Only"><Users size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "mutuals_only" && <span title="Mutuals Only"><UserCheck size={12} className="text-muted-foreground" /></span>}
+                </div>
               </div>
             </Link>
 

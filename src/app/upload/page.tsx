@@ -39,6 +39,12 @@ export default async function UploadPage(props: { searchParams: Promise<{ asks?:
     }
   }
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("is_premium")
+    .eq("id", user.id)
+    .single();
+
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
       {/* Back button & Header */}
@@ -59,7 +65,7 @@ export default async function UploadPage(props: { searchParams: Promise<{ asks?:
       </div>
 
       <div className="bg-card border border-border/60 rounded-2xl p-6 sm:p-8 shadow-sm">
-        <UploadForm asks={asksData} />
+        <UploadForm asks={asksData} isPremium={profile?.is_premium ?? false} />
       </div>
     </div>
   );

@@ -30,9 +30,16 @@ export default async function FollowingPage() {
   let likedPostIds: string[] = [];
   let recommendedCreators: Profile[] = [];
 
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("muted_tags")
+    .eq("id", user.id)
+    .single();
+  const mutedTags = profile?.muted_tags || [];
+
   if (followingIds.length > 0) {
     // Fetch posts from followed users
-    const { data: rawPosts } = await supabase
+    let query = supabase
       .from("posts")
       .select(
         `
@@ -43,6 +50,12 @@ export default async function FollowingPage() {
       )
       .in("author_id", followingIds)
       .order("created_at", { ascending: false });
+
+    if (mutedTags.length > 0) {
+      query = query.not("tags", "ov", mutedTags);
+    }
+
+    const { data: rawPosts } = await query;
 
     if (rawPosts) {
       posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
