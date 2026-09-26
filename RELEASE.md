@@ -36,3 +36,10 @@
 | Mobile bottom nav + content padding | ✅ existing implementation confirmed |
 
 Ready for closed-test invitations. Delete the two smoke-test accounts (`atang.agent.2025@gmail.com`, `atang.agent.2027@gmail.com`) from the Supabase dashboard before opening to real testers.
+
+## Release 0.3.0
+
+- Added Reposts feature allowing users to repost content into their combined feeds (`get_mixed_feed`).
+- Added robust Notifications system completely powered by Postgres Triggers in Supabase (`20260926101619_add_notifications.sql`).
+- Added real-time notification indicator (`NotificationNav`) in the sidebar for both desktop and mobile views.
+- Created new `/notifications` page with automatic read marking.
