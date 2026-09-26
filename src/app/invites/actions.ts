@@ -15,7 +15,7 @@ export async function generateInvite() {
 
   // The database function serializes requests per user, so concurrent clicks
   // cannot bypass the three-unused-code quota.
-  const { error } = await supabase.rpc("create_invite_code", {});
+  const { error } = await supabase.rpc("create_invite_code");
 
   if (error) {
     console.error("Failed to generate invite:", error);

@@ -1,183 +1,474 @@
-/**
- * OTKr 数据库类型定义
- * 与 supabase/schema.sql 中的表结构一一对应
- * 
- * 后续可通过 `npx supabase gen types typescript` 自动从真实 DB 生成，
- * 目前为手动维护版本。
- */
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "14.5"
+  }
   public: {
     Tables: {
-      profiles: {
-        Row: {
-          id: string;
-          username: string;
-          avatar_url: string | null;
-          bio: string | null;
-          is_premium: boolean;
-          is_banned: boolean;
-          invited_by: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id: string;
-          username: string;
-          avatar_url?: string | null;
-          bio?: string | null;
-          is_premium?: boolean;
-          is_banned?: boolean;
-          invited_by?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          username?: string;
-          avatar_url?: string | null;
-          bio?: string | null;
-          is_premium?: boolean;
-          is_banned?: boolean;
-          invited_by?: string | null;
-        };
-        Relationships: [];
-      };
-
-      invites: {
-        Row: {
-          id: string;
-          code: string;
-          created_by: string | null;
-          used_by: string | null;
-          used_at: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          code: string;
-          created_by?: string | null;
-          used_by?: string | null;
-          used_at?: string | null;
-          created_at?: string;
-        };
-        Update: {
-          used_by?: string | null;
-          used_at?: string | null;
-        };
-        Relationships: [];
-      };
-
-      posts: {
-        Row: {
-          id: string;
-          author_id: string;
-          image_url: string;
-          compressed_image_url: string | null;
-          caption: string | null;
-          tags: string[];
-          width: number | null;
-          height: number | null;
-          is_nsfw: boolean;
-          likes_count: number;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          author_id: string;
-          image_url: string;
-          compressed_image_url?: string | null;
-          caption?: string | null;
-          tags?: string[];
-          width?: number | null;
-          height?: number | null;
-          is_nsfw?: boolean;
-          likes_count?: number;
-          created_at?: string;
-        };
-        Update: {
-          image_url?: string;
-          compressed_image_url?: string | null;
-          caption?: string | null;
-          tags?: string[];
-          is_nsfw?: boolean;
-        };
-        Relationships: [];
-      };
-
-      likes: {
-        Row: {
-          post_id: string;
-          user_id: string;
-          created_at: string;
-        };
-        Insert: {
-          post_id: string;
-          user_id: string;
-          created_at?: string;
-        };
-        Update: Record<string, never>;
-        Relationships: [];
-      };
-
-      follows: {
-        Row: {
-          follower_id: string;
-          following_id: string;
-          created_at: string;
-        };
-        Insert: {
-          follower_id: string;
-          following_id: string;
-          created_at?: string;
-        };
-        Update: Record<string, never>;
-        Relationships: [];
-      };
-
       comments: {
         Row: {
-          id: string;
-          post_id: string;
-          author_id: string;
-          content: string;
-          created_at: string;
-        };
+          author_id: string
+          content: string
+          created_at: string
+          id: string
+          post_id: string
+        }
         Insert: {
-          id?: string;
-          post_id: string;
-          author_id: string;
-          content: string;
-          created_at?: string;
-        };
+          author_id: string
+          content: string
+          created_at?: string
+          id?: string
+          post_id: string
+        }
         Update: {
-          content?: string;
-        };
-        Relationships: [];
-      };
-    };
+          author_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          post_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "comments_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comments_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      follows: {
+        Row: {
+          created_at: string
+          follower_id: string
+          following_id: string
+        }
+        Insert: {
+          created_at?: string
+          follower_id: string
+          following_id: string
+        }
+        Update: {
+          created_at?: string
+          follower_id?: string
+          following_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "follows_follower_id_fkey"
+            columns: ["follower_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "follows_following_id_fkey"
+            columns: ["following_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invites: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          id: string
+          used_at: string | null
+          used_by: string | null
+        }
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          used_at?: string | null
+          used_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invites_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "invites_used_by_fkey"
+            columns: ["used_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      likes: {
+        Row: {
+          created_at: string
+          post_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "likes_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "likes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      posts: {
+        Row: {
+          author_id: string
+          caption: string | null
+          compressed_image_url: string | null
+          created_at: string
+          height: number | null
+          id: string
+          image_url: string
+          is_nsfw: boolean
+          likes_count: number
+          reposts_count: number
+          tags: string[] | null
+          width: number | null
+        }
+        Insert: {
+          author_id: string
+          caption?: string | null
+          compressed_image_url?: string | null
+          created_at?: string
+          height?: number | null
+          id?: string
+          image_url: string
+          is_nsfw?: boolean
+          likes_count?: number
+          reposts_count?: number
+          tags?: string[] | null
+          width?: number | null
+        }
+        Update: {
+          author_id?: string
+          caption?: string | null
+          compressed_image_url?: string | null
+          created_at?: string
+          height?: number | null
+          id?: string
+          image_url?: string
+          is_nsfw?: boolean
+          likes_count?: number
+          reposts_count?: number
+          tags?: string[] | null
+          width?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "posts_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          avatar_url: string | null
+          bio: string | null
+          created_at: string
+          id: string
+          invited_by: string | null
+          is_banned: boolean
+          is_premium: boolean
+          username: string
+        }
+        Insert: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          id: string
+          invited_by?: string | null
+          is_banned?: boolean
+          is_premium?: boolean
+          username: string
+        }
+        Update: {
+          avatar_url?: string | null
+          bio?: string | null
+          created_at?: string
+          id?: string
+          invited_by?: string | null
+          is_banned?: boolean
+          is_premium?: boolean
+          username?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profiles_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      reposts: {
+        Row: {
+          created_at: string
+          id: string
+          post_id: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          post_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          post_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reposts_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reposts_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
     Views: {
-      [_ in never]: never;
-    };
+      [_ in never]: never
+    }
     Functions: {
-      is_username_available: {
-        Args: { candidate: string };
-        Returns: boolean;
-      };
-      check_invite_code: {
-        Args: { code_input: string };
-        Returns: boolean;
-      };
-      create_invite_code: {
-        Args: Record<PropertyKey, never>;
-        Returns: string;
-      };
-    };
+      ban_user_and_downstream: {
+        Args: { target_user_id: string }
+        Returns: undefined
+      }
+      check_invite_code: { Args: { code_input: string }; Returns: boolean }
+      create_invite_code: { Args: never; Returns: string }
+      generate_invite_code: { Args: never; Returns: string }
+      get_mixed_feed: {
+        Args: {
+          p_limit?: number
+          p_offset?: number
+          p_target_user_id: string
+          p_viewer_id: string
+        }
+        Returns: Database["public"]["CompositeTypes"]["feed_post"][]
+        SetofOptions: {
+          from: "*"
+          to: "feed_post"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      is_username_available: { Args: { candidate: string }; Returns: boolean }
+    }
     Enums: {
-      [_ in never]: never;
-    };
+      [_ in never]: never
+    }
     CompositeTypes: {
-      [_ in never]: never;
-    };
-  };
-};
+      feed_post: {
+        id: string | null
+        author_id: string | null
+        image_url: string | null
+        compressed_image_url: string | null
+        caption: string | null
+        tags: string[] | null
+        width: number | null
+        height: number | null
+        is_nsfw: boolean | null
+        created_at: string | null
+        feed_type: string | null
+        action_timestamp: string | null
+        reposter_id: string | null
+        likes_count: number | null
+        reposts_count: number | null
+        is_liked: boolean | null
+        is_reposted: boolean | null
+      }
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
 
 // ----------- 常用的便捷类型别名 -----------
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];

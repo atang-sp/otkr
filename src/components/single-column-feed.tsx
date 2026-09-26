@@ -3,25 +3,29 @@
 import { useState, useTransition } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, MessageCircle, Share, EyeOff, Plus } from "lucide-react";
+import { Heart, MessageCircle, Share, EyeOff, Plus, Repeat } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { toggleLike } from "@/app/actions/like";
+import { toggleRepost } from "@/app/actions/repost";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 
 export function SingleColumnFeed({
   initialPosts,
   initialLikedPostIds,
+  initialRepostedPostIds = [],
   currentUserId,
   initialActiveTag = null,
 }: {
   initialPosts: PostWithAuthor[];
   initialLikedPostIds: string[];
+  initialRepostedPostIds?: string[];
   currentUserId: string | null;
   initialActiveTag?: string | null;
 }) {
   const [likedSet] = useState<Set<string>>(new Set(initialLikedPostIds));
+  const [repostedSet] = useState<Set<string>>(new Set(initialRepostedPostIds));
   const [activeTag, setActiveTag] = useState<string | null>(initialActiveTag);
 
   const filteredPosts = activeTag
@@ -75,6 +79,7 @@ export function SingleColumnFeed({
             key={post.id}
             post={post}
             initiallyLiked={likedSet.has(post.id)}
+            initiallyReposted={repostedSet.has(post.id)}
             currentUserId={currentUserId}
             onTagClick={(tag) => setActiveTag(tag)}
           />
@@ -87,11 +92,13 @@ export function SingleColumnFeed({
 export function FeedPostCard({
   post,
   initiallyLiked,
+  initiallyReposted,
   currentUserId,
   onTagClick,
 }: {
-  post: PostWithAuthor;
+  post: PostWithAuthor & { is_reposted?: boolean; reposts_count?: number };
   initiallyLiked: boolean;
+  initiallyReposted: boolean;
   currentUserId?: string | null;
   onTagClick?: (tag: string) => void;
 }) {
@@ -99,6 +106,10 @@ export function FeedPostCard({
   const [isLiked, setIsLiked] = useState(initiallyLiked);
   const [likesCount, setLikesCount] = useState(post.likes_count || 0);
   const [isPending, startTransition] = useTransition();
+
+  const [isReposted, setIsReposted] = useState(initiallyReposted);
+  const [repostsCount, setRepostsCount] = useState(post.reposts_count || 0);
+  const [isRepostPending, startRepostTransition] = useTransition();
 
   // NSFW state
   const showNsfw = useNsfwPreference();
@@ -133,6 +144,30 @@ export function FeedPostCard({
       if (!result.success) {
         setIsLiked(!nextLiked);
         setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+      }
+    });
+  }
+
+  function handleRepostClick(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!currentUserId) {
+      router.push(`/login?redirect=/`);
+      return;
+    }
+
+    if (isRepostPending) return;
+
+    const nextReposted = !isReposted;
+    setIsReposted(nextReposted);
+    setRepostsCount((prev) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
+
+    startRepostTransition(async () => {
+      const result = await toggleRepost(post.id);
+      if (!result.success) {
+        setIsReposted(!nextReposted);
+        setRepostsCount((prev) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
       }
     });
   }
@@ -248,6 +283,23 @@ export function FeedPostCard({
             <div className="p-2 rounded-full group-hover:bg-blue-500/10 group-hover:text-blue-500 transition -ml-2"><MessageCircle size={18.5} /></div>
             <span className="sr-only">View comments</span>
           </Link>
+          <button 
+            className="flex items-center gap-2 group transition flex-1"
+            onClick={handleRepostClick}
+            disabled={isRepostPending}
+            title={isReposted ? "Unrepost" : "Repost"}
+          >
+            <div className={cn(
+              "p-2 rounded-full transition",
+              isReposted ? "text-green-500" : "group-hover:bg-green-500/10 group-hover:text-green-500"
+            )}>
+              <Repeat size={18.5} className={isReposted ? "text-green-500" : ""} />
+            </div>
+            <span className={cn(
+              "text-[13px] transition",
+              isReposted ? "text-green-500" : "group-hover:text-green-500"
+            )}>{repostsCount}</span>
+          </button>
           <button 
             className="flex items-center gap-2 group transition flex-1"
             onClick={handleLikeClick}

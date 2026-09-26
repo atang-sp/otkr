@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { SingleColumnFeed } from "@/components/single-column-feed";
+import { MasonryFeed } from "@/components/masonry-feed";
 import { ProfileHeader } from "./profile-header";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -53,35 +53,39 @@ export default async function ProfilePage({
   const isOwner = currentUser?.id === profile.id;
 
   // Fetch posts based on tab
-  let posts: PostWithAuthor[] = [];
+  let posts: (PostWithAuthor & { is_reposted?: boolean; reposts_count?: number })[] = [];
 
-  if (tab === "likes") {
-    const { data: userLikes } = await supabase
-      .from("likes")
+  if (tab === "collections") {
+    // 获取该用户收录 (repost) 的帖子，按收录时间排序
+    const { data: userReposts } = await supabase
+      .from("reposts")
       .select("post_id")
-      .eq("user_id", profile.id);
+      .eq("user_id", profile.id)
+      .order("created_at", { ascending: false });
 
-    if (userLikes && userLikes.length > 0) {
-      const postIds = userLikes.map((l) => l.post_id);
+    if (userReposts && userReposts.length > 0) {
+      const postIds = userReposts.map((r) => r.post_id);
       const { data: rawPosts } = await supabase
         .from("posts")
-        .select(
-          `
-          *,
-          profiles:author_id (username, avatar_url)
-        `
-        )
-        .in("id", postIds)
-        .order("created_at", { ascending: false });
+        .select(`*, profiles:author_id (username, avatar_url)`)
+        .in("id", postIds);
+        
       if (rawPosts) {
-        posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
-          ...post,
-          image_url: post.compressed_image_url || post.image_url,
-        }));
+        // Map raw posts to dict for easy access
+        const postMap = new Map(rawPosts.map((p) => [p.id, p]));
+        
+        // Ensure posts are sorted by repost created_at order
+        posts = postIds
+          .map((id) => postMap.get(id))
+          .filter(Boolean)
+          .map((post: any) => ({
+            ...post,
+            image_url: post.compressed_image_url || post.image_url,
+          }));
       }
     }
   } else {
-    // default to posts
+    // 默认: Originals (获取用户发布的原创帖子)
     const { data: rawPosts } = await supabase
       .from("posts")
       .select(
@@ -93,15 +97,16 @@ export default async function ProfilePage({
       .eq("author_id", profile.id)
       .order("created_at", { ascending: false });
     if (rawPosts) {
-      posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
+      posts = (rawPosts as any[]).map((post) => ({
         ...post,
         image_url: post.compressed_image_url || post.image_url,
       }));
     }
   }
 
-  // Fetch current user liked post IDs for Feed
+  // Fetch current user liked and reposted post IDs for Feed
   let currentUserLikedPostIds: string[] = [];
+  let currentUserRepostedPostIds: string[] = [];
   if (currentUser && posts.length > 0) {
     const { data: userLikes } = await supabase
       .from("likes")
@@ -111,11 +116,19 @@ export default async function ProfilePage({
     if (userLikes) {
       currentUserLikedPostIds = userLikes.map((l) => l.post_id);
     }
+
+    const { data: userReposts } = await supabase
+      .from("reposts")
+      .select("post_id")
+      .eq("user_id", currentUser.id);
+
+    if (userReposts) {
+      currentUserRepostedPostIds = userReposts.map((r) => r.post_id);
+    }
   }
 
   return (
     <div className="w-full relative">
-      {/* Sticky header for Twitter feel */}
       <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border/50 px-4 py-3 flex items-center gap-6">
         <div className="flex flex-col">
           <h1 className="text-xl font-bold text-foreground leading-tight">{profile.username}</h1>
@@ -139,29 +152,30 @@ export default async function ProfilePage({
             render={<Link href={`/profile/${username}?tab=posts`} />}
             className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
           >
-            Posts
+            原创 (Originals)
           </TabsTrigger>
           <TabsTrigger 
-            value="likes" 
-            render={<Link href={`/profile/${username}?tab=likes`} />}
+            value="collections" 
+            render={<Link href={`/profile/${username}?tab=collections`} />}
             className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
           >
-            Likes
+            收录 (Collections)
           </TabsTrigger>
         </TabsList>
         
-        <div className="w-full">
+        <div className="w-full p-4">
           {posts.length > 0 ? (
-            <SingleColumnFeed
+            <MasonryFeed
               initialPosts={posts}
               initialLikedPostIds={currentUserLikedPostIds}
+              initialRepostedPostIds={currentUserRepostedPostIds}
               currentUserId={currentUser?.id ?? null}
             />
           ) : (
             <div className="text-center py-20 px-4 text-muted-foreground">
               <p className="text-[15px]">
-                {tab === "likes"
-                  ? "This user hasn't liked any posts yet."
+                {tab === "collections"
+                  ? "This user hasn't collected any posts yet."
                   : "This user hasn't published any posts yet."}
               </p>
             </div>

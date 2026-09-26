@@ -5,9 +5,10 @@ import Masonry from "react-masonry-css";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff } from "lucide-react";
+import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff, Repeat } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleLike } from "@/app/actions/like";
+import { toggleRepost } from "@/app/actions/repost";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 
@@ -24,12 +25,14 @@ const BREAKPOINTS = {
 interface MasonryFeedProps {
   initialPosts: PostWithAuthor[];
   initialLikedPostIds?: string[];
+  initialRepostedPostIds?: string[];
   currentUserId?: string | null;
 }
 
 export function MasonryFeed({
   initialPosts,
   initialLikedPostIds = [],
+  initialRepostedPostIds = [],
   currentUserId,
 }: MasonryFeedProps) {
   const [activeTag, setActiveTag] = useState<string | null>(null);
@@ -44,6 +47,7 @@ export function MasonryFeed({
     : initialPosts;
 
   const likedSet = new Set(initialLikedPostIds);
+  const repostedSet = new Set(initialRepostedPostIds);
 
   return (
     <div className="space-y-6">
@@ -134,6 +138,7 @@ export function MasonryFeed({
               key={post.id}
               post={post}
               initiallyLiked={likedSet.has(post.id)}
+              initiallyReposted={repostedSet.has(post.id)}
               currentUserId={currentUserId}
               onTagClick={(tag) => setActiveTag(tag)}
             />
@@ -147,11 +152,13 @@ export function MasonryFeed({
 export function PostCard({
   post,
   initiallyLiked,
+  initiallyReposted = false,
   currentUserId,
   onTagClick,
 }: {
-  post: PostWithAuthor;
+  post: PostWithAuthor & { is_reposted?: boolean; reposts_count?: number };
   initiallyLiked: boolean;
+  initiallyReposted?: boolean;
   currentUserId?: string | null;
   onTagClick?: (tag: string) => void;
 }) {
@@ -159,6 +166,10 @@ export function PostCard({
   const [isLiked, setIsLiked] = useState(initiallyLiked);
   const [likesCount, setLikesCount] = useState(post.likes_count || 0);
   const [isPending, startTransition] = useTransition();
+
+  const [isReposted, setIsReposted] = useState(initiallyReposted);
+  const [repostsCount, setRepostsCount] = useState(post.reposts_count || 0);
+  const [isRepostPending, startRepostTransition] = useTransition();
 
   // NSFW state
   const showNsfw = useNsfwPreference();
@@ -190,6 +201,30 @@ export function PostCard({
         // Rollback on server error
         setIsLiked(!nextLiked);
         setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+      }
+    });
+  }
+
+  function handleRepostClick(e: React.MouseEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+
+    if (!currentUserId) {
+      router.push(`/login?redirect=/`);
+      return;
+    }
+
+    if (isRepostPending) return;
+
+    const nextReposted = !isReposted;
+    setIsReposted(nextReposted);
+    setRepostsCount((prev) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
+
+    startRepostTransition(async () => {
+      const result = await toggleRepost(post.id);
+      if (!result.success) {
+        setIsReposted(!nextReposted);
+        setRepostsCount((prev) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
       }
     });
   }
@@ -291,10 +326,31 @@ export function PostCard({
             <span className="truncate font-medium text-[11px]">@{authorName}</span>
           </Link>
 
-          {/* Interactive Like button */}
-          <button
-            type="button"
-            onClick={handleLikeClick}
+          {/* Interactive Buttons */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRepostClick}
+              disabled={isRepostPending}
+              className={cn(
+                "flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors text-xs font-mono",
+                isReposted
+                  ? "text-green-500 bg-green-500/10 hover:bg-green-500/20"
+                  : "text-muted-foreground hover:text-green-500 hover:bg-muted/60"
+              )}
+              title={currentUserId ? (isReposted ? "Unrepost" : "Repost") : "Sign in to repost"}
+            >
+              <Repeat
+                className={cn(
+                  "w-3.5 h-3.5 transition-transform",
+                  isReposted ? "text-green-500 scale-110" : ""
+                )}
+              />
+              <span>{repostsCount}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleLikeClick}
             disabled={isPending}
             className={cn(
               "flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors text-xs font-mono",
@@ -312,6 +368,7 @@ export function PostCard({
             />
             <span>{likesCount}</span>
           </button>
+          </div>
         </div>
       </div>
     </div>

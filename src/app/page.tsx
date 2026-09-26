@@ -45,8 +45,9 @@ export default async function HomePage({
     image_url: post.compressed_image_url || post.image_url,
   }));
 
-  // 获取当前登录用户已点赞的帖子 ID 列表
+  // 获取当前登录用户已点赞和已收录的帖子 ID 列表
   let likedPostIds: string[] = [];
+  let repostedPostIds: string[] = [];
   if (posts.length > 0) {
     const { data: userLikes } = await supabase
       .from("likes")
@@ -55,6 +56,15 @@ export default async function HomePage({
 
     if (userLikes) {
       likedPostIds = userLikes.map((l) => l.post_id);
+    }
+
+    const { data: userReposts } = await supabase
+      .from("reposts")
+      .select("post_id")
+      .eq("user_id", user.id);
+      
+    if (userReposts) {
+      repostedPostIds = userReposts.map((r) => r.post_id);
     }
   }
 
@@ -81,6 +91,7 @@ export default async function HomePage({
       <SingleColumnFeed
         initialPosts={posts}
         initialLikedPostIds={likedPostIds}
+        initialRepostedPostIds={repostedPostIds}
         currentUserId={user.id}
         initialActiveTag={initialActiveTag}
       />
