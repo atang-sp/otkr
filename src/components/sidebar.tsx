@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { logout } from "@/app/auth/actions";
 import { NsfwToggle } from "@/components/nsfw-toggle";
 import { NotificationNav } from "@/components/notification-nav";
-import { Home, Users, Ticket, Plus, User, LogOut } from "lucide-react";
+import { Home, Users, Ticket, Plus, User, LogOut, Inbox } from "lucide-react";
 
 export async function Sidebar() {
   const supabase = await createClient();
@@ -50,6 +50,10 @@ export async function Sidebar() {
               <Link href="/invites" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <Ticket className="w-6 h-6" />
                 <span className="text-xl hidden xl:inline">Invites</span>
+              </Link>
+              <Link href="/asks/inbox" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
+                <Inbox className="w-6 h-6" />
+                <span className="text-xl hidden xl:inline">Inbox</span>
               </Link>
               <NotificationNav />
               <Link href={profileHref} className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
@@ -131,6 +135,9 @@ export async function Sidebar() {
             </Link>
             <Link href="/invites" aria-label="Invites" className="p-3 text-foreground">
               <Ticket className="w-5 h-5" />
+            </Link>
+            <Link href="/asks/inbox" aria-label="Inbox" className="p-3 text-foreground">
+              <Inbox className="w-5 h-5" />
             </Link>
             <NotificationNav isMobile />
             <Link href={profileHref} aria-label="Profile" className="p-3 text-foreground">

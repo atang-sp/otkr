@@ -67,7 +67,7 @@ export default async function ProfilePage({
       const postIds = userReposts.map((r) => r.post_id);
       const { data: rawPosts } = await supabase
         .from("posts")
-        .select(`*, profiles:author_id (username, avatar_url)`)
+        .select(`*, profiles:author_id (username, avatar_url), answered_asks (id, content, is_anonymous, asker_id)`)
         .in("id", postIds);
         
       if (rawPosts) {
@@ -91,7 +91,8 @@ export default async function ProfilePage({
       .select(
         `
         *,
-        profiles:author_id (username, avatar_url)
+        profiles:author_id (username, avatar_url),
+        answered_asks (id, content, is_anonymous, asker_id)
       `
       )
       .eq("author_id", profile.id)

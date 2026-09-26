@@ -81,7 +81,7 @@ export function SingleColumnFeed({
             initiallyLiked={likedSet.has(post.id)}
             initiallyReposted={repostedSet.has(post.id)}
             currentUserId={currentUserId}
-            onTagClick={(tag) => setActiveTag(tag)}
+            onTagClick={(tag: string) => setActiveTag(tag)}
           />
         ))}
       </div>
@@ -137,13 +137,13 @@ export function FeedPostCard({
 
     const nextLiked = !isLiked;
     setIsLiked(nextLiked);
-    setLikesCount((prev) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+    setLikesCount((prev: number) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
 
     startTransition(async () => {
       const result = await toggleLike(post.id);
       if (!result.success) {
         setIsLiked(!nextLiked);
-        setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+        setLikesCount((prev: number) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
       }
     });
   }
@@ -161,13 +161,13 @@ export function FeedPostCard({
 
     const nextReposted = !isReposted;
     setIsReposted(nextReposted);
-    setRepostsCount((prev) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
+    setRepostsCount((prev: number) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
 
     startRepostTransition(async () => {
       const result = await toggleRepost(post.id);
       if (!result.success) {
         setIsReposted(!nextReposted);
-        setRepostsCount((prev) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
+        setRepostsCount((prev: number) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
       }
     });
   }
@@ -227,7 +227,7 @@ export function FeedPostCard({
         {/* Tags */}
         {post.tags && post.tags.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1.5">
-            {post.tags.map((tag) => (
+            {post.tags.map((tag: string) => (
               <button
                 key={tag}
                 type="button"
@@ -244,7 +244,25 @@ export function FeedPostCard({
           </div>
         )}
         
+        {/* Asks (if any) */}
+        {(post as any).answered_asks && (post as any).answered_asks.length > 0 && (
+          <div className="mt-3 space-y-2 mb-3">
+            {((post as any).answered_asks).map((ask: any) => (
+              <div key={ask.id} className="bg-muted/30 border border-border/50 rounded-2xl p-4">
+                <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground mb-1.5">
+                  <span className="font-bold text-foreground">
+                    {ask.is_anonymous ? "Anonymous" : "User"}
+                  </span>
+                  <span>asked:</span>
+                </div>
+                <p className="text-[15px] leading-snug">{ask.content}</p>
+              </div>
+            ))}
+          </div>
+        )}
+        
         {/* Media */}
+        {post.image_url && (
         <Link
           href={`/post/${post.id}`}
           className="mt-3 relative rounded-2xl overflow-hidden border border-border/50 flex justify-center items-center group max-h-[512px] bg-black block"
@@ -276,6 +294,7 @@ export function FeedPostCard({
             loading="lazy"
           />
         </Link>
+        )}
         
         {/* Actions */}
         <div className="flex items-center justify-between text-muted-foreground mt-3 max-w-[425px]">

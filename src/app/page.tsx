@@ -32,6 +32,12 @@ export default async function HomePage({
       profiles:author_id (
         username,
         avatar_url
+      ),
+      answered_asks (
+        id,
+        content,
+        is_anonymous,
+        asker_id
       )
     `)
     .order("created_at", { ascending: false });

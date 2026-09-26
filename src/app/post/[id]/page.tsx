@@ -6,6 +6,7 @@ import { PostActions } from "./post-actions";
 import { Comments } from "./comments";
 import type { CommentWithAuthor, PostWithAuthor } from "@/lib/supabase/types";
 import { SensitivePostImage } from "./sensitive-image";
+import { cn } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +29,8 @@ export default async function PostPage({ params }: PostPageProps) {
     .select(
       `
       *,
-      profiles:author_id (username, avatar_url)
+      profiles:author_id (username, avatar_url),
+      answered_asks (id, content, is_anonymous, asker_id)
     `
     )
     .eq("id", id)
@@ -91,18 +93,36 @@ export default async function PostPage({ params }: PostPageProps) {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
       <div className="flex flex-col lg:flex-row gap-8 items-start">
         {/* Image Section - Takes up more space */}
-        <div className="w-full lg:w-2/3 bg-stone-950 rounded-2xl overflow-hidden shadow-xl border border-border/20 flex items-center justify-center">
-          <SensitivePostImage
-            src={displayImageUrl}
-            alt={post.caption || "Post Image"}
-            width={post.width || 1200}
-            height={post.height || 1600}
-            isNsfw={post.is_nsfw}
-          />
-        </div>
+        {displayImageUrl && (
+          <div className="w-full lg:w-2/3 bg-stone-950 rounded-2xl overflow-hidden shadow-xl border border-border/20 flex items-center justify-center">
+            <SensitivePostImage
+              src={displayImageUrl}
+              alt={post.caption || "Post Image"}
+              width={post.width || 1200}
+              height={post.height || 1600}
+              isNsfw={post.is_nsfw}
+            />
+          </div>
+        )}
 
         {/* Details Section */}
-        <div className="w-full lg:w-1/3 flex flex-col gap-6 sticky top-20">
+        <div className={cn("flex flex-col gap-6 sticky top-20", displayImageUrl ? "w-full lg:w-1/3" : "w-full max-w-2xl mx-auto")}>
+          {/* Asks */}
+          {(post as any).answered_asks && (post as any).answered_asks.length > 0 && (
+            <div className="space-y-3 mb-2">
+              {((post as any).answered_asks).map((ask: any) => (
+                <div key={ask.id} className="bg-muted/40 border border-border/60 rounded-2xl p-5">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
+                    <span className="font-bold text-foreground">
+                      {ask.is_anonymous ? "Anonymous" : "User"}
+                    </span>
+                    <span>asked:</span>
+                  </div>
+                  <p className="text-[15px] leading-relaxed">{ask.content}</p>
+                </div>
+              ))}
+            </div>
+          )}
           <div className="flex items-center justify-between">
             <Link
               href={`/profile/${authorName}`}

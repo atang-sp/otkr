@@ -37,7 +37,8 @@ export default async function FollowingPage() {
       .select(
         `
         *,
-        profiles:author_id (username, avatar_url)
+        profiles:author_id (username, avatar_url),
+        answered_asks (id, content, is_anonymous, asker_id)
       `
       )
       .in("author_id", followingIds)

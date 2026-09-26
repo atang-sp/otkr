@@ -11,7 +11,7 @@ import { UploadCloud, X, Image as ImageIcon, Check, Loader2 } from "lucide-react
 
 const PRESET_TAGS = ["spanking", "otk", "paddle", "cane", "discipline", "corner", "manual"];
 
-export function UploadForm() {
+export function UploadForm({ asks = [] }: { asks?: any[] }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileDetails, setFileDetails] = useState<{ width?: number; height?: number; sizeStr: string } | null>(null);
@@ -95,20 +95,25 @@ export function UploadForm() {
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selectedFile) {
-      setError("Please select an image to upload.");
+    if (!selectedFile && asks.length === 0 && !caption.trim()) {
+      setError("Please select an image or add a caption.");
       return;
     }
 
     setError(null);
     setIsPreparing(true);
     try {
-      const preparedFile = await prepareImageUpload(selectedFile, 1920);
       const formData = new FormData();
-      formData.append("image", preparedFile);
+      if (selectedFile) {
+        const preparedFile = await prepareImageUpload(selectedFile, 1920);
+        formData.append("image", preparedFile);
+      }
       formData.append("caption", caption);
       formData.append("tags", tags.join(","));
       formData.append("is_nsfw", isNsfw ? "true" : "false");
+      if (asks.length > 0) {
+        formData.append("ask_ids", asks.map((a: any) => a.id).join(","));
+      }
       startTransition(async () => {
         try {
           const result = await createPost(formData);
@@ -136,6 +141,25 @@ export function UploadForm() {
           >
             <X className="w-4 h-4" />
           </button>
+        </div>
+      )}
+
+      {asks && asks.length > 0 && (
+        <div className="space-y-4 bg-muted/20 p-4 rounded-xl border border-border/50">
+          <Label className="text-sm font-medium">Answering {asks.length} question(s):</Label>
+          <div className="space-y-3">
+            {asks.map((ask: any) => (
+              <div key={ask.id} className="bg-card/60 p-3 rounded-lg border border-border/60">
+                <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
+                  <span className="font-semibold text-foreground">
+                    {ask.is_anonymous || !ask.profiles ? 'Anonymous' : `@${ask.profiles.username}`}
+                  </span>
+                  <span>asked:</span>
+                </div>
+                <p className="text-sm">{ask.content}</p>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -315,7 +339,7 @@ export function UploadForm() {
         </Link>
         <Button
           type="submit"
-          disabled={!selectedFile || isPending || isPreparing}
+          disabled={(!selectedFile && asks.length === 0 && !caption.trim()) || isPending || isPreparing}
           className="flex-1 bg-rose-500 hover:bg-rose-600 text-white gap-2 font-medium"
         >
           {isPending || isPreparing ? (

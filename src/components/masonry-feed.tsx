@@ -66,7 +66,7 @@ export function MasonryFeed({
           >
             All
           </button>
-          {availableTags.map((tag) => (
+          {availableTags.map((tag: string) => (
             <button
               key={tag}
               type="button"
@@ -140,7 +140,7 @@ export function MasonryFeed({
               initiallyLiked={likedSet.has(post.id)}
               initiallyReposted={repostedSet.has(post.id)}
               currentUserId={currentUserId}
-              onTagClick={(tag) => setActiveTag(tag)}
+              onTagClick={(tag: string) => setActiveTag(tag)}
             />
           ))}
         </Masonry>
@@ -193,14 +193,14 @@ export function PostCard({
     // Optimistic UI update
     const nextLiked = !isLiked;
     setIsLiked(nextLiked);
-    setLikesCount((prev) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+    setLikesCount((prev: number) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
 
     startTransition(async () => {
       const result = await toggleLike(post.id);
       if (!result.success) {
         // Rollback on server error
         setIsLiked(!nextLiked);
-        setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+        setLikesCount((prev: number) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
       }
     });
   }
@@ -218,36 +218,62 @@ export function PostCard({
 
     const nextReposted = !isReposted;
     setIsReposted(nextReposted);
-    setRepostsCount((prev) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
+    setRepostsCount((prev: number) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
 
     startRepostTransition(async () => {
       const result = await toggleRepost(post.id);
       if (!result.success) {
         setIsReposted(!nextReposted);
-        setRepostsCount((prev) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
+        setRepostsCount((prev: number) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
       }
     });
   }
 
   return (
     <div className="mb-3 group relative rounded-xl overflow-hidden bg-card border border-border/50 hover:border-border transition-all duration-200 shadow-sm flex flex-col">
-      {/* Image container */}
+      {/* Image or Text container */}
       <Link
         href={`/post/${post.id}`}
-        className="relative w-full bg-stone-900/60 overflow-hidden block"
+        className={cn(
+          "relative w-full overflow-hidden block",
+          post.image_url ? "bg-stone-900/60" : "bg-card p-4 pb-2"
+        )}
       >
-        <Image
-          src={post.image_url}
-          alt={post.caption || `Post by ${authorName}`}
-          width={post.width || 600}
-          height={post.height || 800}
-          className={cn(
-            "w-full h-auto object-cover group-hover:scale-[1.015] transition-all duration-500",
-            post.is_nsfw && !isRevealed ? "blur-xl scale-110" : ""
-          )}
-          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-          loading="lazy"
-        />
+        {/* Asks (if any) */}
+        {(post as any).answered_asks && (post as any).answered_asks.length > 0 && (
+          <div className="space-y-2 mb-3">
+            {((post as any).answered_asks).map((ask: any) => (
+              <div key={ask.id} className="bg-muted/40 border border-border/60 rounded-xl p-3">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+                  <span className="font-bold text-foreground">
+                    {ask.is_anonymous ? "Anonymous" : "User"}
+                  </span>
+                  <span>asked:</span>
+                </div>
+                <p className="text-sm leading-snug">{ask.content}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {post.image_url ? (
+          <Image
+            src={post.image_url}
+            alt={post.caption || `Post by ${authorName}`}
+            width={post.width || 600}
+            height={post.height || 800}
+            className={cn(
+              "w-full h-auto object-cover group-hover:scale-[1.015] transition-all duration-500",
+              post.is_nsfw && !isRevealed ? "blur-xl scale-110" : ""
+            )}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+            loading="lazy"
+          />
+        ) : (
+          <div className="mb-2">
+             <p className="text-[13px] text-foreground/90 whitespace-pre-wrap line-clamp-6">{post.caption}</p>
+          </div>
+        )}
 
         {/* NSFW Overlay & Badge */}
         {post.is_nsfw && (
@@ -286,7 +312,7 @@ export function PostCard({
         {/* Tags */}
         {post.tags && post.tags.length > 0 && (
           <div className="flex flex-wrap gap-1">
-            {post.tags.slice(0, 4).map((tag) => (
+            {post.tags.slice(0, 4).map((tag: string) => (
               <button
                 key={tag}
                 type="button"

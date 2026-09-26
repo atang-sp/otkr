@@ -15,22 +15,29 @@ export async function createPost(formData: FormData) {
   }
 
   const file = formData.get("image") as File | null;
-  if (!file || !(file instanceof File) || file.size === 0) {
-    return { error: "Please select an image to upload." };
-  }
-
-  // 最大允许 20MB 原始图片
-  const MAX_FILE_SIZE = 20 * 1024 * 1024;
-  if (file.size > MAX_FILE_SIZE) {
-    return { error: "Image file size cannot exceed 20MB." };
-  }
-
-  const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-  if (!allowedImageTypes.has(file.type)) {
-    return { error: "Only valid JPG, PNG, and WebP images are allowed." };
-  }
-
+  const hasFile = file && file instanceof File && file.size > 0;
+  
   const caption = String(formData.get("caption") || "").trim();
+  const rawAskIds = String(formData.get("ask_ids") || "");
+  const askIds = rawAskIds ? rawAskIds.split(',') : [];
+
+  if (!hasFile && !caption) {
+    return { error: "Please provide either an image or a caption." };
+  }
+
+  if (hasFile) {
+    // 最大允许 20MB 原始图片
+    const MAX_FILE_SIZE = 20 * 1024 * 1024;
+    if (file.size > MAX_FILE_SIZE) {
+      return { error: "Image file size cannot exceed 20MB." };
+    }
+
+    const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+    if (!allowedImageTypes.has(file.type)) {
+      return { error: "Only valid JPG, PNG, and WebP images are allowed." };
+    }
+  }
+
   if (caption.length > 1000) {
     return { error: "Caption cannot exceed 1000 characters." };
   }
@@ -49,24 +56,37 @@ export async function createPost(formData: FormData) {
   const isNsfw =
     formData.get("is_nsfw") === "true" || formData.get("is_nsfw") === "on";
 
-  let uploadResult: { originalUrl: string; compressedUrl: string; width: number; height: number };
+  let uploadResult: { originalUrl: string | null; compressedUrl: string | null; width: number | null; height: number | null } = {
+    originalUrl: null,
+    compressedUrl: null,
+    width: null,
+    height: null,
+  };
 
-  try {
-    const arrayBuffer = await file.arrayBuffer();
-    const buffer = Buffer.from(arrayBuffer);
-    const { processAndUploadImage } = await import("@/lib/image-service");
-    uploadResult = await processAndUploadImage(user.id, buffer);
-  } catch (err: unknown) {
-    console.error("[createPost] Image optimization or upload error:", err);
-    return {
-      error:
-        err instanceof Error
-          ? err.message
-          : "Failed to process and upload image. Please try again.",
-    };
+  if (hasFile) {
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const buffer = Buffer.from(arrayBuffer);
+      const { processAndUploadImage } = await import("@/lib/image-service");
+      const result = await processAndUploadImage(user.id, buffer);
+      uploadResult = {
+        originalUrl: result.originalUrl,
+        compressedUrl: result.compressedUrl,
+        width: result.width,
+        height: result.height,
+      };
+    } catch (err: unknown) {
+      console.error("[createPost] Image optimization or upload error:", err);
+      return {
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to process and upload image. Please try again.",
+      };
+    }
   }
 
-  const { error: insertError } = await supabase.from("posts").insert({
+  const { data: post, error: insertError } = await supabase.from("posts").insert({
     author_id: user.id,
     image_url: uploadResult.originalUrl,
     compressed_image_url: uploadResult.compressedUrl,
@@ -75,18 +95,32 @@ export async function createPost(formData: FormData) {
     width: uploadResult.width,
     height: uploadResult.height,
     is_nsfw: isNsfw,
-  });
+  }).select('id').single();
 
   if (insertError) {
     console.error("[createPost] Database insert error:", insertError.message);
-    const { deleteStoredImages } = await import("@/lib/image-service");
-    await deleteStoredImages([
-      uploadResult.originalUrl,
-      uploadResult.compressedUrl,
-    ]).catch((cleanupError: unknown) => {
-      console.error("[createPost] Failed to clean up uploaded images:", cleanupError);
-    });
+    if (uploadResult.originalUrl) {
+      const { deleteStoredImages } = await import("@/lib/image-service");
+      await deleteStoredImages([
+        uploadResult.originalUrl,
+        uploadResult.compressedUrl as string,
+      ]).catch((cleanupError: unknown) => {
+        console.error("[createPost] Failed to clean up uploaded images:", cleanupError);
+      });
+    }
     return { error: "Failed to save post. Please try again." };
+  }
+
+  if (askIds.length > 0) {
+    const { error: askUpdateError } = await supabase
+      .from('asks')
+      .update({ post_id: post.id, status: 'ANSWERED' })
+      .in('id', askIds)
+      .eq('recipient_id', user.id);
+    
+    if (askUpdateError) {
+      console.error("[createPost] Failed to update asks:", askUpdateError);
+    }
   }
 
   revalidatePath("/", "layout");
