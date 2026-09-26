@@ -14,6 +14,61 @@ export type Database = {
   }
   public: {
     Tables: {
+      asks: {
+        Row: {
+          asker_id: string
+          content: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          post_id: string | null
+          recipient_id: string
+          status: string
+        }
+        Insert: {
+          asker_id: string
+          content: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          post_id?: string | null
+          recipient_id: string
+          status?: string
+        }
+        Update: {
+          asker_id?: string
+          content?: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          post_id?: string | null
+          recipient_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asks_asker_id_fkey"
+            columns: ["asker_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asks_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asks_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       comments: {
         Row: {
           author_id: string
@@ -161,6 +216,85 @@ export type Database = {
           },
         ]
       }
+      notifications: {
+        Row: {
+          actor_id: string | null
+          ask_id: string | null
+          comment_id: string | null
+          created_at: string
+          id: string
+          is_read: boolean
+          post_id: string | null
+          recipient_id: string
+          type: Database["public"]["Enums"]["notification_type"]
+        }
+        Insert: {
+          actor_id?: string | null
+          ask_id?: string | null
+          comment_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          post_id?: string | null
+          recipient_id: string
+          type: Database["public"]["Enums"]["notification_type"]
+        }
+        Update: {
+          actor_id?: string | null
+          ask_id?: string | null
+          comment_id?: string | null
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          post_id?: string | null
+          recipient_id?: string
+          type?: Database["public"]["Enums"]["notification_type"]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_id_fkey"
+            columns: ["actor_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_ask_id_fkey"
+            columns: ["ask_id"]
+            isOneToOne: false
+            referencedRelation: "answered_asks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_ask_id_fkey"
+            columns: ["ask_id"]
+            isOneToOne: false
+            referencedRelation: "asks"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_comment_id_fkey"
+            columns: ["comment_id"]
+            isOneToOne: false
+            referencedRelation: "comments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notifications_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       posts: {
         Row: {
           author_id: string
@@ -169,7 +303,7 @@ export type Database = {
           created_at: string
           height: number | null
           id: string
-          image_url: string
+          image_url: string | null
           is_nsfw: boolean
           likes_count: number
           reposts_count: number
@@ -183,7 +317,7 @@ export type Database = {
           created_at?: string
           height?: number | null
           id?: string
-          image_url: string
+          image_url?: string | null
           is_nsfw?: boolean
           likes_count?: number
           reposts_count?: number
@@ -197,7 +331,7 @@ export type Database = {
           created_at?: string
           height?: number | null
           id?: string
-          image_url?: string
+          image_url?: string | null
           is_nsfw?: boolean
           likes_count?: number
           reposts_count?: number
@@ -216,6 +350,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          allow_anonymous_asks: boolean
           avatar_url: string | null
           bio: string | null
           created_at: string
@@ -226,6 +361,7 @@ export type Database = {
           username: string
         }
         Insert: {
+          allow_anonymous_asks?: boolean
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
@@ -236,6 +372,7 @@ export type Database = {
           username: string
         }
         Update: {
+          allow_anonymous_asks?: boolean
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
@@ -293,9 +430,71 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      answered_asks: {
+        Row: {
+          asker_id: string | null
+          content: string | null
+          created_at: string | null
+          id: string | null
+          is_anonymous: boolean | null
+          post_id: string | null
+          recipient_id: string | null
+          status: string | null
+        }
+        Insert: {
+          asker_id?: never
+          content?: string | null
+          created_at?: string | null
+          id?: string | null
+          is_anonymous?: boolean | null
+          post_id?: string | null
+          recipient_id?: string | null
+          status?: string | null
+        }
+        Update: {
+          asker_id?: never
+          content?: string | null
+          created_at?: string | null
+          id?: string | null
+          is_anonymous?: boolean | null
+          post_id?: string | null
+          recipient_id?: string | null
+          status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "asks_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "posts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "asks_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
+      get_inbox_asks: {
+        Args: {
+          p_ask_ids?: string[]
+        }
+        Returns: {
+          id: string
+          content: string
+          is_anonymous: boolean
+          status: string
+          created_at: string
+          asker_id: string | null
+          asker_username: string | null
+          asker_avatar_url: string | null
+        }[]
+      }
       ban_user_and_downstream: {
         Args: { target_user_id: string }
         Returns: undefined
@@ -318,10 +517,29 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      get_post_asks: {
+        Args: { p_post_id: string }
+        Returns: {
+          asker_id: string
+          content: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          recipient_id: string
+          status: string
+        }[]
+      }
       is_username_available: { Args: { candidate: string }; Returns: boolean }
     }
     Enums: {
-      [_ in never]: never
+      notification_type:
+        | "LIKE"
+        | "COMMENT"
+        | "REPOST"
+        | "FOLLOW"
+        | "INVITE_JOINED"
+        | "ASK_RECEIVED"
+        | "ASK_ANSWERED"
     }
     CompositeTypes: {
       feed_post: {
@@ -466,10 +684,19 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      notification_type: [
+        "LIKE",
+        "COMMENT",
+        "REPOST",
+        "FOLLOW",
+        "INVITE_JOINED",
+        "ASK_RECEIVED",
+        "ASK_ANSWERED",
+      ],
+    },
   },
 } as const
-
 // ----------- 常用的便捷类型别名 -----------
 export type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 export type Post    = Database["public"]["Tables"]["posts"]["Row"];
@@ -481,6 +708,7 @@ export type Comment = Database["public"]["Tables"]["comments"]["Row"];
 // 带作者信息的 Post（join 查询用）
 export type PostWithAuthor = Post & {
   profiles: Pick<Profile, "username" | "avatar_url"> | null;
+  answered_asks?: any[];
 };
 
 // 带作者信息的 Comment（join 查询用）

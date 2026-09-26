@@ -9,7 +9,7 @@ export const metadata = {
   description: "Share photography or artwork with the OTKr community.",
 };
 
-export default async function UploadPage() {
+export default async function UploadPage(props: { searchParams: Promise<{ asks?: string }> }) {
   const supabase = await createClient();
   const {
     data: { user },
@@ -17,6 +17,26 @@ export default async function UploadPage() {
 
   if (!user) {
     redirect("/login?redirect=/upload");
+  }
+
+  const searchParams = await props.searchParams;
+  let asksData: any[] = [];
+  if (searchParams.asks) {
+    const askIds = searchParams.asks.split(',').filter(Boolean);
+    if (askIds.length > 0) {
+      const { data } = await supabase
+        .rpc('get_inbox_asks', { p_ask_ids: askIds });
+      
+      if (data) {
+        asksData = data.map(ask => ({
+          ...ask,
+          profiles: ask.asker_username ? {
+            username: ask.asker_username,
+            avatar_url: ask.asker_avatar_url,
+          } : null
+        }));
+      }
+    }
   }
 
   return (
@@ -31,15 +51,15 @@ export default async function UploadPage() {
           Back to Explore
         </Link>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Create New Post
+          {asksData.length > 0 ? "Answer Questions" : "Create New Post"}
         </h1>
         <p className="text-sm text-muted-foreground">
-          Share your spanking / OTK art and photography with the community.
+          {asksData.length > 0 ? "You are answering questions from your inbox." : "Share your spanking / OTK art and photography with the community."}
         </p>
       </div>
 
       <div className="bg-card border border-border/60 rounded-2xl p-6 sm:p-8 shadow-sm">
-        <UploadForm />
+        <UploadForm asks={asksData} />
       </div>
     </div>
   );
