@@ -38,8 +38,9 @@ export default async function ProfilePage({
     notFound();
   }
 
-  // Check follow status if logged in
+  // Check follow and block status if logged in
   let isFollowing = false;
+  let isBlocked = false;
   if (currentUser && currentUser.id !== profile.id) {
     const { data: followRecord } = await supabase
       .from("follows")
@@ -48,6 +49,19 @@ export default async function ProfilePage({
       .eq("following_id", profile.id)
       .maybeSingle();
     isFollowing = !!followRecord;
+
+    const { data: blockRecord } = await supabase
+      .from("blocks")
+      .select("blocker_id")
+      .or(`and(blocker_id.eq.${currentUser.id},blocked_id.eq.${profile.id}),and(blocker_id.eq.${profile.id},blocked_id.eq.${currentUser.id})`);
+      
+    if (blockRecord && blockRecord.length > 0) {
+      const blockedByThem = blockRecord.some(b => b.blocker_id === profile.id);
+      if (blockedByThem) {
+        notFound(); // Pretend profile doesn't exist
+      }
+      isBlocked = blockRecord.some(b => b.blocker_id === currentUser.id);
+    }
   }
 
   const isOwner = currentUser?.id === profile.id;
@@ -142,6 +156,7 @@ export default async function ProfilePage({
           profile={profile}
           isOwner={isOwner}
           initialIsFollowing={isFollowing}
+          initialIsBlocked={isBlocked}
           currentUserId={currentUser?.id}
         />
       </div>

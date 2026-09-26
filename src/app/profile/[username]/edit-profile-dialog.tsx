@@ -101,6 +101,46 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
                 maxLength={160}
               />
             </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="role">Role (e.g. Spanker, Switch)</Label>
+                <Input
+                  id="role"
+                  name="role"
+                  defaultValue={profile.role || ""}
+                  maxLength={30}
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="pronouns">Pronouns</Label>
+                <Input
+                  id="pronouns"
+                  name="pronouns"
+                  defaultValue={profile.pronouns || ""}
+                  maxLength={20}
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="location_region">Location</Label>
+              <Input
+                id="location_region"
+                name="location_region"
+                defaultValue={profile.location_region || ""}
+                maxLength={50}
+                placeholder="e.g. Tokyo, NY"
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="kinks">Kinks (comma separated)</Label>
+              <Input
+                id="kinks"
+                name="kinks"
+                defaultValue={profile.kinks?.join(", ") || ""}
+                maxLength={100}
+                placeholder="e.g. OTK, Paddle, Strict"
+              />
+            </div>
             <div className="grid gap-2">
               <Label htmlFor="avatar">Avatar Image</Label>
               <Input

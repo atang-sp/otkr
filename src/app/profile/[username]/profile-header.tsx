@@ -4,15 +4,16 @@ import Image from "next/image";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { EditProfileDialog } from "./edit-profile-dialog";
-import { toggleFollow } from "./actions";
+import { toggleFollow, toggleBlock } from "./actions";
 import type { Profile } from "@/lib/supabase/types";
 import { useRouter } from "next/navigation";
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, Ban } from "lucide-react";
 
 interface ProfileHeaderProps {
   profile: Profile;
   isOwner: boolean;
   initialIsFollowing: boolean;
+  initialIsBlocked?: boolean;
   currentUserId?: string;
 }
 
@@ -20,10 +21,12 @@ export function ProfileHeader({
   profile,
   isOwner,
   initialIsFollowing,
+  initialIsBlocked = false,
   currentUserId,
 }: ProfileHeaderProps) {
   const router = useRouter();
   const [isFollowing, setIsFollowing] = useState(initialIsFollowing);
+  const [isBlocked, setIsBlocked] = useState(initialIsBlocked);
   const [isPending, startTransition] = useTransition();
 
   const handleFollowToggle = () => {
@@ -38,8 +41,25 @@ export function ProfileHeader({
     startTransition(async () => {
       const result = await toggleFollow(profile.id);
       if (!result.success) {
-        // Revert on error
         setIsFollowing(!nextState);
+      }
+    });
+  };
+
+  const handleBlockToggle = () => {
+    if (!currentUserId) {
+      router.push("/login");
+      return;
+    }
+
+    const nextState = !isBlocked;
+    setIsBlocked(nextState);
+    if (nextState) setIsFollowing(false);
+
+    startTransition(async () => {
+      const result = await toggleBlock(profile.id);
+      if (!result.success) {
+        setIsBlocked(!nextState);
       }
     });
   };
@@ -80,16 +100,57 @@ export function ProfileHeader({
             {isOwner ? (
               <EditProfileDialog profile={profile} />
             ) : (
-              <Button
-                variant={isFollowing ? "outline" : "default"}
-                className={!isFollowing ? "bg-foreground text-background hover:bg-foreground/90" : ""}
-                onClick={handleFollowToggle}
-                disabled={isPending}
-              >
-                {isFollowing ? "Following" : "Follow"}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant={isFollowing ? "outline" : "default"}
+                  className={!isFollowing ? "bg-foreground text-background hover:bg-foreground/90" : ""}
+                  onClick={handleFollowToggle}
+                  disabled={isPending || isBlocked}
+                >
+                  {isFollowing ? "Following" : "Follow"}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className={isBlocked ? "bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/20" : "text-muted-foreground"}
+                  onClick={handleBlockToggle}
+                  disabled={isPending}
+                  title={isBlocked ? "Unblock User" : "Block User"}
+                >
+                  <Ban className="w-4 h-4" />
+                </Button>
+                
+                {!isBlocked && (
+                  <Button variant="outline" onClick={() => router.push(`/messages/new?to=${profile.id}`)}>
+                    Message
+                  </Button>
+                )}
+              </div>
             )}
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 pt-1 pb-2">
+          {profile.role && (
+            <span className="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-500 text-xs font-medium border border-rose-500/20">
+              {profile.role}
+            </span>
+          )}
+          {profile.pronouns && (
+            <span className="px-2 py-0.5 rounded-md bg-muted text-muted-foreground text-xs font-medium">
+              {profile.pronouns}
+            </span>
+          )}
+          {profile.location_region && (
+            <span className="px-2 py-0.5 rounded-md bg-muted text-muted-foreground text-xs font-medium">
+              📍 {profile.location_region}
+            </span>
+          )}
+          {profile.kinks && profile.kinks.map(kink => (
+            <span key={kink} className="px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium">
+              {kink}
+            </span>
+          ))}
         </div>
 
         {profile.bio && (

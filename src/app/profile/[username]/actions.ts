@@ -126,6 +126,15 @@ export async function updateProfile(formData: FormData) {
   const updateData: Database["public"]["Tables"]["profiles"]["Update"] = {
     username,
     bio,
+    role: formData.get("role") ? String(formData.get("role")).trim() : null,
+    pronouns: formData.get("pronouns") ? String(formData.get("pronouns")).trim() : null,
+    location_region: formData.get("location_region") ? String(formData.get("location_region")).trim() : null,
+    kinks: formData.get("kinks") 
+      ? String(formData.get("kinks"))
+          .split(",")
+          .map(k => k.trim())
+          .filter(Boolean) 
+      : null,
   };
   if (avatarUrl) {
     updateData.avatar_url = avatarUrl;
@@ -161,4 +170,54 @@ export async function updateProfile(formData: FormData) {
   revalidatePath("/", "layout");
   
   return { success: true, newUsername: username };
+}
+
+export async function toggleBlock(targetId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { success: false, error: "Not logged in" };
+  }
+
+  if (user.id === targetId) {
+    return { success: false, error: "Cannot block yourself" };
+  }
+
+  // Check if blocked
+  const { data: blockRecord } = await supabase
+    .from("blocks")
+    .select("*")
+    .eq("blocker_id", user.id)
+    .eq("blocked_id", targetId)
+    .maybeSingle();
+
+  if (blockRecord) {
+    // Unblock
+    const { error } = await supabase
+      .from("blocks")
+      .delete()
+      .eq("blocker_id", user.id)
+      .eq("blocked_id", targetId);
+
+    if (error) {
+      console.error("Unblock error", error);
+      return { success: false, error: "Failed to unblock" };
+    }
+  } else {
+    // Block
+    const { error } = await supabase.from("blocks").insert({
+      blocker_id: user.id,
+      blocked_id: targetId,
+    });
+
+    if (error) {
+      console.error("Block error", error);
+      return { success: false, error: "Failed to block" };
+    }
+  }
+
+  revalidatePath("/profile/[username]", "page");
+  revalidatePath("/following");
+  return { success: true };
 }
