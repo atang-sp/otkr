@@ -1,5 +1,5 @@
 import type { PostWithAuthor } from "@/lib/supabase/types";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import Image from "next/image";
 
 export function TrailRenderer({ trail }: { trail: PostWithAuthor[] }) {

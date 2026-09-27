@@ -1,10 +1,11 @@
+import { useTranslations } from "next-intl";
 "use client";
 
 import { useState, useTransition } from "react";
 import Masonry from "react-masonry-css";
 import Image from "next/image";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link } from "@/i18n/routing";
+import { useRouter } from "@/i18n/routing";
 import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff, Repeat , Lock, Users, UserCheck } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleLike } from "@/app/actions/like";
@@ -40,6 +41,7 @@ export function MasonryFeed({
   currentUserId,
   currentUserMutedTags = [],
 }: MasonryFeedProps) {
+  const t = useTranslations("Post");
   const [activeTag, setActiveTag] = useState<string | null>(null);
 
   // Extract all unique tags present in posts

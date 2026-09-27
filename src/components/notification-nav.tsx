@@ -1,13 +1,15 @@
 "use client";
 
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { Bell } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 
 export function NotificationNav({ isMobile }: { isMobile?: boolean }) {
   const [unreadCount, setUnreadCount] = useState(0);
   const supabase = createClient();
+  const t = useTranslations("Sidebar");
 
   useEffect(() => {
     let userId: string | undefined;
@@ -52,7 +54,7 @@ export function NotificationNav({ isMobile }: { isMobile?: boolean }) {
 
   if (isMobile) {
     return (
-      <Link href="/notifications" aria-label="Notifications" className="p-3 text-foreground relative">
+      <Link href="/notifications" aria-label={t("ariaNotifications")} className="p-3 text-foreground relative">
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
           <span className="absolute top-3 right-3 w-2 h-2 bg-rose-500 rounded-full border border-background"></span>
@@ -69,7 +71,7 @@ export function NotificationNav({ isMobile }: { isMobile?: boolean }) {
           <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-rose-500 border-2 border-background rounded-full"></span>
         )}
       </div>
-      <span className="text-xl hidden xl:inline">Notifications</span>
+      <span className="text-xl hidden xl:inline">{t("notifications")}</span>
     </Link>
   );
 }

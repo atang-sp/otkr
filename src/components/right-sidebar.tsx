@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 
 async function getTrendingTags(): Promise<{ tag: string; count: number }[]> {

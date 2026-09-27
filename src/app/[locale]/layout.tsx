@@ -1,0 +1,54 @@
+import type { Metadata } from "next";
+import { Geist, Geist_Mono } from "next/font/google";
+import "../globals.css";
+import { Sidebar } from "@/components/sidebar";
+import { RightSidebar } from "@/components/right-sidebar";
+
+const geistSans = Geist({
+  variable: "--font-geist-sans",
+  subsets: ["latin"],
+});
+
+const geistMono = Geist_Mono({
+  variable: "--font-geist-mono",
+  subsets: ["latin"],
+});
+
+export const metadata: Metadata = {
+  title: "OTKr — A home for the spanko community",
+  description: "A private, invite-only community for spanking enthusiasts.",
+};
+
+import {NextIntlClientProvider} from 'next-intl';
+import {getMessages} from 'next-intl/server';
+import {notFound} from 'next/navigation';
+import {routing} from '@/i18n/routing';
+
+export default async function RootLayout(props: { children: React.ReactNode; params: Promise<{ locale: string }> | { locale: string } }) {
+  // Support both Next 14 (sync) and Next 15+ (async) params
+  const params = await props.params;
+  const { locale } = params;
+
+  if (!routing.locales.includes(locale as any)) {
+    notFound();
+  }
+
+  const messages = await getMessages();
+
+  return (
+    <html
+      lang={locale}
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
+    >
+      <body className="min-h-full flex justify-center w-full mx-auto max-w-[1265px] bg-background text-foreground">
+        <NextIntlClientProvider messages={messages}>
+          <Sidebar />
+          <main data-site-main className="w-full sm:w-[600px] shrink-0 border-x border-border/50 min-h-screen pb-20 sm:pb-0">
+            {props.children}
+          </main>
+          <RightSidebar />
+        </NextIntlClientProvider>
+      </body>
+    </html>
+  );
+}

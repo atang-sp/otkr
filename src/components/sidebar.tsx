@@ -1,13 +1,16 @@
-import Link from "next/link";
+import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "@/app/auth/actions";
 import { NsfwToggle } from "@/components/nsfw-toggle";
 import { NotificationNav } from "@/components/notification-nav";
 import { Home, Users, Ticket, Plus, User, LogOut, Inbox, MessageCircle } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import { LanguageSwitcher } from "./language-switcher";
 
 export async function Sidebar() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
+  const t = await getTranslations("Sidebar");
 
   let username: string | null = null;
   if (user) {
@@ -38,35 +41,35 @@ export async function Sidebar() {
         <nav className="flex flex-col gap-2 w-full items-center xl:items-start">
           <Link href="/" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
             <Home className="w-6 h-6" />
-            <span className="text-xl hidden xl:inline">Explore</span>
+            <span className="text-xl hidden xl:inline">{t("explore")}</span>
           </Link>
 
           {user && (
             <>
               <Link href="/following" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <Users className="w-6 h-6" />
-                <span className="text-xl hidden xl:inline">Following</span>
+                <span className="text-xl hidden xl:inline">{t("following")}</span>
               </Link>
               <Link href="/invites" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <Ticket className="w-6 h-6" />
-                <span className="text-xl hidden xl:inline">Invites</span>
+                <span className="text-xl hidden xl:inline">{t("invites")}</span>
               </Link>
               <Link href="/asks/inbox" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <Inbox className="w-6 h-6" />
-                <span className="text-xl hidden xl:inline">Ask Box</span>
+                <span className="text-xl hidden xl:inline">{t("askBox")}</span>
               </Link>
               <Link href="/messages" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <MessageCircle className="w-6 h-6" />
-                <span className="text-xl hidden xl:inline">Messages</span>
+                <span className="text-xl hidden xl:inline">{t("messages")}</span>
               </Link>
               <NotificationNav />
               <Link href={profileHref} className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <User className="w-6 h-6" />
-                <span className="text-xl hidden xl:inline">Profile</span>
+                <span className="text-xl hidden xl:inline">{t("profile")}</span>
               </Link>
               <Link href="/settings" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
                 <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                <span className="text-xl hidden xl:inline">Settings</span>
+                <span className="text-xl hidden xl:inline">{t("settings")}</span>
               </Link>
             </>
           )}
@@ -74,14 +77,14 @@ export async function Sidebar() {
           {!user && (
             <Link href="/login" className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full">
               <User className="w-6 h-6" />
-              <span className="text-xl hidden xl:inline">Sign in</span>
+              <span className="text-xl hidden xl:inline">{t("signIn")}</span>
             </Link>
           )}
 
           {/* Mobile bottom nav equivalent or NSFW toggle spacing */}
           <div className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 w-max xl:w-full text-foreground">
              <NsfwToggle />
-             <span className="text-xl hidden xl:inline">18+ Content</span>
+             <span className="text-xl hidden xl:inline">{t("nsfwContent")}</span>
           </div>
         </nav>
 
@@ -89,12 +92,12 @@ export async function Sidebar() {
         {user ? (
           <Link href="/upload" className="mt-4 bg-rose-500 hover:bg-rose-600 text-white font-bold w-[52px] h-[52px] xl:w-[90%] xl:h-[52px] rounded-full flex items-center justify-center transition shadow-md mx-auto xl:mx-0">
             <Plus className="w-6 h-6 xl:hidden" />
-            <span className="hidden xl:inline text-[17px]">Post</span>
+            <span className="hidden xl:inline text-[17px]">{t("post")}</span>
           </Link>
         ) : (
           <Link href="/register" className="mt-4 bg-rose-500 hover:bg-rose-600 text-white font-bold w-[52px] h-[52px] xl:w-[90%] xl:h-[52px] rounded-full flex items-center justify-center transition shadow-md mx-auto xl:mx-0">
             <Plus className="w-6 h-6 xl:hidden" />
-            <span className="hidden xl:inline text-[17px]">Request Invite</span>
+            <span className="hidden xl:inline text-[17px]">{t("requestInvite")}</span>
           </Link>
         )}
 
@@ -113,11 +116,12 @@ export async function Sidebar() {
             <form action={logout} className="w-full">
               <button type="submit" className="w-full flex items-center justify-center xl:justify-start gap-3 p-3 rounded-full hover:bg-rose-500/10 text-rose-400 transition cursor-pointer">
                 <LogOut className="w-[22px] h-[22px]" />
-                <span className="hidden xl:inline font-medium text-[15px]">Sign out</span>
+                <span className="hidden xl:inline font-medium text-[15px]">{t("signOut")}</span>
               </button>
             </form>
           </div>
         )}
+      <div className="mt-4 xl:w-full xl:flex xl:justify-start hidden"><LanguageSwitcher /></div>
       </div>
       </aside>
 
@@ -126,40 +130,40 @@ export async function Sidebar() {
         aria-label="Mobile navigation"
         className="sm:hidden fixed inset-x-0 bottom-0 z-50 h-16 border-t border-border/70 bg-background/95 backdrop-blur-md flex items-center justify-around px-2"
       >
-        <Link href="/" aria-label="Explore" className="p-3 text-foreground">
+        <Link href="/" aria-label={t("ariaExplore")} className="p-3 text-foreground">
           <Home className="w-5 h-5" />
         </Link>
         {user ? (
           <>
-            <Link href="/following" aria-label="Following" className="p-3 text-foreground">
+            <Link href="/following" aria-label={t("ariaFollowing")} className="p-3 text-foreground">
               <Users className="w-5 h-5" />
             </Link>
             <Link
               href="/upload"
-              aria-label="Create post"
+              aria-label={t("ariaCreatePost")}
               className="p-3 rounded-full bg-rose-500 text-white"
             >
               <Plus className="w-5 h-5" />
             </Link>
-            <Link href="/invites" aria-label="Invites" className="p-3 text-foreground">
+            <Link href="/invites" aria-label={t("ariaInvites")} className="p-3 text-foreground">
               <Ticket className="w-5 h-5" />
             </Link>
-            <Link href="/asks/inbox" aria-label="Inbox" className="p-3 text-foreground">
+            <Link href="/asks/inbox" aria-label={t("ariaInbox")} className="p-3 text-foreground">
               <Inbox className="w-5 h-5" />
             </Link>
             <NotificationNav isMobile />
-            <Link href={profileHref} aria-label="Profile" className="p-3 text-foreground">
+            <Link href={profileHref} aria-label={t("ariaProfile")} className="p-3 text-foreground">
               <User className="w-5 h-5" />
             </Link>
           </>
         ) : (
           <>
-            <Link href="/login" aria-label="Sign in" className="p-3 text-foreground">
+            <Link href="/login" aria-label={t("ariaSignIn")} className="p-3 text-foreground">
               <User className="w-5 h-5" />
             </Link>
             <Link
               href="/register"
-              aria-label="Register"
+              aria-label={t("ariaRegister")}
               className="p-3 rounded-full bg-rose-500 text-white"
             >
               <Ticket className="w-5 h-5" />
