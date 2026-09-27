@@ -69,7 +69,7 @@ export default async function HomePage({
     }
   });
 
-  let trailPostsMap = new Map();
+  const trailPostsMap = new Map();
   if (allTrailIds.size > 0) {
     const { data: trails } = await supabase
       .from("posts")

@@ -5,7 +5,7 @@ import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
 import { unblockUser } from "./actions";
-import { ShieldCheck, UserX } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
 
 export interface BlockedUser {
   id: string;

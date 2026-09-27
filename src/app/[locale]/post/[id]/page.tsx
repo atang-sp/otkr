@@ -55,7 +55,7 @@ export default async function PostPage({ params }: PostPageProps) {
     .eq("post_id", id)
     .order("created_at", { ascending: true });
 
-  let post = rawPost as unknown as PostWithAuthor;
+  const post = rawPost as unknown as PostWithAuthor;
 
   if (post.trail_ids && post.trail_ids.length > 0) {
     const { data: trails } = await supabase
