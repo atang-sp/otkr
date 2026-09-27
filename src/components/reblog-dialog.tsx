@@ -21,6 +21,7 @@ interface ReblogDialogProps {
 }
 
 export function ReblogDialog({ post, open, onOpenChange, onQuickRepostSuccess, isReposted }: ReblogDialogProps) {
+  const t = useTranslations("Post");
   const [caption, setCaption] = useState("");
   const [tags, setTags] = useState("");
   const [visibility, setVisibility] = useState<"public" | "followers_only" | "mutuals_only" | "private">("public");
@@ -58,11 +59,16 @@ export function ReblogDialog({ post, open, onOpenChange, onQuickRepostSuccess, i
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>Reblog this post</DialogTitle>
+          <DialogTitle>{t("reblog")}</DialogTitle>
         </DialogHeader>
         
         <div className="space-y-4 py-4">
-          <textarea placeholder="Add a comment... (optional)" value={caption} onChange={(e) => setCaption(e.target.value)} className="w-full min-h-[100px] flex rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50" />
+          <textarea
+            placeholder={t("reblogWithComment")}
+            value={caption}
+            onChange={(e) => setCaption(e.target.value)}
+            className="w-full min-h-[100px] flex rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          />
           
           <div className="space-y-2">
             <label className="text-sm font-medium">Tags (comma separated)</label>
@@ -75,23 +81,27 @@ export function ReblogDialog({ post, open, onOpenChange, onQuickRepostSuccess, i
 
           <div className="space-y-2">
             <label className="text-sm font-medium">Visibility</label>
-            <select value={visibility} onChange={(e) => setVisibility(e.target.value as any)} className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50">
-    <option value="public" className="bg-background">Public</option>
-    <option value="followers_only" className="bg-background">Followers Only</option>
-    <option value="mutuals_only" className="bg-background">Mutuals Only</option>
-    <option value="private" className="bg-background">Private (Only You)</option>
-  </select>
+            <select
+              value={visibility}
+              onChange={(e) => setVisibility(e.target.value as "public" | "followers_only" | "mutuals_only" | "private")}
+              className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="public" className="bg-background">Public</option>
+              <option value="followers_only" className="bg-background">Followers Only</option>
+              <option value="mutuals_only" className="bg-background">Mutuals Only</option>
+              <option value="private" className="bg-background">Private (Only You)</option>
+            </select>
           </div>
         </div>
 
         <DialogFooter className="flex flex-col sm:flex-row gap-2 sm:gap-0">
           <Button variant="outline" onClick={handleQuickRepost} disabled={isPending}>
             {isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            {isReposted ? "Undo Quick Repost" : "Quick Repost (No comment)"}
+            {isReposted ? "Undo Quick Repost" : "Quick Repost"}
           </Button>
           <Button onClick={handleReblog} disabled={isPending || (!caption && !tags)}>
             {isPending ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
-            Quote Reblog
+            {t("publishReblog")}
           </Button>
         </DialogFooter>
       </DialogContent>

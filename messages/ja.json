@@ -98,7 +98,27 @@
     "nsfwDesc": "OTKrは合意に基づくサブカルチャーコミュニティです。お仕置きや露出を含む画像には必ずマークを付けてください。",
     "cancel": "キャンセル",
     "publishing": "圧縮・投稿中…",
-    "publishToFeed": "フィードに投稿"
+    "publishToFeed": "フィードに投稿",
+    "modePhoto": "写真・メディア",
+    "modeArticle": "記事・体験談",
+    "articleTitle": "記事タイトル",
+    "articleTitlePlaceholder": "記事や体験談のタイトルを入力 (任意)...",
+    "articleContent": "本文 (Markdown対応)",
+    "articleContentPlaceholder": "実践の振り返り、ハウスルール、道具の解説、創作ストーリーなど...\n\nMarkdown対応:\n# 見出し\n> 引用やルール\n- リスト\n**太字**",
+    "coverImageOptional": "カバー画像 (任意)",
+    "coverImageDesc": "記事にヘッダー画像や挿絵を追加",
+    "editTab": "編集",
+    "previewTab": "プレビュー",
+    "emptyPreview": "エディタに入力すると、ここにプレビューが表示されます。",
+    "readingTime": "読了目安 約 {minutes} 分",
+    "wordsCount": "{count} 文字",
+    "toolBold": "太字",
+    "toolItalic": "斜体",
+    "toolHeading": "見出し",
+    "toolQuote": "引用",
+    "toolList": "リスト",
+    "toolNumList": "番号付きリスト",
+    "toolDivider": "区切り線"
   },
   "Profile": {
     "editProfile": "プロフィールを編集",
@@ -175,6 +195,10 @@
     "reblogWithComment": "感想を添えてリブログ...",
     "cancel": "キャンセル",
     "publishReblog": "公開",
-    "noCommentsYet": "まだコメントはありません。最初のコメントを書き込みましょう！"
+    "noCommentsYet": "まだコメントはありません。最初のコメントを書き込みましょう！",
+    "readArticle": "記事を読む",
+    "articleBadge": "体験談",
+    "readingTime": "約 {minutes} 分で読めます",
+    "wordsCount": "{count} 文字"
   }
 }

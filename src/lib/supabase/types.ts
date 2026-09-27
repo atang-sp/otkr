@@ -450,6 +450,7 @@ export type Database = {
       posts: {
         Row: {
           author_id: string
+          title: string | null
           caption: string | null
           compressed_image_url: string | null
           created_at: string
@@ -468,6 +469,7 @@ export type Database = {
         }
         Insert: {
           author_id: string
+          title?: string | null
           caption?: string | null
           compressed_image_url?: string | null
           created_at?: string
@@ -486,6 +488,7 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          title?: string | null
           caption?: string | null
           compressed_image_url?: string | null
           created_at?: string
@@ -500,7 +503,6 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["post_visibility"]
           parent_post_id?: string | null
           root_post_id?: string | null
-          trail_ids?: string[] | null
         }
         Relationships: [
           {

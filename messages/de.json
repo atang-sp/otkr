@@ -98,7 +98,27 @@
     "nsfwDesc": "OTKr ist eine auf Einvernehmlichkeit basierende Subkultur-Community. Bilder von Versohlung, Züchtigung oder Erotik müssen als sensibel markiert werden.",
     "cancel": "Abbrechen",
     "publishing": "Wird komprimiert & veröffentlicht…",
-    "publishToFeed": "Im Feed veröffentlichen"
+    "publishToFeed": "Im Feed veröffentlichen",
+    "modePhoto": "Foto & Medien",
+    "modeArticle": "Artikel & Erfahrungsbericht",
+    "articleTitle": "Titel des Artikels",
+    "articleTitlePlaceholder": "Titel für deinen Erfahrungsbericht oder deine Geschichte (optional)...",
+    "articleContent": "Inhalt (Unterstützt Markdown)",
+    "articleContentPlaceholder": "Schreibe über deine Erfahrungen, Hausregeln, Zuchtmittel-Tipps oder Geschichten...\n\nUnterstützt Markdown:\n# Überschrift\n> Zitat oder Regel\n- Liste\n**Fett**",
+    "coverImageOptional": "Titelbild (Optional)",
+    "coverImageDesc": "Füge deinem Artikel ein Titelbild oder eine Illustration hinzu",
+    "editTab": "Schreiben",
+    "previewTab": "Vorschau",
+    "emptyPreview": "Schreibe etwas im Editor, um hier die formatierte Vorschau zu sehen.",
+    "readingTime": "ca. {minutes} Min. Lesezeit",
+    "wordsCount": "{count} Wörter",
+    "toolBold": "Fett",
+    "toolItalic": "Kursiv",
+    "toolHeading": "Überschrift",
+    "toolQuote": "Zitat",
+    "toolList": "Aufzählung",
+    "toolNumList": "Nummerierte Liste",
+    "toolDivider": "Trennlinie"
   },
   "Profile": {
     "editProfile": "Profil bearbeiten",
@@ -175,6 +195,10 @@
     "reblogWithComment": "Mit eigenen Gedanken rebloggen...",
     "cancel": "Abbrechen",
     "publishReblog": "Veröffentlichen",
-    "noCommentsYet": "Noch keine Kommentare. Sei die erste Person, die ihre Gedanken teilt!"
+    "noCommentsYet": "Noch keine Kommentare. Sei die erste Person, die ihre Gedanken teilt!",
+    "readArticle": "Ganzen Artikel lesen",
+    "articleBadge": "Erfahrungsbericht",
+    "readingTime": "ca. {minutes} Min. Lesezeit",
+    "wordsCount": "{count} Wörter"
   }
 }

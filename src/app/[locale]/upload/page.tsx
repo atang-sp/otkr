@@ -47,6 +47,8 @@ export default async function UploadPage(props: { searchParams: Promise<{ asks?:
     .eq("id", user.id)
     .single();
 
+  const t = await getTranslations("Upload");
+
   return (
     <div className="max-w-2xl mx-auto px-4 sm:px-6 py-8">
       {/* Back button & Header */}
@@ -56,13 +58,13 @@ export default async function UploadPage(props: { searchParams: Promise<{ asks?:
           className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Explore
+          {t("cancel")}
         </Link>
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          {asksData.length > 0 ? "Answer Questions" : "Create New Post"}
+          {asksData.length > 0 ? "Answer Questions" : t("createPost")}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {asksData.length > 0 ? "You are answering questions from your inbox." : "Share your spanking / OTK art and photography with the community."}
+          {asksData.length > 0 ? "You are answering questions from your inbox." : t("uploadDesc")}
         </p>
       </div>
 

@@ -201,9 +201,10 @@ GRANT EXECUTE ON FUNCTION public.is_username_available(TEXT) TO anon, authentica
 CREATE TABLE public.posts (
   id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   author_id     UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
-  image_url     TEXT NOT NULL,                 -- Cloudflare R2 WebP 图片 URL
+  title         TEXT,                          -- 可选长文/经验贴标题
+  image_url     TEXT,                          -- Cloudflare R2 / Supabase WebP 图片 URL (纯文字贴可选)
   compressed_image_url TEXT,                   -- 低流量标清版
-  caption       TEXT,                          -- 可选文字说明
+  caption       TEXT,                          -- 内容或长文 Markdown
   tags          TEXT[] DEFAULT '{}',           -- 标签数组，如 ['spanking', 'otk', 'paddle']
   width         INTEGER,                       -- 原始宽度（瀑布流布局用）
   height        INTEGER,                       -- 原始高度（瀑布流布局用）

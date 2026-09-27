@@ -17,12 +17,17 @@ export async function createPost(formData: FormData) {
   const file = formData.get("image") as File | null;
   const hasFile = file && file instanceof File && file.size > 0;
   
+  const title = String(formData.get("title") || "").trim() || null;
   const caption = String(formData.get("caption") || "").trim();
   const rawAskIds = String(formData.get("ask_ids") || "");
   const askIds = rawAskIds ? rawAskIds.split(',') : [];
 
   if (!hasFile && !caption) {
-    return { error: "Please provide either an image or a caption." };
+    return { error: "Please provide either an image or text content." };
+  }
+
+  if (title && title.length > 200) {
+    return { error: "Title cannot exceed 200 characters." };
   }
 
   if (hasFile) {
@@ -46,10 +51,10 @@ export async function createPost(formData: FormData) {
     
   const isPremium = profile?.is_premium ?? false;
   const username = profile?.username;
-  const maxCaptionLength = isPremium ? 10000 : 300;
+  const maxCaptionLength = isPremium ? 50000 : 10000;
 
   if (caption.length > maxCaptionLength) {
-    return { error: `Caption cannot exceed ${maxCaptionLength} characters.` };
+    return { error: `Content cannot exceed ${maxCaptionLength} characters.` };
   }
   // 解析并清洗标签（支持空格、逗号与 # 前缀分隔）
   const rawTags = String(formData.get("tags") || "");
@@ -98,6 +103,7 @@ export async function createPost(formData: FormData) {
 
   const { data: post, error: insertError } = await supabase.from("posts").insert({
     author_id: user.id,
+    title,
     image_url: uploadResult.originalUrl,
     compressed_image_url: uploadResult.compressedUrl,
     caption: caption || null,

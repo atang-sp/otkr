@@ -7,10 +7,9 @@ import Masonry from "react-masonry-css";
 import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { useRouter } from "@/i18n/routing";
-import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff, Repeat , Lock, Users, UserCheck } from "lucide-react";
+import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff, Repeat, Lock, Users, UserCheck, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleLike } from "@/app/actions/like";
-import { toggleRepost } from "@/app/actions/repost";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 import { getSensitiveTag } from "@/lib/content-warning";
@@ -174,6 +173,7 @@ export function PostCard({
   currentUserMutedTags?: string[];
 }) {
   const router = useRouter();
+  const t = useTranslations("Post");
   const [isLiked, setIsLiked] = useState(initiallyLiked);
   const [likesCount, setLikesCount] = useState(post.likes_count || 0);
   const [isPending, startTransition] = useTransition();
@@ -277,7 +277,30 @@ export function PostCard({
           />
         ) : (
           <div className="mb-2">
-             <p className="text-[13px] text-foreground/90 whitespace-pre-wrap line-clamp-6">{post.caption}</p>
+            {post.title ? (
+              <div className="mb-2">
+                <div className="flex items-center gap-1 text-[11px] font-semibold text-purple-400 mb-1">
+                  <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                  <span>{t("articleBadge")}</span>
+                </div>
+                <h3 className="font-bold text-foreground text-[15px] leading-snug line-clamp-2">
+                  {post.title}
+                </h3>
+              </div>
+            ) : (
+              <div className="flex items-center gap-1 text-[11px] font-semibold text-purple-400/90 mb-1.5">
+                <BookOpen className="w-3 h-3 shrink-0" />
+                <span>{t("articleBadge")}</span>
+              </div>
+            )}
+            {post.caption && (
+              <p className="text-[13px] text-foreground/80 whitespace-pre-wrap line-clamp-6 leading-relaxed">
+                {post.caption}
+              </p>
+            )}
+            <span className="inline-flex items-center gap-1 text-xs text-rose-400 mt-2 font-medium">
+              {t("readArticle")} →
+            </span>
           </div>
         )}
 
@@ -314,7 +337,18 @@ export function PostCard({
           <TrailRenderer trail={post.trail_posts} />
         )}
         
-        {/* Caption (only for image posts, text posts show it above) */}
+        {/* Title & Caption for posts with image */}
+        {post.image_url && post.title && (
+          <div className="space-y-0.5">
+            <div className="flex items-center gap-1 text-[10px] font-semibold text-purple-400">
+              <BookOpen className="w-3 h-3 shrink-0" />
+              <span>{t("articleBadge")}</span>
+            </div>
+            <h4 className="text-xs font-bold text-foreground line-clamp-1 leading-snug">
+              {post.title}
+            </h4>
+          </div>
+        )}
         {post.image_url && post.caption && (
           <p className="text-xs text-foreground/90 font-medium line-clamp-2 leading-snug">
             {post.caption}

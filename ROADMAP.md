@@ -35,8 +35,8 @@
 - [x] 圈内身份名片：增加 Role, Pronouns, Location, Kinks 标签并支持前端修改
 - [x] 提问箱系统（Ask Box），支持匿名与实名双向互动
 - [x] 实时端到端私信聊天室（Supabase Realtime WebSocket 驱动）
-- [ ] 内容过滤：基于 NSFW 标记的敏感遮罩效果 (Content Warning) (待推进)
-- [ ] 纯长文/经验贴分享支持（允许无图发帖，支持富文本）(待推进)
+- [x] 内容过滤：基于 NSFW 标记的敏感遮罩效果 (Content Warning)
+- [x] 纯长文/经验贴分享支持（允许无图发帖，支持图文/长文双模式与富文本 Markdown 排版、实时预览、专享阅读排版）
 
 ## 7. 💳 核心商业化逻辑闭环（待推进）
 - [ ] 跑通 Patreon API 认证 或接入其他免受网关风控的订阅体系

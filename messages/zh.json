@@ -98,7 +98,27 @@
     "nsfwDesc": "OTKr 秉持知情同意原则。涉及实践、体罚或性感露出的图片请务必打标，以营造尊重互信的社区环境。",
     "cancel": "取消",
     "publishing": "压缩并发布中…",
-    "publishToFeed": "发布"
+    "publishToFeed": "发布",
+    "modePhoto": "图文动态",
+    "modeArticle": "经验长文 / 故事",
+    "articleTitle": "文章标题",
+    "articleTitlePlaceholder": "输入文章或故事标题 (可选)...",
+    "articleContent": "正文内容 (支持 Markdown)",
+    "articleContentPlaceholder": "写下你的实践心得、家规约定、工具指南或原创故事分享... (支持 Markdown 语法)",
+    "coverImageOptional": "封面图片 (可选)",
+    "coverImageDesc": "为文章添加一张头图或相关插图",
+    "editTab": "编辑",
+    "previewTab": "实时预览",
+    "emptyPreview": "在编辑区输入内容后，此处将实时展示 Markdown 排版预览。",
+    "readingTime": "约 {minutes} 分钟阅读",
+    "wordsCount": "{count} 字",
+    "toolBold": "粗体",
+    "toolItalic": "斜体",
+    "toolHeading": "小标题",
+    "toolQuote": "引用块",
+    "toolList": "无序列表",
+    "toolNumList": "有序列表",
+    "toolDivider": "分割线"
   },
   "Profile": {
     "editProfile": "编辑资料",
@@ -175,6 +195,10 @@
     "reblogWithComment": "写下你的感想并收录...",
     "cancel": "取消",
     "publishReblog": "发布",
-    "noCommentsYet": "暂无评论。快来抢沙发吧！"
+    "noCommentsYet": "暂无评论。快来抢沙发吧！",
+    "readArticle": "阅读长文",
+    "articleBadge": "经验贴",
+    "readingTime": "约 {minutes} 分钟阅读",
+    "wordsCount": "{count} 字"
   }
 }

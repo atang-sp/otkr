@@ -98,7 +98,27 @@
     "nsfwDesc": "OTKr es una comunidad subcultural basada en el consentimiento. Las imágenes de azotes, castigos corporales o erotismo deben marcarse.",
     "cancel": "Cancelar",
     "publishing": "Comprimiendo y publicando…",
-    "publishToFeed": "Publicar en el feed"
+    "publishToFeed": "Publicar en el feed",
+    "modePhoto": "Foto y medios",
+    "modeArticle": "Artículo y relato",
+    "articleTitle": "Título del artículo",
+    "articleTitlePlaceholder": "Escribe el título de tu relato o guía (opcional)...",
+    "articleContent": "Contenido (Compatible con Markdown)",
+    "articleContentPlaceholder": "Comparte tus reflexiones sobre sesiones, reglas de casa, guía de varas y paletas o historias...\n\nSoporta Markdown:\n# Encabezado\n> Cita o regla\n- Lista\n**Negrita**",
+    "coverImageOptional": "Imagen de portada (Opcional)",
+    "coverImageDesc": "Añade una foto de cabecera o ilustración a tu artículo",
+    "editTab": "Escribir",
+    "previewTab": "Vista previa",
+    "emptyPreview": "Escribe algo en el editor para previsualizar el formato aquí.",
+    "readingTime": "~{minutes} min de lectura",
+    "wordsCount": "{count} palabras",
+    "toolBold": "Negrita",
+    "toolItalic": "Cursiva",
+    "toolHeading": "Encabezado",
+    "toolQuote": "Cita",
+    "toolList": "Lista",
+    "toolNumList": "Lista numerada",
+    "toolDivider": "Separador"
   },
   "Profile": {
     "editProfile": "Editar perfil",
@@ -175,6 +195,10 @@
     "reblogWithComment": "Rebloguear con tu opinión...",
     "cancel": "Cancelar",
     "publishReblog": "Publicar",
-    "noCommentsYet": "Aún no hay comentarios. ¡Sé el primero en compartir tu opinión!"
+    "noCommentsYet": "Aún no hay comentarios. ¡Sé el primero en compartir tu opinión!",
+    "readArticle": "Leer artículo completo",
+    "articleBadge": "Artículo",
+    "readingTime": "~{minutes} min de lectura",
+    "wordsCount": "{count} palabras"
   }
 }

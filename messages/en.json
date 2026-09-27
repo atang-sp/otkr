@@ -98,7 +98,27 @@
     "nsfwDesc": "OTKr is a consent-based subculture community. Erotic or corporal punishment images should remain marked.",
     "cancel": "Cancel",
     "publishing": "Compressing & Publishing…",
-    "publishToFeed": "Publish to Feed"
+    "publishToFeed": "Publish to Feed",
+    "modePhoto": "Photo & Media",
+    "modeArticle": "Article & Story",
+    "articleTitle": "Article Title",
+    "articleTitlePlaceholder": "Enter title for your story or guide (optional)...",
+    "articleContent": "Content (Supports Markdown)",
+    "articleContentPlaceholder": "Write your experience reflections, house rules, implement guide, or original story...\n\nSupports Markdown syntax:\n# Heading\n> Quote or house rules\n- List\n**Bold text**",
+    "coverImageOptional": "Cover Image (Optional)",
+    "coverImageDesc": "Add a header photo or illustration to your article",
+    "editTab": "Write",
+    "previewTab": "Preview",
+    "emptyPreview": "Type something in the editor to see the formatted live preview here.",
+    "readingTime": "~{minutes} min read",
+    "wordsCount": "{count} words",
+    "toolBold": "Bold",
+    "toolItalic": "Italic",
+    "toolHeading": "Heading",
+    "toolQuote": "Quote",
+    "toolList": "Bullet List",
+    "toolNumList": "Numbered List",
+    "toolDivider": "Divider"
   },
   "Profile": {
     "editProfile": "Edit Profile",
@@ -175,6 +195,10 @@
     "reblogWithComment": "Reblog with your thoughts...",
     "cancel": "Cancel",
     "publishReblog": "Publish",
-    "noCommentsYet": "No comments yet. Be the first to share your thoughts!"
+    "noCommentsYet": "No comments yet. Be the first to share your thoughts!",
+    "readArticle": "Read Article",
+    "articleBadge": "Article",
+    "readingTime": "~{minutes} min read",
+    "wordsCount": "{count} words"
   }
 }

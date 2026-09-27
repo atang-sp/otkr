@@ -98,7 +98,27 @@
     "nsfwDesc": "OTKr est une communauté basée sur le consentement. Les photos de fessée, châtiment corporel ou charme doivent être signalées.",
     "cancel": "Annuler",
     "publishing": "Compression et publication en cours…",
-    "publishToFeed": "Publier dans le fil"
+    "publishToFeed": "Publier dans le fil",
+    "modePhoto": "Photo et médias",
+    "modeArticle": "Article et récit",
+    "articleTitle": "Titre de l'article",
+    "articleTitlePlaceholder": "Titre de votre récit ou guide (facultatif)...",
+    "articleContent": "Contenu (Prend en charge Markdown)",
+    "articleContentPlaceholder": "Partagez vos réflexions de séance, règles de maison, guides d'instruments ou récits...\n\nPrend en charge Markdown :\n# Titre\n> Citation ou règle\n- Liste\n**Texte en gras**",
+    "coverImageOptional": "Image de couverture (facultatif)",
+    "coverImageDesc": "Ajoutez une image d'en-tête ou une illustration à votre article",
+    "editTab": "Rédiger",
+    "previewTab": "Aperçu",
+    "emptyPreview": "Rédigez du contenu pour voir l'aperçu du formatage en direct.",
+    "readingTime": "~{minutes} min de lecture",
+    "wordsCount": "{count} mots",
+    "toolBold": "Gras",
+    "toolItalic": "Italique",
+    "toolHeading": "Titre",
+    "toolQuote": "Citation",
+    "toolList": "Liste à puces",
+    "toolNumList": "Liste numérotée",
+    "toolDivider": "Séparateur"
   },
   "Profile": {
     "editProfile": "Modifier le profil",
@@ -175,6 +195,10 @@
     "reblogWithComment": "Rebloguer avec vos impressions...",
     "cancel": "Annuler",
     "publishReblog": "Publier",
-    "noCommentsYet": "Aucun commentaire pour l’instant. Soyez le premier à partager votre avis !"
+    "noCommentsYet": "Aucun commentaire pour l’instant. Soyez le premier à partager votre avis !",
+    "readArticle": "Lire l'article",
+    "articleBadge": "Article",
+    "readingTime": "~{minutes} min de lecture",
+    "wordsCount": "{count} mots"
   }
 }

@@ -4,16 +4,16 @@ import { useState, useTransition } from "react";
 import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
-import { Heart, MessageCircle, Share, EyeOff, Plus, Repeat, Lock, Users, UserCheck } from "lucide-react";
+import { Heart, MessageCircle, Share, EyeOff, Plus, Repeat, Lock, Users, UserCheck, BookOpen } from "lucide-react";
 import { useRouter } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { toggleLike } from "@/app/actions/like";
-import { toggleRepost } from "@/app/actions/repost";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 import { getSensitiveTag } from "@/lib/content-warning";
 import { ReblogDialog } from "./reblog-dialog";
 import { TrailRenderer } from "./trail-renderer";
+import { MarkdownContent } from "@/components/markdown-content";
 
 export function SingleColumnFeed({
   initialPosts,
@@ -112,6 +112,7 @@ export function FeedPostCard({
   currentUserMutedTags?: string[];
 }) {
   const router = useRouter();
+  const t = useTranslations("Post");
   const [isLiked, setIsLiked] = useState(initiallyLiked);
   const [likesCount, setLikesCount] = useState(post.likes_count || 0);
   const [isPending, startTransition] = useTransition();
@@ -231,12 +232,25 @@ export function FeedPostCard({
             <TrailRenderer trail={post.trail_posts} />
           </div>
         )}
+
+        {/* Title (for articles) */}
+        {post.title && (
+          <Link href={`/post/${post.id}`} className="block group/title mt-1.5 mb-1">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-purple-400 mb-0.5">
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{t("articleBadge")}</span>
+            </div>
+            <h2 className="text-[17px] sm:text-lg font-bold text-foreground group-hover/title:text-rose-400 transition-colors leading-snug">
+              {post.title}
+            </h2>
+          </Link>
+        )}
         
-        {/* Caption */}
+        {/* Caption / Content with Markdown */}
         {post.caption && (
-          <p className="text-[15px] text-foreground whitespace-pre-wrap break-words leading-normal mt-0.5">
-            {post.caption}
-          </p>
+          <div className="text-[15px] text-foreground leading-normal mt-0.5">
+            <MarkdownContent content={post.caption} isCompact />
+          </div>
         )}
 
         {/* Tags */}
