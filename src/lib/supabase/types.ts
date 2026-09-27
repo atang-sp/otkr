@@ -462,6 +462,9 @@ export type Database = {
           tags: string[] | null
           width: number | null
           visibility: Database["public"]["Enums"]["post_visibility"]
+          parent_post_id: string | null
+          root_post_id: string | null
+          trail_ids: string[] | null
         }
         Insert: {
           author_id: string
@@ -477,6 +480,9 @@ export type Database = {
           tags?: string[] | null
           width?: number | null
           visibility?: Database["public"]["Enums"]["post_visibility"]
+          parent_post_id?: string | null
+          root_post_id?: string | null
+          trail_ids?: string[] | null
         }
         Update: {
           author_id?: string
@@ -492,6 +498,9 @@ export type Database = {
           tags?: string[] | null
           width?: number | null
           visibility?: Database["public"]["Enums"]["post_visibility"]
+          parent_post_id?: string | null
+          root_post_id?: string | null
+          trail_ids?: string[] | null
         }
         Relationships: [
           {
@@ -917,6 +926,7 @@ export type Comment = Database["public"]["Tables"]["comments"]["Row"];
 export type PostWithAuthor = Post & {
   profiles: Pick<Profile, "username" | "avatar_url"> | null;
   answered_asks?: Database['public']['Tables']['asks']['Row'][];
+  trail_posts?: any[];
 };
 
 // 带作者信息的 Comment（join 查询用）

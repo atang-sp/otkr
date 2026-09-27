@@ -446,3 +446,10 @@ CREATE POLICY "Users can view own tag prefs"
 CREATE POLICY "Users can manage own tag prefs"
   ON public.user_tag_prefs FOR ALL
   TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+-- Feature 8.3: Reblog Chains
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS parent_post_id UUID REFERENCES public.posts(id) ON DELETE SET NULL;
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS root_post_id UUID REFERENCES public.posts(id) ON DELETE SET NULL;
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS trail_ids UUID[] DEFAULT '{}'::UUID[];
+CREATE INDEX IF NOT EXISTS idx_posts_parent_post_id ON public.posts(parent_post_id);
+CREATE INDEX IF NOT EXISTS idx_posts_root_post_id ON public.posts(root_post_id);

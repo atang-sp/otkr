@@ -11,6 +11,8 @@ import { toggleLike } from "@/app/actions/like";
 import { toggleRepost } from "@/app/actions/repost";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 import { getSensitiveTag } from "@/lib/content-warning";
+import { ReblogDialog } from "./reblog-dialog";
+import { TrailRenderer } from "./trail-renderer";
 
 export function SingleColumnFeed({
   initialPosts,
@@ -115,7 +117,7 @@ export function FeedPostCard({
 
   const [isReposted, setIsReposted] = useState(initiallyReposted);
   const [repostsCount, setRepostsCount] = useState(post.reposts_count || 0);
-  const [isRepostPending, startRepostTransition] = useTransition();
+  const [isReblogDialogOpen, setIsReblogDialogOpen] = useState(false);
 
   // NSFW state
   const showNsfw = useNsfwPreference();
@@ -165,19 +167,12 @@ export function FeedPostCard({
       return;
     }
 
-    if (isRepostPending) return;
+    setIsReblogDialogOpen(true);
+  }
 
-    const nextReposted = !isReposted;
-    setIsReposted(nextReposted);
-    setRepostsCount((prev: number) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
-
-    startRepostTransition(async () => {
-      const result = await toggleRepost(post.id);
-      if (!result.success) {
-        setIsReposted(!nextReposted);
-        setRepostsCount((prev: number) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
-      }
-    });
+  function handleQuickRepostSuccess(reposted: boolean) {
+    setIsReposted(reposted);
+    setRepostsCount((prev: number) => (reposted ? prev + 1 : Math.max(0, prev - 1)));
   }
 
   async function handleShareClick() {
@@ -227,6 +222,14 @@ export function FeedPostCard({
             {post.visibility === "mutuals_only" && <span title="Mutuals Only"><UserCheck size={12} className="text-muted-foreground" /></span>}
           </time>
         </div>
+        
+        
+        {/* Trails */}
+        {post.trail_posts && post.trail_posts.length > 0 && (
+          <div className="mt-2">
+            <TrailRenderer trail={post.trail_posts} />
+          </div>
+        )}
         
         {/* Caption */}
         {post.caption && (
@@ -318,7 +321,6 @@ export function FeedPostCard({
           <button 
             className="flex items-center gap-2 group transition flex-1"
             onClick={handleRepostClick}
-            disabled={isRepostPending}
             title={isReposted ? "Unrepost" : "Repost"}
           >
             <div className={cn(
@@ -359,6 +361,13 @@ export function FeedPostCard({
           </button>
         </div>
       </div>
+      <ReblogDialog 
+        post={post}
+        open={isReblogDialogOpen}
+        onOpenChange={setIsReblogDialogOpen}
+        onQuickRepostSuccess={handleQuickRepostSuccess}
+        isReposted={isReposted}
+      />
     </article>
   );
 }

@@ -12,6 +12,8 @@ import { toggleRepost } from "@/app/actions/repost";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 import { getSensitiveTag } from "@/lib/content-warning";
+import { ReblogDialog } from "./reblog-dialog";
+import { TrailRenderer } from "./trail-renderer";
 
 // Masonry breakpoints: columns at different viewport widths
 const BREAKPOINTS = {
@@ -175,7 +177,7 @@ export function PostCard({
 
   const [isReposted, setIsReposted] = useState(initiallyReposted);
   const [repostsCount, setRepostsCount] = useState(post.reposts_count || 0);
-  const [isRepostPending, startRepostTransition] = useTransition();
+  const [isReblogDialogOpen, setIsReblogDialogOpen] = useState(false);
 
   // NSFW state
   const showNsfw = useNsfwPreference();
@@ -222,19 +224,12 @@ export function PostCard({
       return;
     }
 
-    if (isRepostPending) return;
+    setIsReblogDialogOpen(true);
+  }
 
-    const nextReposted = !isReposted;
-    setIsReposted(nextReposted);
-    setRepostsCount((prev: number) => (nextReposted ? prev + 1 : Math.max(0, prev - 1)));
-
-    startRepostTransition(async () => {
-      const result = await toggleRepost(post.id);
-      if (!result.success) {
-        setIsReposted(!nextReposted);
-        setRepostsCount((prev: number) => (!nextReposted ? prev + 1 : Math.max(0, prev - 1)));
-      }
-    });
+  function handleQuickRepostSuccess(reposted: boolean) {
+    setIsReposted(reposted);
+    setRepostsCount((prev: number) => (reposted ? prev + 1 : Math.max(0, prev - 1)));
   }
 
   return (
@@ -310,6 +305,12 @@ export function PostCard({
 
       {/* Post Metadata Card Footer */}
       <div className="p-3 space-y-2">
+        
+        {/* Trails */}
+        {post.trail_posts && post.trail_posts.length > 0 && (
+          <TrailRenderer trail={post.trail_posts} />
+        )}
+        
         {/* Caption (only for image posts, text posts show it above) */}
         {post.image_url && post.caption && (
           <p className="text-xs text-foreground/90 font-medium line-clamp-2 leading-snug">
@@ -370,7 +371,6 @@ export function PostCard({
             <button
               type="button"
               onClick={handleRepostClick}
-              disabled={isRepostPending}
               className={cn(
                 "flex items-center gap-1.5 px-2 py-1 rounded-md transition-colors text-xs font-mono",
                 isReposted
@@ -410,6 +410,13 @@ export function PostCard({
           </div>
         </div>
       </div>
+      <ReblogDialog 
+        post={post}
+        open={isReblogDialogOpen}
+        onOpenChange={setIsReblogDialogOpen}
+        onQuickRepostSuccess={handleQuickRepostSuccess}
+        isReposted={isReposted}
+      />
     </div>
   );
 }

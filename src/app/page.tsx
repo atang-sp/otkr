@@ -60,9 +60,30 @@ export default async function HomePage({
     console.error("[HomePage] Error fetching posts:", postsError.message);
   }
 
+  // Collect all trail_ids for batch fetching
+  const allTrailIds = new Set<string>();
+  rawPosts?.forEach(p => {
+    if (p.trail_ids && p.trail_ids.length > 0) {
+      p.trail_ids.forEach(id => allTrailIds.add(id));
+    }
+  });
+
+  let trailPostsMap = new Map();
+  if (allTrailIds.size > 0) {
+    const { data: trails } = await supabase
+      .from("posts")
+      .select("*, profiles:author_id (username, avatar_url)")
+      .in("id", Array.from(allTrailIds));
+      
+    if (trails) {
+       trails.forEach(t => trailPostsMap.set(t.id, t));
+    }
+  }
+
   const posts = ((rawPosts as unknown as PostWithAuthor[]) || []).map((post) => ({
     ...post,
     image_url: post.compressed_image_url || post.image_url,
+    trail_posts: post.trail_ids?.map(id => trailPostsMap.get(id)).filter(Boolean) || []
   }));
 
   // 获取当前登录用户已点赞和已收录的帖子 ID 列表

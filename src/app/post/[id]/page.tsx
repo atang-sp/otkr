@@ -7,6 +7,7 @@ import { Comments } from "./comments";
 import type { CommentWithAuthor, PostWithAuthor } from "@/lib/supabase/types";
 import { SensitivePostImage } from "./sensitive-image";
 import { cn } from "@/lib/utils";
+import { TrailRenderer } from "@/components/trail-renderer";
 import { getSensitiveTag } from "@/lib/content-warning";
 import { Lock, Users, UserCheck } from "lucide-react";
 
@@ -53,7 +54,20 @@ export default async function PostPage({ params }: PostPageProps) {
     .eq("post_id", id)
     .order("created_at", { ascending: true });
 
-  const post = rawPost as unknown as PostWithAuthor;
+  let post = rawPost as unknown as PostWithAuthor;
+
+  if (post.trail_ids && post.trail_ids.length > 0) {
+    const { data: trails } = await supabase
+      .from("posts")
+      .select("*, profiles:author_id (username, avatar_url)")
+      .in("id", post.trail_ids);
+      
+    if (trails) {
+      const trailMap = new Map(trails.map(t => [t.id, t]));
+      post.trail_posts = post.trail_ids.map(id => trailMap.get(id)).filter(Boolean);
+    }
+  }
+
   const comments = (rawComments || []) as unknown as CommentWithAuthor[];
   const isOwner = user?.id === post.author_id;
 
@@ -178,6 +192,14 @@ export default async function PostPage({ params }: PostPageProps) {
 
           <hr className="border-border/40" />
 
+          
+          {/* Trails */}
+          {post.trail_posts && post.trail_posts.length > 0 && (
+            <div className="mb-2">
+              <TrailRenderer trail={post.trail_posts} />
+            </div>
+          )}
+          
           {post.caption && (
             <div className="text-foreground/90 whitespace-pre-wrap leading-relaxed text-sm">
               {post.caption}
