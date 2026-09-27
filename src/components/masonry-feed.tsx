@@ -1,5 +1,6 @@
-import { useTranslations } from "next-intl";
 "use client";
+
+import { useTranslations } from "next-intl";
 
 import { useState, useTransition } from "react";
 import Masonry from "react-masonry-css";
