@@ -21,7 +21,10 @@
     "ariaNotifications": "Notifications",
     "ariaProfile": "Profil",
     "ariaSignIn": "Se connecter",
-    "ariaRegister": "S’inscrire"
+    "ariaRegister": "S’inscrire",
+    "bottles": "Bouteilles",
+    "ariaBottles": "Bouteilles",
+    "ariaSettings": "Paramètres"
   },
   "Auth": {
     "slogan1": "Un espace intime pour les passionnés",
@@ -124,7 +127,9 @@
     "noPosts": "Aucune publication pour l’instant.",
     "noPostsDesc": "Dès qu’une publication sera partagée, elle s’affichera ici.",
     "postsTab": "Publications",
-    "repostsTab": "Reblogs"
+    "repostsTab": "Reblogs",
+    "bottlesTab": "Bouteilles",
+    "settings": "Paramètres"
   },
   "Settings": {
     "settings": "Paramètres",
@@ -138,7 +143,14 @@
     "blurredTagsHint": "Les publications contenant ces tags seront floutées avec un avertissement préalable.",
     "saveSettings": "Enregistrer les paramètres",
     "saving": "Enregistrement...",
-    "saved": "Paramètres enregistrés !"
+    "saved": "Paramètres enregistrés !",
+    "language": "Langue de l'interface",
+    "languageDesc": "Choisissez votre langue d'affichage préférée.",
+    "blockedUsers": "Utilisateurs bloqués",
+    "blockedUsersDesc": "Gérez les utilisateurs que vous avez bloqués.",
+    "noBlockedUsers": "Vous n'avez bloqué aucun utilisateur.",
+    "unblock": "Débloquer",
+    "unblocking": "Déblocage..."
   },
   "Chat": {
     "askInbox": "Boîte à questions reçues",

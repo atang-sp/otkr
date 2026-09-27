@@ -61,3 +61,30 @@ export async function updateSettings(formData: FormData) {
 
   return { success: true };
 }
+
+export async function unblockUser(targetId: string) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "Unauthorized" };
+  }
+
+  const { error } = await supabase
+    .from("blocks")
+    .delete()
+    .eq("blocker_id", user.id)
+    .eq("blocked_id", targetId);
+
+  if (error) {
+    console.error("Error unblocking user:", error);
+    return { error: "Failed to unblock user" };
+  }
+
+  revalidatePath("/settings");
+  revalidatePath("/following");
+  revalidatePath("/profile/[username]", "page");
+
+  return { success: true };
+}
+

@@ -21,7 +21,10 @@
     "ariaNotifications": "Benachrichtigungen",
     "ariaProfile": "Profil",
     "ariaSignIn": "Anmelden",
-    "ariaRegister": "Registrieren"
+    "ariaRegister": "Registrieren",
+    "bottles": "Attribut-Flaschen",
+    "ariaBottles": "Flaschen",
+    "ariaSettings": "Einstellungen"
   },
   "Auth": {
     "slogan1": "Ein geschützter Raum für Gleichgesinnte",
@@ -124,7 +127,9 @@
     "noPosts": "Noch keine Beiträge.",
     "noPostsDesc": "Sobald neue Beiträge veröffentlicht werden, erscheinen sie hier.",
     "postsTab": "Beiträge",
-    "repostsTab": "Reblogs"
+    "repostsTab": "Reblogs",
+    "bottlesTab": "Attribut-Flaschen",
+    "settings": "Einstellungen"
   },
   "Settings": {
     "settings": "Einstellungen",
@@ -138,7 +143,14 @@
     "blurredTagsHint": "Beiträge mit diesen Tags werden weichgezeichnet und erst nach Klick angezeigt.",
     "saveSettings": "Einstellungen speichern",
     "saving": "Wird gespeichert...",
-    "saved": "Einstellungen gespeichert!"
+    "saved": "Einstellungen gespeichert!",
+    "language": "Sprache",
+    "languageDesc": "Wählen Sie Ihre bevorzugte Anzeigesprache.",
+    "blockedUsers": "Blockierte Benutzer",
+    "blockedUsersDesc": "Verwalten Sie blockierte Benutzer. Blockierte Benutzer können Ihre Beiträge nicht sehen und Ihnen keine Nachrichten senden.",
+    "noBlockedUsers": "Sie haben keine Benutzer blockiert.",
+    "unblock": "Entsperren",
+    "unblocking": "Wird entsperrt..."
   },
   "Chat": {
     "askInbox": "Fragebox-Eingang",

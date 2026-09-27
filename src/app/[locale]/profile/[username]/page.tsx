@@ -9,6 +9,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "@/i18n/routing";
 import { getUserBottles } from "@/app/actions/bottles";
 import { BottleGrid } from "@/components/bottles/bottle-grid";
+import { Sparkles } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +25,7 @@ export default async function ProfilePage({
 }: ProfilePageProps) {
   const { username } = await params;
   const { tab = "posts" } = await searchParams;
+  const t = await getTranslations("Profile");
   const supabase = await createClient();
   const {
     data: { user: currentUser },
@@ -223,21 +226,22 @@ export default async function ProfilePage({
             render={<Link href={`/profile/${username}?tab=posts`} />}
             className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
           >
-            原创 (Originals)
+            {t("postsTab")}
           </TabsTrigger>
           <TabsTrigger 
             value="collections" 
             render={<Link href={`/profile/${username}?tab=collections`} />}
             className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
           >
-            收录 (Collections)
+            {t("repostsTab")}
           </TabsTrigger>
           <TabsTrigger 
             value="bottles" 
             render={<Link href={`/profile/${username}?tab=bottles`} />}
-            className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px]"
+            className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px] flex items-center justify-center gap-1.5"
           >
-            属性瓶子 (Bottles)
+            <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
+            <span>{t("bottlesTab")}</span>
           </TabsTrigger>
         </TabsList>
         
@@ -262,10 +266,24 @@ export default async function ProfilePage({
                 )})}
               </div>
             ) : (
-              <div className="text-center py-20 px-4 text-muted-foreground">
-                <p className="text-[15px]">This user hasn&apos;t created any attribute bottles yet.</p>
+              <div className="text-center py-16 px-4 border border-dashed border-border/60 rounded-2xl my-4 bg-card/40">
+                <div className="w-12 h-12 rounded-full bg-purple-500/10 text-purple-400 flex items-center justify-center mx-auto mb-3">
+                  <Sparkles className="w-6 h-6" />
+                </div>
+                <p className="text-base font-semibold text-foreground">
+                  {isOwner ? "你尚未制作属性瓶子" : "该用户尚未制作属性瓶子"}
+                </p>
+                <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto mb-5">
+                  {isOwner
+                    ? "滑动或点击瓶子调整水位，生成你的专属属性图鉴并展示在个人主页。"
+                    : "当TA完成属性测试后，图鉴将在这里公开展示。"}
+                </p>
                 {isOwner && (
-                  <Link href="/bottles" className="text-rose-500 hover:underline mt-4 inline-block">
+                  <Link
+                    href="/bottles"
+                    className={buttonVariants() + " bg-rose-500 hover:bg-rose-600 text-white font-medium inline-flex items-center"}
+                  >
+                    <Sparkles className="w-4 h-4 mr-2" />
                     去创建我的属性瓶子
                   </Link>
                 )}

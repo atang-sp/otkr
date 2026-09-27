@@ -21,7 +21,10 @@
     "ariaNotifications": "Notificaciones",
     "ariaProfile": "Perfil",
     "ariaSignIn": "Iniciar sesión",
-    "ariaRegister": "Registrarse"
+    "ariaRegister": "Registrarse",
+    "bottles": "Botellas",
+    "ariaBottles": "Botellas",
+    "ariaSettings": "Configuración"
   },
   "Auth": {
     "slogan1": "Un espacio íntimo para los nuestros",
@@ -124,7 +127,9 @@
     "noPosts": "Aún no hay publicaciones.",
     "noPostsDesc": "Cuando comparta fotos o relatos, aparecerán aquí.",
     "postsTab": "Publicaciones",
-    "repostsTab": "Reblogs"
+    "repostsTab": "Reblogs",
+    "bottlesTab": "Botellas",
+    "settings": "Configuración"
   },
   "Settings": {
     "settings": "Ajustes",
@@ -138,7 +143,14 @@
     "blurredTagsHint": "Las publicaciones con estas etiquetas aparecerán difuminadas con una advertencia previa.",
     "saveSettings": "Guardar ajustes",
     "saving": "Guardando...",
-    "saved": "¡Ajustes guardados!"
+    "saved": "¡Ajustes guardados!",
+    "language": "Idioma de interfaz",
+    "languageDesc": "Elija su idioma preferido.",
+    "blockedUsers": "Usuarios bloqueados",
+    "blockedUsersDesc": "Gestiona los usuarios que has bloqueado.",
+    "noBlockedUsers": "No has bloqueado a ningún usuario.",
+    "unblock": "Desbloquear",
+    "unblocking": "Desbloqueando..."
   },
   "Chat": {
     "askInbox": "Buzón de preguntas",

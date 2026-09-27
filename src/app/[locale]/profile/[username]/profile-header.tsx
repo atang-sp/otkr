@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { EditProfileDialog } from "./edit-profile-dialog";
 import { useTranslations } from "next-intl";
 import { toggleFollow, toggleBlock } from "./actions";
 import type { Profile } from "@/lib/supabase/types";
-import { useRouter } from "@/i18n/routing";
-import { CalendarDays, Ban } from "lucide-react";
+import { useRouter, Link } from "@/i18n/routing";
+import { CalendarDays, Ban, Sparkles, Settings } from "lucide-react";
 
 interface ProfileHeaderProps {
   profile: Profile;
@@ -100,7 +100,23 @@ export function ProfileHeader({
 
           <div className="flex items-center gap-3">
             {isOwner ? (
-              <EditProfileDialog profile={profile} />
+              <div className="flex items-center gap-2 flex-wrap">
+                <EditProfileDialog profile={profile} />
+                <Link
+                  href="/bottles"
+                  className={buttonVariants({ variant: "outline" }) + " gap-1.5 font-medium"}
+                >
+                  <Sparkles className="w-4 h-4 text-purple-400" />
+                  <span>{t("bottlesTab")}</span>
+                </Link>
+                <Link
+                  href="/settings"
+                  className={buttonVariants({ variant: "outline", size: "icon" })}
+                  title={t("settings")}
+                >
+                  <Settings className="w-4 h-4" />
+                </Link>
+              </div>
             ) : (
               <div className="flex items-center gap-2">
                 <Button

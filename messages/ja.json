@@ -21,7 +21,10 @@
     "ariaNotifications": "通知",
     "ariaProfile": "プロフィール",
     "ariaSignIn": "ログイン",
-    "ariaRegister": "登録"
+    "ariaRegister": "登録",
+    "bottles": "属性ボトル",
+    "ariaBottles": "属性ボトル",
+    "ariaSettings": "設定"
   },
   "Auth": {
     "slogan1": "あなたのためのプライベート空間",
@@ -124,7 +127,9 @@
     "noPosts": "まだ投稿はありません。",
     "noPostsDesc": "投稿すると、ここに写真が表示されます。",
     "postsTab": "投稿",
-    "repostsTab": "リブログ"
+    "repostsTab": "リブログ",
+    "bottlesTab": "属性ボトル",
+    "settings": "設定"
   },
   "Settings": {
     "settings": "設定",
@@ -138,7 +143,14 @@
     "blurredTagsHint": "これらのタグを含む投稿はぼかし処理され、クリックするまで表示されません。",
     "saveSettings": "設定を保存",
     "saving": "保存中...",
-    "saved": "設定を保存しました！"
+    "saved": "設定を保存しました！",
+    "language": "表示言語",
+    "languageDesc": "希望する表示言語を選択してください。",
+    "blockedUsers": "ブロックリスト",
+    "blockedUsersDesc": "ブロックしたユーザーを管理します。ブロックされたユーザーはあなたの投稿閲覧や質問・メッセージ送信ができません。",
+    "noBlockedUsers": "ブロックしているユーザーはいません。",
+    "unblock": "ブロック解除",
+    "unblocking": "解除中..."
   },
   "Chat": {
     "askInbox": "質問箱の受信トレイ",

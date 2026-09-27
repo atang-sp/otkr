@@ -21,7 +21,10 @@
     "ariaNotifications": "Notifications",
     "ariaProfile": "Profile",
     "ariaSignIn": "Sign in",
-    "ariaRegister": "Register"
+    "ariaRegister": "Register",
+    "bottles": "Attribute Bottles",
+    "ariaBottles": "Bottles",
+    "ariaSettings": "Settings"
   },
   "Auth": {
     "slogan1": "A space for your people",
@@ -124,7 +127,9 @@
     "noPosts": "No posts yet.",
     "noPostsDesc": "When they post, their pictures will show up here.",
     "postsTab": "Posts",
-    "repostsTab": "Reposts"
+    "repostsTab": "Reposts",
+    "bottlesTab": "Attribute Bottles",
+    "settings": "Settings"
   },
   "Settings": {
     "settings": "Settings",
@@ -138,7 +143,14 @@
     "blurredTagsHint": "Posts with these tags will be blurred with a click-to-show warning.",
     "saveSettings": "Save Settings",
     "saving": "Saving...",
-    "saved": "Settings saved!"
+    "saved": "Settings saved!",
+    "language": "Interface Language",
+    "languageDesc": "Choose your preferred display language.",
+    "blockedUsers": "Blocked Users",
+    "blockedUsersDesc": "Manage users you have blocked. Blocked users cannot see your posts or send you asks and messages.",
+    "noBlockedUsers": "You haven't blocked any users.",
+    "unblock": "Unblock",
+    "unblocking": "Unblocking..."
   },
   "Chat": {
     "askInbox": "Ask Inbox",

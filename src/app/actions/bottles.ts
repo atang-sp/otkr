@@ -56,7 +56,8 @@ export async function saveUserBottleAnswers(
 
   // 刷新可能展示这个数据的路径
   revalidatePath("/bottles");
-  revalidatePath("/profile");
+  revalidatePath("/profile/[username]", "page");
+  revalidatePath("/", "layout");
 
   return data;
 }

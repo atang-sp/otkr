@@ -21,7 +21,10 @@
     "ariaNotifications": "通知",
     "ariaProfile": "主页",
     "ariaSignIn": "登录",
-    "ariaRegister": "注册"
+    "ariaRegister": "注册",
+    "bottles": "属性瓶子",
+    "ariaBottles": "属性瓶子",
+    "ariaSettings": "设置"
   },
   "Auth": {
     "slogan1": "专属你的私密空间",
@@ -124,7 +127,9 @@
     "noPosts": "暂无动态",
     "noPostsDesc": "当TA发布帖子时，照片会显示在这里。",
     "postsTab": "原创",
-    "repostsTab": "收录"
+    "repostsTab": "收录",
+    "bottlesTab": "属性瓶子",
+    "settings": "设置"
   },
   "Settings": {
     "settings": "设置中心",
@@ -138,7 +143,14 @@
     "blurredTagsHint": "包含这些标签的帖子将被毛玻璃遮罩，需点击确认后查看。",
     "saveSettings": "保存设置",
     "saving": "保存中...",
-    "saved": "设置已保存！"
+    "saved": "设置已保存！",
+    "language": "界面语言",
+    "languageDesc": "选择你习惯的显示语言。",
+    "blockedUsers": "黑名单管理",
+    "blockedUsersDesc": "管理你已拉黑的用户。被拉黑的用户无法查看你的动态或向你发送提问与私信。",
+    "noBlockedUsers": "你尚未拉黑任何用户。",
+    "unblock": "解除拉黑",
+    "unblocking": "解除中..."
   },
   "Chat": {
     "askInbox": "提问箱收件箱",
