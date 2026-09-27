@@ -142,19 +142,6 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
               />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="muted_tags">Muted Tags (comma separated)</Label>
-              <Input
-                id="muted_tags"
-                name="muted_tags"
-                defaultValue={profile.muted_tags?.join(", ") || ""}
-                maxLength={200}
-                placeholder="e.g. vanilla, sfw"
-              />
-              <p className="text-xs text-muted-foreground">
-                Posts containing these tags will be hidden from your feed.
-              </p>
-            </div>
-            <div className="grid gap-2">
               <Label htmlFor="avatar">Avatar Image</Label>
               <Input
                 id="avatar"

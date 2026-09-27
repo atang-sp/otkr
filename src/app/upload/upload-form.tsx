@@ -11,7 +11,9 @@ import { UploadCloud, X, Image as ImageIcon, Check, Loader2 } from "lucide-react
 
 const PRESET_TAGS = ["spanking", "otk", "paddle", "cane", "discipline", "corner", "manual"];
 
-export function UploadForm({ asks = [], isPremium = false }: { asks?: any[], isPremium?: boolean }) {
+import { Database } from "@/lib/supabase/types";
+
+export function UploadForm({ asks = [], isPremium = false }: { asks?: (Database['public']['Tables']['asks']['Row'] & { profiles?: { username: string, avatar_url: string | null } })[], isPremium?: boolean }) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [fileDetails, setFileDetails] = useState<{ width?: number; height?: number; sizeStr: string } | null>(null);
@@ -24,6 +26,7 @@ export function UploadForm({ asks = [], isPremium = false }: { asks?: any[], isP
   useEffect(() => {
     const saved = localStorage.getItem("otkr_last_visibility");
     if (saved) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setVisibility(saved);
     }
   }, []);
@@ -127,7 +130,7 @@ export function UploadForm({ asks = [], isPremium = false }: { asks?: any[], isP
       formData.append("is_nsfw", isNsfw ? "true" : "false");
       formData.append("visibility", visibility);
       if (asks.length > 0) {
-        formData.append("ask_ids", asks.map((a: any) => a.id).join(","));
+        formData.append("ask_ids", asks.map((a) => a.id).join(","));
       }
       startTransition(async () => {
         try {
@@ -163,7 +166,7 @@ export function UploadForm({ asks = [], isPremium = false }: { asks?: any[], isP
         <div className="space-y-4 bg-muted/20 p-4 rounded-xl border border-border/50">
           <Label className="text-sm font-medium">Answering {asks.length} question(s):</Label>
           <div className="space-y-3">
-            {asks.map((ask: any) => (
+            {asks.map((ask) => (
               <div key={ask.id} className="bg-card/60 p-3 rounded-lg border border-border/60">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
                   <span className="font-semibold text-foreground">

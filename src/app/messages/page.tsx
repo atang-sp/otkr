@@ -53,7 +53,7 @@ export default async function MessagesPage() {
       {(!conversations || conversations.length === 0) ? (
         <div className="text-center py-20 text-muted-foreground border rounded-lg bg-card">
           <p>No messages yet.</p>
-          <p className="text-sm mt-2">Go to someone's profile to send a message!</p>
+          <p className="text-sm mt-2">Go to someone&apos;s profile to send a message!</p>
         </div>
       ) : (
         <div className="flex flex-col gap-2">

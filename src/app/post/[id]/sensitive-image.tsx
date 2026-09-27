@@ -12,16 +12,18 @@ export function SensitivePostImage({
   width,
   height,
   isNsfw,
+  sensitiveTag,
 }: {
   src: string;
   alt: string;
   width: number;
   height: number;
   isNsfw: boolean;
+  sensitiveTag?: string | null;
 }) {
   const showNsfw = useNsfwPreference();
   const [locallyRevealed, setLocallyRevealed] = useState(false);
-  const isRevealed = !isNsfw || showNsfw || locallyRevealed;
+  const isRevealed = !isNsfw || (showNsfw && !sensitiveTag) || locallyRevealed;
 
   return (
     <div className="relative w-full flex items-center justify-center overflow-hidden">
@@ -43,7 +45,9 @@ export function SensitivePostImage({
           className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-black/50 text-white"
         >
           <EyeOff className="w-8 h-8" />
-          <span className="font-semibold">Sensitive content</span>
+          <span className="font-semibold">
+            {sensitiveTag ? `Content Warning: ${sensitiveTag}` : "Sensitive content"}
+          </span>
           <span className="text-sm text-rose-300">Click to show</span>
         </button>
       )}

@@ -30,12 +30,13 @@ export default async function FollowingPage() {
   let likedPostIds: string[] = [];
   let recommendedCreators: Profile[] = [];
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("muted_tags")
-    .eq("id", user.id)
-    .single();
-  const mutedTags = profile?.muted_tags || [];
+  const { data: tagPrefs } = await supabase
+    .from("user_tag_prefs")
+    .select("tag, action")
+    .eq("user_id", user.id);
+  
+  const mutedTags = tagPrefs?.filter(p => p.action === "mute").map(p => p.tag) || [];
+  const blurredTags = tagPrefs?.filter(p => p.action === "blur").map(p => p.tag) || [];
 
   if (followingIds.length > 0) {
     // Fetch posts from followed users
@@ -52,7 +53,7 @@ export default async function FollowingPage() {
       .order("created_at", { ascending: false });
 
     if (mutedTags.length > 0) {
-      query = query.not("tags", "ov", mutedTags);
+      query = query.not("tags", "ov", `{${mutedTags.join(",")}}`);
     }
 
     const { data: rawPosts } = await query;
@@ -107,6 +108,7 @@ export default async function FollowingPage() {
             initialPosts={posts}
             initialLikedPostIds={likedPostIds}
             currentUserId={user.id}
+            currentUserMutedTags={blurredTags}
           />
         ) : (
           <div className="flex flex-col items-center justify-center py-20 px-4 text-center">

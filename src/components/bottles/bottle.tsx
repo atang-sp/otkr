@@ -9,6 +9,7 @@ interface BottleProps {
   colorHex?: string;
   isEditable?: boolean;
   onChange?: (newLevel: number) => void;
+  viewerLevel?: number; // Level of the viewer for this label
 }
 
 export function Bottle({
@@ -17,9 +18,12 @@ export function Bottle({
   colorHex = "#FF69B4",
   isEditable = false,
   onChange,
+  viewerLevel,
 }: BottleProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  const isMatch = !isEditable && level > 50 && viewerLevel !== undefined && viewerLevel > 50;
 
   const calculateLevel = (clientY: number) => {
     if (!containerRef.current) return;
@@ -131,13 +135,22 @@ export function Bottle({
         </svg>
       </div>
       <div className="flex flex-col items-center gap-0.5">
-        <span className="text-sm font-medium text-center text-foreground/90 leading-tight">
+        <span className={cn(
+          "text-sm font-medium text-center leading-tight transition-colors",
+          isMatch ? "text-rose-500 font-bold drop-shadow-[0_0_8px_rgba(244,63,94,0.5)]" : "text-foreground/90"
+        )}>
           {label}
         </span>
-        {isEditable && (
+        {isEditable ? (
           <span className="text-[11px] text-muted-foreground font-mono bg-muted px-1.5 rounded-md">
             {level}%
           </span>
+        ) : (
+          isMatch && (
+            <span className="text-[10px] text-rose-500 font-bold bg-rose-500/10 px-1.5 rounded flex items-center gap-0.5 mt-0.5">
+              <span>💖</span> Match
+            </span>
+          )
         )}
       </div>
     </div>

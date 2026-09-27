@@ -64,7 +64,7 @@ export async function createPost(formData: FormData) {
 
   const isNsfw =
     formData.get("is_nsfw") === "true" || formData.get("is_nsfw") === "on";
-  const visibility = (formData.get("visibility") as any) || "public";
+  const visibility = (formData.get("visibility") as string) || "public";
 
   let uploadResult: { originalUrl: string | null; compressedUrl: string | null; width: number | null; height: number | null } = {
     originalUrl: null,
@@ -105,7 +105,7 @@ export async function createPost(formData: FormData) {
     width: uploadResult.width,
     height: uploadResult.height,
     is_nsfw: isNsfw,
-    visibility,
+    visibility: visibility as "public" | "followers_only" | "mutuals_only" | "private" | undefined,
   }).select('id').single();
 
   if (insertError) {

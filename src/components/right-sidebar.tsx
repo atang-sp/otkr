@@ -5,32 +5,11 @@ import { createClient } from "@/lib/supabase/server";
 async function getTrendingTags(): Promise<{ tag: string; count: number }[]> {
   try {
     const supabase = await createClient();
-    // 拉取最近 200 篇帖子的 tags 字段，在 JS 侧聚合计数
-    // （PostreSQL 对 UNNEST + GROUP BY 支持良好，但 Supabase JS SDK 不支持直接调用，
-    //   后续可改为 RPC 函数以提升性能）
-    const { data, error } = await supabase
-      .from("posts")
-      .select("tags")
-      .order("created_at", { ascending: false })
-      .limit(200);
+    const { data, error } = await supabase.rpc("get_trending_tags");
 
     if (error || !data) return [];
 
-    const counts: Record<string, number> = {};
-    for (const row of data) {
-      if (Array.isArray(row.tags)) {
-        for (const tag of row.tags) {
-          if (typeof tag === "string" && tag.length > 0) {
-            counts[tag] = (counts[tag] ?? 0) + 1;
-          }
-        }
-      }
-    }
-
-    return Object.entries(counts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([tag, count]) => ({ tag, count }));
+    return data;
   } catch {
     return [];
   }

@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { UploadForm } from "./upload-form";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { Database } from "@/lib/supabase/types";
 
 export const metadata = {
   title: "New Post · OTKr",
@@ -20,7 +21,7 @@ export default async function UploadPage(props: { searchParams: Promise<{ asks?:
   }
 
   const searchParams = await props.searchParams;
-  let asksData: any[] = [];
+  let asksData: Database['public']['Tables']['asks']['Row'][] = [];
   if (searchParams.asks) {
     const askIds = searchParams.asks.split(',').filter(Boolean);
     if (askIds.length > 0) {
@@ -28,13 +29,13 @@ export default async function UploadPage(props: { searchParams: Promise<{ asks?:
         .rpc('get_inbox_asks', { p_ask_ids: askIds });
       
       if (data) {
-        asksData = data.map(ask => ({
+        asksData = data.map((ask) => ({
           ...ask,
           profiles: ask.asker_username ? {
             username: ask.asker_username,
             avatar_url: ask.asker_avatar_url,
           } : null
-        }));
+        })) as unknown as Database['public']['Tables']['asks']['Row'][];
       }
     }
   }

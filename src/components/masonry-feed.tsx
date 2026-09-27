@@ -11,7 +11,7 @@ import { toggleLike } from "@/app/actions/like";
 import { toggleRepost } from "@/app/actions/repost";
 import type { PostWithAuthor } from "@/lib/supabase/types";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
-import { hasSensitiveTags } from "@/lib/content-warning";
+import { getSensitiveTag } from "@/lib/content-warning";
 
 // Masonry breakpoints: columns at different viewport widths
 const BREAKPOINTS = {
@@ -28,6 +28,7 @@ interface MasonryFeedProps {
   initialLikedPostIds?: string[];
   initialRepostedPostIds?: string[];
   currentUserId?: string | null;
+  currentUserMutedTags?: string[];
 }
 
 export function MasonryFeed({
@@ -35,6 +36,7 @@ export function MasonryFeed({
   initialLikedPostIds = [],
   initialRepostedPostIds = [],
   currentUserId,
+  currentUserMutedTags = [],
 }: MasonryFeedProps) {
   const [activeTag, setActiveTag] = useState<string | null>(null);
 
@@ -142,6 +144,7 @@ export function MasonryFeed({
               initiallyReposted={repostedSet.has(post.id)}
               currentUserId={currentUserId}
               onTagClick={(tag: string) => setActiveTag(tag)}
+              currentUserMutedTags={currentUserMutedTags}
             />
           ))}
         </Masonry>
@@ -156,12 +159,14 @@ export function PostCard({
   initiallyReposted = false,
   currentUserId,
   onTagClick,
+  currentUserMutedTags,
 }: {
   post: PostWithAuthor & { is_reposted?: boolean; reposts_count?: number };
   initiallyLiked: boolean;
   initiallyReposted?: boolean;
   currentUserId?: string | null;
   onTagClick?: (tag: string) => void;
+  currentUserMutedTags?: string[];
 }) {
   const router = useRouter();
   const [isLiked, setIsLiked] = useState(initiallyLiked);
@@ -175,8 +180,9 @@ export function PostCard({
   // NSFW state
   const showNsfw = useNsfwPreference();
   const [locallyRevealed, setLocallyRevealed] = useState(false);
-  const isRevealed = showNsfw || locallyRevealed;
-  const isSensitive = post.is_nsfw || hasSensitiveTags(post.tags);
+  const sensitiveTag = getSensitiveTag(post.tags, currentUserMutedTags);
+  const isSensitive = post.is_nsfw || sensitiveTag !== null;
+  const isRevealed = (showNsfw && !sensitiveTag) || locallyRevealed;
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
@@ -242,9 +248,9 @@ export function PostCard({
         )}
       >
         {/* Asks (if any) */}
-        {(post as any).answered_asks && (post as any).answered_asks.length > 0 && (
+        {post.answered_asks && post.answered_asks.length > 0 && (
           <div className="space-y-2 mb-3">
-            {((post as any).answered_asks).map((ask: any) => (
+            {post.answered_asks.map((ask) => (
               <div key={ask.id} className="bg-muted/40 border border-border/60 rounded-xl p-3">
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
                   <span className="font-bold text-foreground">
@@ -290,8 +296,8 @@ export function PostCard({
                      }}>
                   <EyeOff className="w-5 h-5" />
                 </div>
-                <span className="text-xs font-medium tracking-wide uppercase shadow-black drop-shadow-md">
-                  Click to Reveal
+                <span className="text-xs font-medium tracking-wide uppercase shadow-black drop-shadow-md px-2 text-center">
+                  {sensitiveTag ? `Warning: ${sensitiveTag}` : "Click to Reveal"}
                 </span>
               </div>
             )}

@@ -1,9 +1,11 @@
 "use client";
 
 import { Bottle } from "./bottle";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Download, Save } from "lucide-react";
+import { Download, Save, Loader2 } from "lucide-react";
+import * as htmlToImage from "html-to-image";
+import { QRCodeSVG } from "qrcode.react";
 
 export interface BottleSection {
   section_name: string;
@@ -18,6 +20,8 @@ interface BottleGridProps {
   initialColor?: string;
   isEditable?: boolean;
   onSave?: (answers: Record<string, number>, color: string) => void;
+  username?: string;
+  viewerAnswers?: Record<string, number>;
 }
 
 const PRESET_COLORS = [
@@ -38,10 +42,29 @@ export function BottleGrid({
   initialColor = "#FF69B4",
   isEditable = false,
   onSave,
+  username,
+  viewerAnswers,
 }: BottleGridProps) {
   const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers);
   const [colorHex, setColorHex] = useState(initialColor);
   const [isSaving, setIsSaving] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const posterRef = useRef<HTMLDivElement>(null);
+
+  // Calculate compatibility if viewerAnswers is provided
+  let overlapCount = 0;
+  let totalImportant = 0;
+  if (!isEditable && viewerAnswers) {
+    Object.entries(initialAnswers).forEach(([key, level]) => {
+      if (level > 50) {
+        totalImportant++;
+        if (viewerAnswers[key] && viewerAnswers[key] > 50) {
+          overlapCount++;
+        }
+      }
+    });
+  }
+  const compatibility = totalImportant > 0 ? Math.round((overlapCount / totalImportant) * 100) : null;
 
   const handleLevelChange = (label: string, newLevel: number) => {
     setAnswers((prev) => ({
@@ -58,14 +81,46 @@ export function BottleGrid({
     }
   };
 
-  const handleExport = () => {
-    // Note: html2canvas integration would go here.
-    // For now we just alert the user.
-    alert("生成分享海报的功能即将上线！");
+  const handleExport = async () => {
+    if (!posterRef.current) return;
+    try {
+      setIsExporting(true);
+      // Wait for React to hide controls and render the QR code
+      await new Promise((resolve) => setTimeout(resolve, 100));
+
+      const dataUrl = await htmlToImage.toPng(posterRef.current, {
+        quality: 1.0,
+        pixelRatio: 2,
+        backgroundColor: "var(--card)", // Ensure solid background (since bg-card might not capture perfectly if transparent)
+        style: {
+          transform: "none",
+        },
+      });
+
+      const link = document.createElement("a");
+      link.download = `${username ? username + "-" : ""}attributes-poster.png`;
+      link.href = dataUrl;
+      link.click();
+    } catch (err) {
+      console.error("Failed to generate poster:", err);
+      alert("生成海报失败，请稍后再试。");
+    } finally {
+      setIsExporting(false);
+    }
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto p-4 sm:p-6 bg-card rounded-2xl border shadow-sm">
+    <div 
+      ref={posterRef}
+      className="w-full max-w-4xl mx-auto p-4 sm:p-6 bg-card rounded-2xl border shadow-sm relative overflow-hidden"
+    >
+      {compatibility !== null && (
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-full flex items-center gap-1.5">
+          <span className="text-sm">🔥</span>
+          <span className="text-sm font-bold text-rose-500">{compatibility}% 契合度</span>
+        </div>
+      )}
+      
       <div className="text-center mb-8 space-y-2">
         <h2 className="text-2xl sm:text-3xl font-bold tracking-tight">{title}</h2>
         {description && (
@@ -75,7 +130,7 @@ export function BottleGrid({
         )}
       </div>
 
-      {isEditable && (
+      {!isExporting && isEditable && (
         <div className="flex flex-wrap items-center justify-center gap-3 mb-8 bg-muted/50 p-4 rounded-xl">
           <span className="text-sm font-medium text-muted-foreground">选择液体颜色:</span>
           <div className="flex gap-2">
@@ -112,6 +167,7 @@ export function BottleGrid({
                   colorHex={colorHex}
                   isEditable={isEditable}
                   onChange={(val) => handleLevelChange(label, val)}
+                  viewerLevel={viewerAnswers?.[label]}
                 />
               ))}
             </div>
@@ -120,18 +176,38 @@ export function BottleGrid({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-12 pt-6 border-t">
-        {isEditable && (
-          <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
-            <Save className="w-4 h-4 mr-2" />
-            {isSaving ? "保存中..." : "保存我的属性"}
+      {!isExporting && (
+        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-12 pt-6 border-t">
+          {isEditable && (
+            <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
+              <Save className="w-4 h-4 mr-2" />
+              {isSaving ? "保存中..." : "保存我的属性"}
+            </Button>
+          )}
+          <Button variant="outline" onClick={handleExport} disabled={isExporting} className="w-full sm:w-auto">
+            {isExporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
+            {isExporting ? "生成中..." : "生成分享海报"}
           </Button>
-        )}
-        <Button variant="outline" onClick={handleExport} className="w-full sm:w-auto">
-          <Download className="w-4 h-4 mr-2" />
-          生成分享海报
-        </Button>
-      </div>
+        </div>
+      )}
+
+      {/* Poster Footer (Only visible during export) */}
+      {isExporting && (
+        <div className="mt-12 pt-6 border-t flex flex-col items-center justify-center space-y-4">
+          <QRCodeSVG 
+            value={typeof window !== "undefined" ? window.location.href : "https://otkr.com"} 
+            size={80}
+            level="L"
+            includeMargin={false}
+          />
+          <div className="text-center space-y-1">
+            {username && (
+              <p className="font-semibold text-lg">@{username}</p>
+            )}
+            <p className="text-xs text-muted-foreground">扫码填装你的专属属性瓶</p>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
-export const SENSITIVE_TAGS = ["blood", "hardcore", "gore", "violence"];
+export const SENSITIVE_TAGS = ["blood", "hardcore", "gore", "violence", "nsfw"];
 
-export function hasSensitiveTags(tags: string[] | null): boolean {
-  if (!tags) return false;
+export function getSensitiveTag(tags: string[] | null, mutedTags?: string[]): string | null {
+  if (!tags) return null;
   const lowerTags = tags.map(t => t.toLowerCase());
-  return SENSITIVE_TAGS.some((t) => lowerTags.includes(t));
+  const allSensitive = [...SENSITIVE_TAGS, ...(mutedTags || [])];
+  return allSensitive.find((t) => lowerTags.includes(t.toLowerCase())) || null;
 }

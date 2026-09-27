@@ -7,7 +7,7 @@ import { Comments } from "./comments";
 import type { CommentWithAuthor, PostWithAuthor } from "@/lib/supabase/types";
 import { SensitivePostImage } from "./sensitive-image";
 import { cn } from "@/lib/utils";
-import { hasSensitiveTags } from "@/lib/content-warning";
+import { getSensitiveTag } from "@/lib/content-warning";
 import { Lock, Users, UserCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -57,6 +57,16 @@ export default async function PostPage({ params }: PostPageProps) {
   const comments = (rawComments || []) as unknown as CommentWithAuthor[];
   const isOwner = user?.id === post.author_id;
 
+  let currentUserMutedTags: string[] = [];
+  if (user) {
+    const { data: tagPrefs } = await supabase
+      .from("user_tag_prefs")
+      .select("tag, action")
+      .eq("user_id", user.id);
+    // If it's blurred or muted, we blur it on direct link access
+    currentUserMutedTags = tagPrefs?.map(p => p.tag) || [];
+  }
+
   let canViewHighResolution = false;
   if (user) {
     const { data: viewerProfile } = await supabase
@@ -102,7 +112,8 @@ export default async function PostPage({ params }: PostPageProps) {
               alt={post.caption || "Post Image"}
               width={post.width || 1200}
               height={post.height || 1600}
-              isNsfw={post.is_nsfw || hasSensitiveTags(post.tags)}
+              isNsfw={post.is_nsfw || getSensitiveTag(post.tags, currentUserMutedTags) !== null}
+              sensitiveTag={getSensitiveTag(post.tags, currentUserMutedTags)}
             />
           </div>
         )}
@@ -110,9 +121,9 @@ export default async function PostPage({ params }: PostPageProps) {
         {/* Details Section */}
         <div className={cn("flex flex-col gap-6 sticky top-20", displayImageUrl ? "w-full lg:w-1/3" : "w-full max-w-2xl mx-auto")}>
           {/* Asks */}
-          {(post as any).answered_asks && (post as any).answered_asks.length > 0 && (
+          {post.answered_asks && post.answered_asks.length > 0 && (
             <div className="space-y-3 mb-2">
-              {((post as any).answered_asks).map((ask: any) => (
+              {post.answered_asks.map((ask) => (
                 <div key={ask.id} className="bg-muted/40 border border-border/60 rounded-2xl p-5">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
                     <span className="font-bold text-foreground">

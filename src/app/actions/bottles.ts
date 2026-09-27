@@ -7,7 +7,7 @@ import { revalidatePath } from "next/cache";
  * 获取所有的预设模板和自定义模板
  */
 export async function getBottleTemplates() {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("bottle_templates")
     .select("*")
@@ -28,7 +28,7 @@ export async function saveUserBottleAnswers(
   answers: Record<string, number>,
   colorHex: string
 ) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data: { user }, error: userError } = await supabase.auth.getUser();
 
   if (userError || !user) {
@@ -65,7 +65,7 @@ export async function saveUserBottleAnswers(
  * 获取某个用户填过的所有瓶子
  */
 export async function getUserBottles(userId: string) {
-  const supabase = createClient();
+  const supabase = await createClient();
   const { data, error } = await supabase
     .from("user_bottles")
     .select(`

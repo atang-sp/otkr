@@ -24,12 +24,13 @@ export default async function HomePage({
     redirect("/login");
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("muted_tags")
-    .eq("id", user.id)
-    .single();
-  const mutedTags = profile?.muted_tags || [];
+  const { data: tagPrefs } = await supabase
+    .from("user_tag_prefs")
+    .select("tag, action")
+    .eq("user_id", user.id);
+  
+  const mutedTags = tagPrefs?.filter(p => p.action === "mute").map(p => p.tag) || [];
+  const blurredTags = tagPrefs?.filter(p => p.action === "blur").map(p => p.tag) || [];
 
   // 从 posts 表获取真实数据，关联 profiles 查询作者信息
   let query = supabase
@@ -50,9 +51,9 @@ export default async function HomePage({
     .order("created_at", { ascending: false });
     
   if (mutedTags.length > 0) {
-    query = query.not("tags", "ov", mutedTags);
+    query = query.not("tags", "ov", `{${mutedTags.join(",")}}`);
   }
-
+    
   const { data: rawPosts, error: postsError } = await query;
 
   if (postsError) {
@@ -113,6 +114,7 @@ export default async function HomePage({
         initialRepostedPostIds={repostedPostIds}
         currentUserId={user.id}
         initialActiveTag={initialActiveTag}
+        currentUserMutedTags={blurredTags}
       />
     </div>
   );

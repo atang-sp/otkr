@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { MasonryFeed } from "@/components/masonry-feed";
 import { ProfileHeader } from "./profile-header";
-import type { PostWithAuthor } from "@/lib/supabase/types";
+import type { PostWithAuthor, Database } from "@/lib/supabase/types";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import Link from "next/link";
 import { getUserBottles } from "@/app/actions/bottles";
@@ -68,12 +68,12 @@ export default async function ProfilePage({
 
   const isOwner = currentUser?.id === profile.id;
 
-  const { data: currentUserProfile } = await supabase
-    .from("profiles")
-    .select("muted_tags")
-    .eq("id", currentUser.id)
-    .single();
-  const mutedTags = currentUserProfile?.muted_tags || [];
+  const { data: tagPrefs } = await supabase
+    .from("user_tag_prefs")
+    .select("tag, action")
+    .eq("user_id", currentUser.id);
+  const mutedTags = tagPrefs?.filter((p) => p.action === "mute").map((p) => p.tag) || [];
+  const blurredTags = tagPrefs?.filter((p) => p.action === "blur").map((p) => p.tag) || [];
 
   // Fetch posts based on tab
   let posts: (PostWithAuthor & { is_reposted?: boolean; reposts_count?: number })[] = [];
@@ -94,22 +94,22 @@ export default async function ProfilePage({
         .in("id", postIds);
         
       if (mutedTags.length > 0) {
-        query = query.not("tags", "ov", mutedTags);
+        query = query.not("tags", "ov", `{${mutedTags.join(",")}}`);
       }
-      
+        
       const { data: rawPosts } = await query;
         
       if (rawPosts) {
         // Map raw posts to dict for easy access
-        const postMap = new Map(rawPosts.map((p) => [p.id, p]));
+        const postMap = new Map(rawPosts.map((p) => [p.id, p as unknown as PostWithAuthor]));
         
         // Ensure posts are sorted by repost created_at order
         posts = postIds
           .map((id) => postMap.get(id))
           .filter(Boolean)
-          .map((post: any) => ({
-            ...post,
-            image_url: post.compressed_image_url || post.image_url,
+          .map((post) => ({
+            ...post!,
+            image_url: post!.compressed_image_url || post!.image_url,
           }));
       }
     }
@@ -128,12 +128,12 @@ export default async function ProfilePage({
       .order("created_at", { ascending: false });
       
     if (mutedTags.length > 0) {
-      query = query.not("tags", "ov", mutedTags);
+      query = query.not("tags", "ov", `{${mutedTags.join(",")}}`);
     }
-    
+      
     const { data: rawPosts } = await query;
     if (rawPosts) {
-      posts = (rawPosts as any[]).map((post) => ({
+      posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
         ...post,
         image_url: post.compressed_image_url || post.image_url,
       }));
@@ -143,10 +143,14 @@ export default async function ProfilePage({
   // Fetch current user liked and reposted post IDs for Feed
   let currentUserLikedPostIds: string[] = [];
   let currentUserRepostedPostIds: string[] = [];
-  let userBottles: any[] = [];
+  let userBottles: (Database['public']['Tables']['user_bottles']['Row'] & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] })[] = [];
+  let currentUserBottles: (Database['public']['Tables']['user_bottles']['Row'] & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] })[] = [];
 
   if (tab === "bottles") {
-    userBottles = await getUserBottles(profile.id);
+    userBottles = await getUserBottles(profile.id) as any;
+    if (currentUser && !isOwner) {
+      currentUserBottles = await getUserBottles(currentUser.id) as any;
+    }
   } else if (currentUser && posts.length > 0) {
     const { data: userLikes } = await supabase
       .from("likes")
@@ -215,21 +219,25 @@ export default async function ProfilePage({
           {tab === "bottles" ? (
             userBottles.length > 0 ? (
               <div className="space-y-12">
-                {userBottles.map((bottle) => (
+                {userBottles.map((bottle) => {
+                  const viewerBottle = currentUserBottles.find(b => b.template_id === bottle.template_id);
+                  return (
                   <BottleGrid
                     key={bottle.id}
                     title={bottle.bottle_templates.title}
-                    description={bottle.bottle_templates.description}
-                    sections={bottle.bottle_templates.sections}
-                    initialAnswers={bottle.answers}
+                    description={bottle.bottle_templates.description as any}
+                    sections={bottle.bottle_templates.sections as any}
+                    initialAnswers={bottle.answers as any}
                     initialColor={bottle.color_hex}
                     isEditable={false}
+                    username={profile.username}
+                    viewerAnswers={viewerBottle?.answers as any}
                   />
-                ))}
+                )})}
               </div>
             ) : (
               <div className="text-center py-20 px-4 text-muted-foreground">
-                <p className="text-[15px]">This user hasn't created any attribute bottles yet.</p>
+                <p className="text-[15px]">This user hasn&apos;t created any attribute bottles yet.</p>
                 {isOwner && (
                   <Link href="/bottles" className="text-rose-500 hover:underline mt-4 inline-block">
                     去创建我的属性瓶子
@@ -243,6 +251,7 @@ export default async function ProfilePage({
               initialLikedPostIds={currentUserLikedPostIds}
               initialRepostedPostIds={currentUserRepostedPostIds}
               currentUserId={currentUser?.id ?? null}
+              currentUserMutedTags={blurredTags}
             />
           ) : (
             <div className="text-center py-20 px-4 text-muted-foreground">

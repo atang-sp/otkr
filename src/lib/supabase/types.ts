@@ -14,6 +14,41 @@ export type Database = {
   }
   public: {
     Tables: {
+      bottle_templates: {
+        Row: {
+          id: string
+          title: string
+          description: string | null
+          sections: Json
+          created_at: string
+          created_by: string | null
+        }
+        Insert: Record<string, unknown>
+        Update: Record<string, unknown>
+        Relationships: []
+      }
+      user_bottles: {
+        Row: {
+          id: string
+          user_id: string
+          template_id: string
+          answers: Json
+          color_hex: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: Record<string, unknown>
+        Update: Record<string, unknown>
+        Relationships: [
+          {
+            foreignKeyName: "user_bottles_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "bottle_templates"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       asks: {
         Row: {
           asker_id: string
@@ -527,6 +562,38 @@ export type Database = {
           },
         ]
       }
+      user_tag_prefs: {
+        Row: {
+          id: string
+          user_id: string
+          tag: string
+          action: Database["public"]["Enums"]["tag_action"]
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          tag: string
+          action: Database["public"]["Enums"]["tag_action"]
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          tag?: string
+          action?: Database["public"]["Enums"]["tag_action"]
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_tag_prefs_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       reposts: {
         Row: {
           created_at: string
@@ -615,6 +682,10 @@ export type Database = {
       }
     }
     Functions: {
+      get_trending_tags: {
+        Args: Record<PropertyKey, never>
+        Returns: { tag: string; count: number }[]
+      }
       get_inbox_asks: {
         Args: {
           p_ask_ids?: string[]
@@ -667,6 +738,7 @@ export type Database = {
       is_username_available: { Args: { candidate: string }; Returns: boolean }
     }
     Enums: {
+      tag_action: "mute" | "blur"
       post_visibility: "public" | "followers_only" | "mutuals_only" | "private"
       notification_type:
         | "LIKE"
@@ -844,7 +916,7 @@ export type Comment = Database["public"]["Tables"]["comments"]["Row"];
 // 带作者信息的 Post（join 查询用）
 export type PostWithAuthor = Post & {
   profiles: Pick<Profile, "username" | "avatar_url"> | null;
-  answered_asks?: any[];
+  answered_asks?: Database['public']['Tables']['asks']['Row'][];
 };
 
 // 带作者信息的 Comment（join 查询用）
