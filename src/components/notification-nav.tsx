@@ -33,7 +33,7 @@ export function NotificationNav({ isMobile }: { isMobile?: boolean }) {
     fetchUnread();
 
     const channel = supabase
-      .channel('schema-db-changes')
+      .channel(`notifications-changes-${Math.random().toString(36).substring(7)}`)
       .on(
         'postgres_changes',
         {
