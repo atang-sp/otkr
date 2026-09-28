@@ -63,7 +63,24 @@ CREATE POLICY "Users can delete their own bottle answers" ON public.user_bottles
 -- 6. Insert an official "SP 小圈" default template
 INSERT INTO public.bottle_templates (title, description, sections)
 VALUES (
-    'bottle_title',
-    'bottle_desc',
-    ''[{"section_name":"degree","labels":["degree_light","degree_mild","degree_moderate","degree_heavy","degree_severe"]},{"section_name":"type","labels":["type_practice","type_discipline","type_roleplay","type_bondage","type_joyful","type_warm","type_serious"]},{"section_name":"body_parts","labels":["part_buttocks","part_cleft","part_thigh_back","part_thigh_front","part_calf","part_palm","part_sole","part_back","part_chest","part_face"]},{"section_name":"tools","labels":["tool_hand","tool_ruler","tool_leather","tool_cane","tool_paddle","tool_rubber","tool_acrylic","tool_hairbrush","tool_flogger","tool_bullwhip","tool_crop","tool_cable","tool_jump_rope"]},{"section_name":"postures","labels":["posture_otk","posture_flat","posture_kneeling","posture_desk","posture_stand_wall","posture_stand_leg","posture_diaper"]},{"section_name":"atmosphere","labels":["atmos_ritual","atmos_shame","atmos_oppressive","atmos_secure","atmos_controlling","atmos_insecure","atmos_submissive"]},{"section_name":"additional","labels":["add_stand","add_kneel","add_reflection","add_copy","add_ginger","add_expose","add_toys","add_spank_pussy","add_spank_asshole"]},{"section_name":"others","labels":["other_aftercare","other_beg","other_multiplayer","other_punish_period","other_formal","other_cosplay","other_reheat","other_diary"]}]'::jsonb
+    'SP纯小圈基础属性档案',
+    '专门针对纯SP、管教、纪律爱好者的属性测试瓶。由官方提供。',
+    '[
+      {
+        "section_name": "工具偏好 (Tools)",
+        "labels": ["巴掌", "戒尺", "藤条", "皮带", "拍子 (Paddle)", "拖鞋/鞋底", "数据线/软管"]
+      },
+      {
+        "section_name": "规矩与惩罚 (Rules)",
+        "labels": ["罚站/面壁", "罚跪", "抄写/检讨", "保持姿势", "报数", "禁足/没收手机"]
+      },
+      {
+        "section_name": "身份与设定 (Roles)",
+        "labels": ["严管/严主", "慈管/慈主", "散养", "师生", "家长设定", "纯实践", "纯网慕"]
+      },
+      {
+        "section_name": "情绪与互动 (Emotions)",
+        "labels": ["犯错纯罚", "无理由/情趣", "打后安抚", "说教/讲道理", "允许撒娇求饶", "憋着不许哭", "Brat(皮/讨打)"]
+      }
+    ]'::jsonb
 );

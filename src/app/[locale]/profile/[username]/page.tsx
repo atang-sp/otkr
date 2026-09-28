@@ -9,8 +9,9 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "@/i18n/routing";
 import { getUserBottles } from "@/app/actions/bottles";
 import { BottleGrid } from "@/components/bottles/bottle-grid";
-import { Sparkles } from "lucide-react";
+import { Sparkles, LayoutTemplate } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { TemplateManager } from "@/components/bottles/TemplateManager";
 
 export const dynamic = "force-dynamic";
 
@@ -32,6 +33,23 @@ export default async function ProfilePage({
   } = await supabase.auth.getUser();
   if (!currentUser) {
     redirect(`/login?redirect=${encodeURIComponent(`/profile/${username}`)}`);
+  }
+
+  if (username === "me") {
+    if (!currentUser) {
+      redirect(`/login?redirect=${encodeURIComponent(`/profile/me`)}`);
+    }
+    const { data: myProfile } = await supabase
+      .from("profiles")
+      .select("username")
+      .eq("id", currentUser.id)
+      .single();
+    
+    if (myProfile?.username) {
+      redirect(`/profile/${myProfile.username}`);
+    } else {
+      notFound();
+    }
   }
 
   // Fetch the target profile
@@ -174,12 +192,20 @@ export default async function ProfilePage({
   let currentUserRepostedPostIds: string[] = [];
   let userBottles: (Database['public']['Tables']['user_bottles']['Row'] & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] })[] = [];
   let currentUserBottles: (Database['public']['Tables']['user_bottles']['Row'] & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] })[] = [];
+  let userTemplates: any[] = [];
 
   if (tab === "bottles") {
     userBottles = await getUserBottles(profile.id) as any;
     if (currentUser && !isOwner) {
       currentUserBottles = await getUserBottles(currentUser.id) as any;
     }
+  } else if (tab === "templates" && isOwner) {
+    const { data } = await supabase
+      .from("bottle_templates")
+      .select("*")
+      .eq("creator_id", profile.id)
+      .order("created_at", { ascending: false });
+    if (data) userTemplates = data;
   } else if (currentUser && posts.length > 0) {
     const { data: userLikes } = await supabase
       .from("likes")
@@ -243,10 +269,22 @@ export default async function ProfilePage({
             <Sparkles className="w-4 h-4 text-purple-400 shrink-0" />
             <span>{t("bottlesTab")}</span>
           </TabsTrigger>
+          {isOwner && (
+            <TabsTrigger 
+              value="templates" 
+              render={<Link href={`/profile/${username}?tab=templates`} />}
+              className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px] flex items-center justify-center gap-1.5"
+            >
+              <LayoutTemplate className="w-4 h-4 text-blue-400 shrink-0" />
+              <span>Created Templates</span>
+            </TabsTrigger>
+          )}
         </TabsList>
         
         <div className="w-full p-4">
-          {tab === "bottles" ? (
+          {tab === "templates" && isOwner ? (
+            <TemplateManager templates={userTemplates} />
+          ) : tab === "bottles" ? (
             userBottles.length > 0 ? (
               <div className="space-y-12">
                 {userBottles.map((bottle) => {
@@ -256,7 +294,11 @@ export default async function ProfilePage({
                     key={bottle.id}
                     title={bottle.bottle_templates.title}
                     description={bottle.bottle_templates.description as any}
-                    sections={bottle.bottle_templates.sections as any}
+                    sections={(bottle.bottle_templates.schema as any).map((sec: any) => ({
+                      ...sec,
+                      section_name: sec.label || sec.section_name,
+                      labels: sec.options || sec.labels || []
+                    }))}
                     initialAnswers={bottle.answers as any}
                     initialColor={bottle.color_hex}
                     isEditable={false}

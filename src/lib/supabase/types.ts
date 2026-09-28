@@ -17,11 +17,14 @@ export type Database = {
       bottle_templates: {
         Row: {
           id: string
+          creator_id: string | null
           title: string
           description: string | null
-          sections: Json
+          schema: Json
+          usage_count: number
+          is_public: boolean
           created_at: string
-          created_by: string | null
+          updated_at: string
         }
         Insert: Record<string, unknown>
         Update: Record<string, unknown>
