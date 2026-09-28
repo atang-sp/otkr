@@ -73,7 +73,7 @@ export function Bottle({
       >
         <svg
           viewBox="0 0 100 150"
-          className="absolute inset-0 w-full h-full drop-shadow-sm"
+          className="absolute inset-0 w-full h-full drop-shadow-sm pointer-events-none"
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
         >
@@ -91,27 +91,37 @@ export function Bottle({
             strokeWidth="4"
             className="text-muted-foreground/30"
           />
-        </svg>
-
-        {/* The Liquid Container */}
-        <div
-          className="absolute inset-0 w-full h-full pointer-events-none"
-          style={{ clipPath: `url(#bottle-mask-${safeId})` }}
-        >
-          {/* The Liquid itself */}
-          <div
-            className="absolute bottom-0 w-full transition-all duration-150 ease-out"
-            style={{
-              height: `${level}%`,
-              backgroundColor: colorHex,
-              opacity: level > 0 ? 0.9 : 0,
-            }}
-          >
+          
+          {/* The Liquid Container */}
+          <g clipPath={`url(#bottle-mask-${safeId})`}>
+            {/* The Liquid itself */}
+            <rect
+              x="0"
+              y={150 - (level / 100) * 150}
+              width="100"
+              height={(level / 100) * 150}
+              fill={colorHex}
+              opacity={level > 0 ? 0.9 : 0}
+              style={{ transition: "all 150ms ease-out" }}
+            />
             {/* Gloss/Shine effect on the liquid */}
-            <div className="absolute top-0 left-0 w-full h-1 bg-white/40" />
-            <div className="absolute top-0 right-[20%] w-2 h-full bg-white/20 skew-x-12 mix-blend-overlay" />
-          </div>
-        </div>
+            <rect
+              x="0"
+              y={150 - (level / 100) * 150}
+              width="100"
+              height="2"
+              fill="rgba(255,255,255,0.4)"
+              opacity={level > 0 ? 1 : 0}
+              style={{ transition: "all 150ms ease-out" }}
+            />
+            <polygon
+              points={`70,${150 - (level / 100) * 150} 80,${150 - (level / 100) * 150} 75,150 65,150`}
+              fill="rgba(255,255,255,0.2)"
+              style={{ mixBlendMode: "overlay", transition: "all 150ms ease-out" }}
+              opacity={level > 0 ? 1 : 0}
+            />
+          </g>
+        </svg>
 
         {/* Bottle Highlights */}
         <svg

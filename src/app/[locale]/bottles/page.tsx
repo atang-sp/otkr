@@ -4,10 +4,12 @@ import { BottleGrid } from "@/components/bottles/bottle-grid";
 import { saveUserBottleAnswers, getBottleTemplates } from "@/app/actions/bottles";
 import { useTransition, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useTranslations } from "next-intl";
 
 import { Database } from "@/lib/supabase/types";
 
 export default function BottlesDemoPage() {
+  const t = useTranslations("Bottle");
   const [, startTransition] = useTransition();
   const [template, setTemplate] = useState<Database['public']['Tables']['bottle_templates']['Row'] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,9 +36,9 @@ export default function BottlesDemoPage() {
     startTransition(async () => {
       try {
         await saveUserBottleAnswers(template.id, answers, color);
-        alert("保存成功！已同步至 Supabase！");
+        alert(t("save_success"));
       } catch {
-        alert("保存失败，请确保你已经登录并且数据库结构已更新！");
+        alert(t("save_failed"));
       }
     });
   };
@@ -44,9 +46,9 @@ export default function BottlesDemoPage() {
   return (
     <div className="w-full sm:px-6 py-6 pb-20">
       <div className="px-4 mb-6">
-        <h1 className="text-3xl font-bold">属性测试 (Demo)</h1>
+        <h1 className="text-3xl font-bold">{t("page_title")}</h1>
         <p className="text-muted-foreground mt-2">
-          滑动或点击瓶子来调整水位，生成你的专属属性图鉴。
+          {t("page_desc")}
         </p>
       </div>
 
@@ -57,16 +59,20 @@ export default function BottlesDemoPage() {
           </div>
         ) : template ? (
           <BottleGrid
-            title={template.title}
-            description={template.description || undefined}
-            sections={template.sections as any}
+            title={t.has(template.title) ? t(template.title) : template.title}
+            description={template.description && t.has(template.description) ? t(template.description) : (template.description || undefined)}
+            sections={(template.sections as any).map((sec: any) => ({
+              ...sec,
+              section_name: t.has(sec.section_name) ? t(sec.section_name) : sec.section_name,
+              labels: sec.labels.map((lbl: string) => t.has(lbl) ? t(lbl) : lbl)
+            }))}
             initialColor="#9370DB"
             isEditable={true}
             onSave={handleSave}
           />
         ) : (
           <div className="text-center p-12 text-muted-foreground">
-            未找到模板，请确保已在 Supabase 运行了 SQL 建表脚本。
+            {t("loading")}
           </div>
         )}
       </div>

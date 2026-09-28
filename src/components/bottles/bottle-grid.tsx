@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Download, Save, Loader2 } from "lucide-react";
 import * as htmlToImage from "html-to-image";
 import { QRCodeSVG } from "qrcode.react";
+import { useTranslations } from "next-intl";
 
 export interface BottleSection {
   section_name: string;
@@ -45,6 +46,7 @@ export function BottleGrid({
   username,
   viewerAnswers,
 }: BottleGridProps) {
+  const t = useTranslations("Bottle");
   const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers);
   const [colorHex, setColorHex] = useState(initialColor);
   const [isSaving, setIsSaving] = useState(false);
@@ -103,7 +105,7 @@ export function BottleGrid({
       link.click();
     } catch (err) {
       console.error("Failed to generate poster:", err);
-      alert("生成海报失败，请稍后再试。");
+      alert(t("generate_poster_failed") || "Failed to generate poster, please try again.");
     } finally {
       setIsExporting(false);
     }
@@ -117,7 +119,7 @@ export function BottleGrid({
       {compatibility !== null && (
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-full flex items-center gap-1.5">
           <span className="text-sm">🔥</span>
-          <span className="text-sm font-bold text-rose-500">{compatibility}% 契合度</span>
+          <span className="text-sm font-bold text-rose-500">{compatibility}% {t("match", { percentage: "" }).replace("{percentage}%", "").trim()}</span>
         </div>
       )}
       
@@ -132,7 +134,7 @@ export function BottleGrid({
 
       {!isExporting && isEditable && (
         <div className="flex flex-wrap items-center justify-center gap-3 mb-8 bg-muted/50 p-4 rounded-xl">
-          <span className="text-sm font-medium text-muted-foreground">选择液体颜色:</span>
+          <span className="text-sm font-medium text-muted-foreground">{t("select_color")}</span>
           <div className="flex gap-2">
             {PRESET_COLORS.map((c) => (
               <button
@@ -181,12 +183,12 @@ export function BottleGrid({
           {isEditable && (
             <Button onClick={handleSave} disabled={isSaving} className="w-full sm:w-auto">
               <Save className="w-4 h-4 mr-2" />
-              {isSaving ? "保存中..." : "保存我的属性"}
+              {isSaving ? t("saving") : t("save")}
             </Button>
           )}
           <Button variant="outline" onClick={handleExport} disabled={isExporting} className="w-full sm:w-auto">
             {isExporting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
-            {isExporting ? "生成中..." : "生成分享海报"}
+            {isExporting ? t("generating") : t("generate_poster")}
           </Button>
         </div>
       )}
@@ -204,7 +206,7 @@ export function BottleGrid({
             {username && (
               <p className="font-semibold text-lg">@{username}</p>
             )}
-            <p className="text-xs text-muted-foreground">扫码填装你的专属属性瓶</p>
+            <p className="text-xs text-muted-foreground">{t("scan_qr")}</p>
           </div>
         </div>
       )}
