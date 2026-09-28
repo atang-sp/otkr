@@ -130,11 +130,22 @@ export function FeedPostCard({
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
-  const publishedDate = new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(post.created_at));
+  const publishedDate = (() => {
+    try {
+      const normalized = post.created_at?.includes("T")
+        ? post.created_at
+        : post.created_at?.replace(" ", "T");
+      const d = new Date(normalized);
+      if (isNaN(d.getTime())) return "";
+      return new Intl.DateTimeFormat("en-US", {
+        month: "short",
+        day: "numeric",
+        timeZone: "UTC",
+      }).format(d);
+    } catch {
+      return "";
+    }
+  })();
 
   function handleLikeClick(e: React.MouseEvent) {
     e.preventDefault();

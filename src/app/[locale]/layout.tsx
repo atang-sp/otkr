@@ -41,7 +41,7 @@ export default async function RootLayout(props: { children: React.ReactNode; par
       className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
       <body className="min-h-full flex justify-center w-full mx-auto max-w-[1265px] bg-background text-foreground">
-        <NextIntlClientProvider messages={messages}>
+        <NextIntlClientProvider locale={locale} messages={messages}>
           <Sidebar />
           <main data-site-main className="w-full sm:w-[600px] shrink-0 border-x border-border/50 min-h-screen pb-20 sm:pb-0">
             {props.children}
