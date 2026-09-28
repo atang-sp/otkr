@@ -2,6 +2,7 @@ import React, { useRef } from "react";
 import { BottleFieldSchema } from "./BottleRenderer";
 import { Button } from "@/components/ui/button";
 import * as htmlToImage from "html-to-image";
+import { QRCodeSVG } from "qrcode.react";
 
 interface BottleResultCardProps {
   title: string;
@@ -9,6 +10,7 @@ interface BottleResultCardProps {
   answers: Record<string, any>;
   colorHex?: string;
   username?: string;
+  inviteCode?: string | null;
 }
 
 export function BottleResultCard({
@@ -17,6 +19,7 @@ export function BottleResultCard({
   answers,
   colorHex = "#FF69B4",
   username = "Someone",
+  inviteCode,
 }: BottleResultCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -116,9 +119,31 @@ export function BottleResultCard({
             ))}
           </div>
 
-          <div className="pt-6 text-center text-xs text-zinc-400 font-medium">
-            Generated via OTKr
-          </div>
+          {inviteCode && (
+            <div className="pt-6 border-t border-zinc-200 dark:border-zinc-700 flex flex-col items-center gap-3">
+              <div className="bg-white p-2 rounded-xl">
+                <QRCodeSVG 
+                  value={`${typeof window !== 'undefined' ? window.location.origin : 'https://otkr.com'}/register?code=${inviteCode}`}
+                  size={80}
+                  level="L"
+                  includeMargin={false}
+                />
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
+                  我的 XP 契合度测试
+                </p>
+                <p className="text-xs text-zinc-500 font-medium mt-1">
+                  扫码或使用邀请码 <span className="font-mono text-rose-500 font-bold bg-rose-50 dark:bg-rose-950 px-1 py-0.5 rounded">{inviteCode}</span> 加入 otkr 匹配
+                </p>
+              </div>
+            </div>
+          )}
+          {!inviteCode && (
+            <div className="pt-6 text-center text-xs text-zinc-400 font-medium">
+              Generated via OTKr
+            </div>
+          )}
         </div>
       </div>
 

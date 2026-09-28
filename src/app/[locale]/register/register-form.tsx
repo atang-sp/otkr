@@ -16,7 +16,7 @@ type Step = "invite" | "details";
 export function RegisterForm({
   searchParams,
 }: {
-  searchParams: Promise<{ code?: string }>;
+  searchParams: Promise<{ code?: string; redirect?: string }>;
 }) {
   const params = use(searchParams);
   const t = useTranslations("Auth");
@@ -45,6 +45,9 @@ export function RegisterForm({
     setError(null);
     const formData = new FormData(e.currentTarget);
     formData.set("code", inviteCode);
+    if (params.redirect) {
+      formData.set("redirect", params.redirect);
+    }
 
     startTransition(async () => {
       const result = await register(formData);

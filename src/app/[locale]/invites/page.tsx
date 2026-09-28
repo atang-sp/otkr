@@ -4,7 +4,7 @@ import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 import { GenerateInviteButton } from "./generate-invite-button";
 import type { Invite, Profile } from "@/lib/supabase/types";
-import { Ticket, GitMerge } from "lucide-react";
+import { Ticket, GitMerge, ShieldAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -68,9 +68,18 @@ export default async function InvitesPage() {
           <Ticket className="w-6 h-6 text-rose-500" />
           Invites & Bloodline
         </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        <p className="text-sm text-muted-foreground mt-1 mb-4">
           Manage your invite codes and view your community tree.
         </p>
+        <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4 mb-4">
+          <h3 className="text-sm font-bold text-rose-500 mb-1 flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4" />
+            The Ultimate Filter: Guilt By Association
+          </h3>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            Invite codes are intentionally scarce. Our "Guilt by Association" mechanism is not a punishment, but our ultimate weapon to maintain a high-quality, safe environment free of harassment and voyeurism. The people you invite represent your taste—we only welcome genuine like-minded individuals who respect the community rules. If your invitee is banned for violations, your account will be suspended as well. Choose wisely.
+          </p>
+        </div>
       </div>
 
       <div className="grid gap-8 md:grid-cols-2">
@@ -84,10 +93,10 @@ export default async function InvitesPage() {
                   Your Invite Codes
                 </h2>
                 <p className="text-xs text-muted-foreground mt-1">
-                  You can have up to 3 unused codes at a time.
+                  Early Access constraint: You can have up to 2 unused codes at a time. Each code is precious.
                 </p>
               </div>
-              <GenerateInviteButton disabled={unusedInvites.length >= 3} />
+              <GenerateInviteButton disabled={unusedInvites.length >= 2} />
             </div>
 
             {unusedInvites.length > 0 ? (

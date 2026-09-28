@@ -8,6 +8,7 @@ import { BottleRenderer } from "@/components/bottles/BottleRenderer";
 import { BottleResultCard } from "@/components/bottles/BottleResultCard";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/routing";
+import { createClient } from "@/lib/supabase/client";
 
 export default function FillBottlePage() {
   const params = useParams();
@@ -17,6 +18,7 @@ export default function FillBottlePage() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedAnswers, setSubmittedAnswers] = useState<Record<string, any> | null>(null);
+  const [inviteCode, setInviteCode] = useState<string | null>(null);
   const id = params.id as string;
 
   useEffect(() => {
@@ -55,6 +57,21 @@ export default function FillBottlePage() {
         throw new Error("Failed to submit");
       }
 
+            const supabase = createClient();
+      const { data: invites } = await supabase
+        .from("invites")
+        .select("code")
+        .eq("created_by", user.id)
+        .is("used_by", null)
+        .limit(1);
+      
+      if (invites && invites.length > 0) {
+        setInviteCode(invites[0].code);
+      } else {
+        // Generate a new one if none available
+        const { data: newCode } = await supabase.rpc("create_invite_code");
+        if (newCode) setInviteCode(newCode);
+      }
       setSubmittedAnswers(answers);
     } catch (err) {
       console.error(err);
@@ -85,6 +102,7 @@ export default function FillBottlePage() {
           schema={template.schema}
           answers={submittedAnswers}
           username={user.user_metadata?.username || user.email?.split("@")[0] || "Someone"}
+          inviteCode={inviteCode}
         />
 
         <div className="text-center pt-8">

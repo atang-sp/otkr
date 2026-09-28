@@ -21,7 +21,7 @@ export async function generateInvite() {
     console.error("Failed to generate invite:", error);
     if (error.message.includes("unused invite")) {
       return {
-        error: "You already have 3 unused invite codes. Please wait for one to be used.",
+        error: "You already have 2 unused invite codes. Please wait for one to be used.",
       };
     }
     if (error.message.includes("suspended")) {

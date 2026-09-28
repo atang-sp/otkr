@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { toggleFollow, toggleBlock } from "./actions";
 import type { Profile } from "@/lib/supabase/types";
 import { useRouter, Link } from "@/i18n/routing";
-import { CalendarDays, Ban, Sparkles, Settings } from "lucide-react";
+import { CalendarDays, Ban, Sparkles, Settings, MessageSquare, Link as LinkIcon } from "lucide-react";
 
 interface ProfileHeaderProps {
   profile: Profile;
@@ -66,6 +66,12 @@ export function ProfileHeader({
     });
   };
 
+    const handleCopyAskLink = () => {
+    const url = typeof window !== 'undefined' ? `${window.location.origin}/profile/${profile.username}/ask` : '';
+    navigator.clipboard.writeText(url);
+    alert('Ask Box link copied! Share it on Twitter to get questions.');
+  };
+
   const joinDate = new Date(profile.created_at).toLocaleDateString("en-US", {
     month: "long",
     year: "numeric",
@@ -109,6 +115,10 @@ export function ProfileHeader({
                   <Sparkles className="w-4 h-4 text-purple-400" />
                   <span>{t("bottlesTab")}</span>
                 </Link>
+                <Button variant="outline" size="sm" onClick={handleCopyAskLink} className="gap-1.5 font-medium border-rose-500/30 text-rose-500 hover:bg-rose-500/10">
+                  <LinkIcon className="w-4 h-4" />
+                  <span>Share Ask Box</span>
+                </Button>
                 <Link
                   href="/settings"
                   className={buttonVariants({ variant: "outline", size: "icon" })}
@@ -139,7 +149,13 @@ export function ProfileHeader({
                 </Button>
                 
                 {!isBlocked && (
-                  <Button variant="outline" onClick={() => router.push(`/messages/new?to=${profile.id}`)}>{t("message")}</Button>
+                  <>
+                    <Button variant="outline" onClick={() => router.push(`/messages/new?to=${profile.id}`)}>{t("message")}</Button>
+                    <Button variant="outline" className="gap-1.5 border-rose-500/30 text-rose-500 hover:bg-rose-500/10" onClick={() => router.push(`/profile/${profile.username}/ask`)}>
+                      <MessageSquare className="w-4 h-4" />
+                      <span>Ask</span>
+                    </Button>
+                  </>
                 )}
               </div>
             )}

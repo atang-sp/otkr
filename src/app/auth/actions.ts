@@ -175,6 +175,7 @@ export async function register(formData: FormData) {
   const password = String(formData.get("password") || "");
   const username = String(formData.get("username") || "").trim();
   const code = String(formData.get("code") || "").trim().toUpperCase();
+  const redirectTo = getSafeInternalPath(formData.get("redirect") as string);
 
   if (!code) {
     return { error: "Invite code is required." };
@@ -251,12 +252,12 @@ export async function register(formData: FormData) {
   // 若需要邮箱确认（session 为空）
   if (!authData.session) {
     redirect(
-      `/login?notice=${encodeURIComponent("Account created! Please check your email to verify and sign in.")}`
+      `/login?notice=${encodeURIComponent("Account created! Please check your email to verify and sign in.")}&redirect=${encodeURIComponent(redirectTo)}`
     );
   }
 
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(redirectTo);
 }
 
 // ─────────────────────────────────────────────

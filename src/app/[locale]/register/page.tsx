@@ -14,7 +14,7 @@ import { getTranslations } from "next-intl/server";
 export default async function RegisterPage({
   searchParams,
 }: {
-  searchParams: Promise<{ code?: string }>;
+  searchParams: Promise<{ code?: string; redirect?: string }>;
 }) {
   const t = await getTranslations("Auth");
   return (
