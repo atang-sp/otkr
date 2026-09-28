@@ -30,14 +30,16 @@ export async function processAndUploadImage(
   let image = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
 
   if (username) {
-    // Generate a semi-transparent watermark with drop shadow (stroke) for better visibility
-    const fontSize = Math.max(16, Math.floor(width * 0.03));
+    // Use a square SVG of size Math.min(width, height) to guarantee it's never larger than the base image,
+    // regardless of whether EXIF orientation swap was applied by Sharp automatically or not.
+    const S = Math.min(rawMetadata.width, rawMetadata.height);
+    const fontSize = Math.max(16, Math.floor(S * 0.03));
     const svgWatermark = `
-      <svg width="${width}" height="${height}">
-        <text x="20" y="${height - 20}" font-family="sans-serif" font-weight="bold" font-size="${fontSize}px" fill="rgba(255, 255, 255, 0.6)" stroke="rgba(0, 0, 0, 0.6)" stroke-width="2">@${username}</text>
+      <svg width="${S}" height="${S}">
+        <text x="20" y="${S - 20}" font-family="sans-serif" font-weight="bold" font-size="${fontSize}px" fill="rgba(255, 255, 255, 0.6)" stroke="rgba(0, 0, 0, 0.6)" stroke-width="2">@${username}</text>
       </svg>
     `;
-    image = image.composite([{ input: Buffer.from(svgWatermark), blend: 'over' }]);
+    image = image.composite([{ input: Buffer.from(svgWatermark), gravity: 'southwest', blend: 'over' }]);
   }
 
   const [highResBuffer, lowResBuffer] = await Promise.all([
