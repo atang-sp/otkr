@@ -102,7 +102,7 @@ export function Bottle({
               height={(level / 100) * 150}
               fill={colorHex}
               opacity={level > 0 ? 0.9 : 0}
-              style={{ transition: "all 150ms ease-out" }}
+              style={{ transition: isDragging ? "none" : "all 150ms ease-out" }}
             />
             {/* Gloss/Shine effect on the liquid */}
             <rect
@@ -112,12 +112,12 @@ export function Bottle({
               height="2"
               fill="rgba(255,255,255,0.4)"
               opacity={level > 0 ? 1 : 0}
-              style={{ transition: "all 150ms ease-out" }}
+              style={{ transition: isDragging ? "none" : "all 150ms ease-out" }}
             />
             <polygon
               points={`70,${150 - (level / 100) * 150} 80,${150 - (level / 100) * 150} 75,150 65,150`}
               fill="rgba(255,255,255,0.2)"
-              style={{ mixBlendMode: "overlay", transition: "all 150ms ease-out" }}
+              style={{ mixBlendMode: "overlay", transition: isDragging ? "none" : "all 150ms ease-out" }}
               opacity={level > 0 ? 1 : 0}
             />
           </g>
