@@ -1,0 +1,110 @@
+import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
+import { useEffect, useState } from 'react';
+import { supabase } from '../../utils/supabase';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+export default function MutedTagsScreen() {
+  const [tags, setTags] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [newTag, setNewTag] = useState('');
+  const router = useRouter();
+
+  useEffect(() => {
+    fetchTags();
+  }, []);
+
+  const fetchTags = async () => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      const { data } = await supabase
+        .from('user_tag_prefs')
+        .select('*')
+        .eq('user_id', user.id);
+      if (data) setTags(data);
+    }
+    setLoading(false);
+  };
+
+  const handleAddTag = async () => {
+    const trimmed = newTag.trim().toLowerCase();
+    if (!trimmed) return;
+    
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from('user_tag_prefs').upsert({
+        user_id: user.id,
+        tag: trimmed,
+        action: 'mute',
+        updated_at: new Date().toISOString()
+      }, { onConflict: 'user_id, tag' });
+      setNewTag('');
+      fetchTags();
+    }
+  };
+
+  const handleRemove = async (tag: string) => {
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user) {
+      await supabase.from('user_tag_prefs').delete().eq('user_id', user.id).eq('tag', tag);
+      fetchTags();
+    }
+  };
+
+  if (loading) {
+    return (
+      <View className="flex-1 bg-black justify-center items-center">
+        <ActivityIndicator color="white" />
+      </View>
+    );
+  }
+
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-black">
+      <View className="flex-row items-center p-4 border-b border-zinc-800 pt-12">
+        <TouchableOpacity onPress={() => router.back()} className="mr-4">
+          <Ionicons name="arrow-back" size={24} color="#ffffff" />
+        </TouchableOpacity>
+        <Text className="text-white text-xl font-bold">Muted Tags</Text>
+      </View>
+
+      <View className="p-4 flex-row border-b border-zinc-800">
+        <TextInput
+          className="flex-1 bg-zinc-900 text-white px-4 py-2 rounded-l-lg border border-zinc-800"
+          placeholder="Enter a tag to mute..."
+          placeholderTextColor="#6b7280"
+          value={newTag}
+          onChangeText={setNewTag}
+          autoCapitalize="none"
+        />
+        <TouchableOpacity 
+          className="bg-rose-500 px-4 justify-center items-center rounded-r-lg"
+          onPress={handleAddTag}
+        >
+          <Text className="text-white font-bold">Add</Text>
+        </TouchableOpacity>
+      </View>
+
+      <FlatList
+        data={tags}
+        keyExtractor={item => item.id}
+        renderItem={({ item }) => (
+          <View className="flex-row items-center p-4 border-b border-zinc-800">
+            <Text className="text-white text-lg flex-1">#{item.tag}</Text>
+            <View className="bg-zinc-800 px-2 py-1 rounded mr-3">
+              <Text className="text-gray-400 text-xs uppercase">{item.action}</Text>
+            </View>
+            <TouchableOpacity onPress={() => handleRemove(item.tag)}>
+              <Ionicons name="trash-outline" size={20} color="#ef4444" />
+            </TouchableOpacity>
+          </View>
+        )}
+        ListEmptyComponent={
+          <View className="py-20 items-center">
+            <Text className="text-gray-500">No muted tags.</Text>
+          </View>
+        }
+      />
+    </KeyboardAvoidingView>
+  );
+}

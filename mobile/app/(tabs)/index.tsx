@@ -1,10 +1,11 @@
-import { View, Text, FlatList, ActivityIndicator, RefreshControl } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
 import { useFocusEffect } from 'expo-router';
 
 export default function FeedScreen() {
+  const [activeTab, setActiveTab] = useState<'forYou' | 'following'>('forYou');
   const [data, setData] = useState<any[]>([]);
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
   const [repostedIds, setRepostedIds] = useState<Set<string>>(new Set());
@@ -17,7 +18,7 @@ export default function FeedScreen() {
     const currentUserId = userData?.user?.id || null;
     setUserId(currentUserId);
 
-    const { data: postsData, error } = await supabase
+    let query = supabase
       .from('posts')
       .select(`
         *,
@@ -26,6 +27,24 @@ export default function FeedScreen() {
       `)
       .order('created_at', { ascending: false })
       .limit(30);
+
+    if (activeTab === 'following' && currentUserId) {
+      const { data: follows } = await supabase
+        .from('follows')
+        .select('following_id')
+        .eq('follower_id', currentUserId);
+      const followingIds = follows?.map(f => f.following_id) || [];
+      if (followingIds.length > 0) {
+        query = query.in('author_id', followingIds);
+      } else {
+        setData([]);
+        setLoading(false);
+        setRefreshing(false);
+        return;
+      }
+    }
+
+    const { data: postsData, error } = await query;
       
     if (postsData && currentUserId) {
       const postIds = postsData.map(p => p.id);
@@ -47,7 +66,32 @@ export default function FeedScreen() {
     }
 
     if (!error && postsData) {
-      setData(postsData);
+      // Fetch trail posts
+      const allTrailIds = new Set<string>();
+      postsData.forEach(p => {
+        if (p.trail_ids && p.trail_ids.length > 0) {
+          p.trail_ids.forEach((id: string) => allTrailIds.add(id));
+        }
+      });
+    
+      const trailPostsMap = new Map();
+      if (allTrailIds.size > 0) {
+        const { data: trails } = await supabase
+          .from('posts')
+          .select('*, profiles:author_id(username, avatar_url)')
+          .in('id', Array.from(allTrailIds));
+          
+        if (trails) {
+          trails.forEach(t => trailPostsMap.set(t.id, t));
+        }
+      }
+
+      const postsWithTrails = postsData.map(p => ({
+        ...p,
+        trail_posts: p.trail_ids?.map((id: string) => trailPostsMap.get(id)).filter(Boolean) || []
+      }));
+
+      setData(postsWithTrails);
     } else if (error) {
       console.error('Error fetching feed:', error);
     }
@@ -58,49 +102,64 @@ export default function FeedScreen() {
   useFocusEffect(
     useCallback(() => {
       fetchFeed();
-    }, [])
+    }, [activeTab])
   );
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
     fetchFeed();
-  }, []);
-
-  if (loading && !refreshing) {
-    return (
-      <View className="flex-1 justify-center items-center bg-black">
-        <ActivityIndicator size="large" color="#ffffff" />
-      </View>
-    );
-  }
+  }, [activeTab]);
 
   return (
     <View className="flex-1 bg-black">
-      <FlatList
-        data={data}
-        keyExtractor={(item) => item.id?.toString()}
-        renderItem={({ item }) => (
-          <PostItem 
-            item={item} 
-            currentUserId={userId || ''} 
-            initialLiked={likedIds.has(item.id)}
-            initialReposted={repostedIds.has(item.id)}
-          />
-        )}
-        refreshControl={
-          <RefreshControl 
-            refreshing={refreshing} 
-            onRefresh={onRefresh} 
-            tintColor="#ffffff" 
-          />
-        }
-        ListEmptyComponent={
-          <View className="py-10 items-center">
-            <Text className="text-gray-400">No posts found.</Text>
-          </View>
-        }
-        contentContainerStyle={{ paddingBottom: 20 }}
-      />
+      <View className="flex-row w-full h-12 border-b border-zinc-800 relative z-10">
+        <TouchableOpacity 
+          className="flex-1 justify-center items-center relative h-full"
+          onPress={() => { setLoading(true); setActiveTab('forYou'); }}
+        >
+          <Text className={`text-base ${activeTab === 'forYou' ? 'text-white font-bold' : 'text-gray-500 font-medium'}`}>For You</Text>
+          {activeTab === 'forYou' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
+        </TouchableOpacity>
+        <TouchableOpacity 
+          className="flex-1 justify-center items-center relative h-full"
+          onPress={() => { setLoading(true); setActiveTab('following'); }}
+        >
+          <Text className={`text-base ${activeTab === 'following' ? 'text-white font-bold' : 'text-gray-500 font-medium'}`}>Following</Text>
+          {activeTab === 'following' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
+        </TouchableOpacity>
+      </View>
+
+      {loading && !refreshing ? (
+        <View className="flex-1 justify-center items-center bg-black">
+          <ActivityIndicator size="large" color="#ffffff" />
+        </View>
+      ) : (
+        <FlatList
+          data={data}
+          keyExtractor={(item) => item.id?.toString()}
+          renderItem={({ item }) => (
+            <PostItem 
+              item={item} 
+              currentUserId={userId || ''} 
+              initialLiked={likedIds.has(item.id)}
+              initialReposted={repostedIds.has(item.id)}
+            />
+          )}
+          refreshControl={
+            <RefreshControl 
+              refreshing={refreshing} 
+              onRefresh={onRefresh} 
+              tintColor="#ffffff" 
+            />
+          }
+          ListEmptyComponent={
+            <View className="py-10 items-center">
+              <Text className="text-gray-400">{activeTab === 'following' ? "You aren't following anyone yet or they haven't posted." : "No posts found."}</Text>
+            </View>
+          }
+          contentContainerStyle={{ paddingBottom: 20 }}
+        />
+      )}
     </View>
   );
 }

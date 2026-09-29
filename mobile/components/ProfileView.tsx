@@ -110,6 +110,38 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
     }
   };
 
+  const handleMessage = async () => {
+    if (!currentUserId || !profile) return;
+    
+    // Check if conversation exists
+    const { data: existing } = await supabase
+      .from('conversations')
+      .select('id')
+      .or(`and(participant1_id.eq.${currentUserId},participant2_id.eq.${profile.id}),and(participant1_id.eq.${profile.id},participant2_id.eq.${currentUserId})`)
+      .single();
+      
+    if (existing) {
+      router.push(`/messages/${existing.id}`);
+    } else {
+      // Create new conversation
+      const { data: newConv, error } = await supabase
+        .from('conversations')
+        .insert({
+          participant1_id: currentUserId,
+          participant2_id: profile.id,
+          updated_at: new Date().toISOString()
+        })
+        .select('id')
+        .single();
+        
+      if (newConv) {
+        router.push(`/messages/${newConv.id}`);
+      } else {
+        console.error('Failed to create conversation', error);
+      }
+    }
+  };
+
   if (loading) {
     return (
       <View className="flex-1 bg-black justify-center items-center">
@@ -145,6 +177,12 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                       <Text className="font-bold text-white">Ask</Text>
                     </TouchableOpacity>
                   </Link>
+                  <TouchableOpacity 
+                    className="px-4 py-2 rounded-full bg-zinc-800"
+                    onPress={handleMessage}
+                  >
+                    <Text className="font-bold text-white">Message</Text>
+                  </TouchableOpacity>
                   <TouchableOpacity 
                     className={`px-4 py-2 rounded-full ${isFollowing ? 'bg-zinc-800' : 'bg-white'}`}
                     onPress={handleFollowToggle}

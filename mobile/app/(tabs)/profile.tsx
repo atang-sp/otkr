@@ -3,6 +3,8 @@ import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-na
 import { supabase } from '../../utils/supabase';
 import { useEffect, useState } from 'react';
 import ProfileView from '../../components/ProfileView';
+import { Link } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function MyProfileScreen() {
   const [username, setUsername] = useState<string | null>(null);
@@ -56,9 +58,19 @@ export default function MyProfileScreen() {
 
   return (
     <View className="flex-1 bg-black">
-      <View className="absolute top-4 right-4 z-10">
-        <TouchableOpacity className="bg-zinc-800 py-2 px-4 rounded-full" onPress={handleSignOut}>
-          <Text className="text-white font-bold text-xs">Sign Out</Text>
+      <View className="absolute top-4 right-4 z-10 flex-row items-center space-x-3">
+        <Link href="/asks/inbox" asChild>
+          <TouchableOpacity className="bg-zinc-800 p-2 rounded-full">
+            <Ionicons name="mail" size={20} color="#ffffff" />
+          </TouchableOpacity>
+        </Link>
+        <Link href="/settings" asChild>
+          <TouchableOpacity className="bg-zinc-800 p-2 rounded-full">
+            <Ionicons name="settings" size={20} color="#ffffff" />
+          </TouchableOpacity>
+        </Link>
+        <TouchableOpacity className="bg-zinc-800 p-2 rounded-full" onPress={handleSignOut}>
+          <Ionicons name="log-out" size={20} color="#ef4444" />
         </TouchableOpacity>
       </View>
       <ProfileView 
