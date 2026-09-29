@@ -9,14 +9,16 @@ interface PostItemProps {
   currentUserId: string;
   initialLiked: boolean;
   initialReposted: boolean;
+  compact?: boolean;
 }
 
-export default function PostItem({ item, currentUserId, initialLiked, initialReposted }: PostItemProps) {
+export default function PostItem({ item, currentUserId, initialLiked, initialReposted, compact = false }: PostItemProps) {
   const router = useRouter();
   const [liked, setLiked] = useState(initialLiked);
   const [likeCount, setLikeCount] = useState(item.likes_count || 0);
   const [reposted, setReposted] = useState(initialReposted);
   const [repostCount, setRepostCount] = useState(item.reposts_count || 0);
+  const [revealNsfw, setRevealNsfw] = useState(false);
   
   const profile = item.profiles || {};
   const username = profile.username || 'Anonymous';
@@ -89,7 +91,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
   };
 
   return (
-    <View className="p-4 border-b border-zinc-800 bg-black">
+    <View className={compact ? "p-2 mb-2 bg-zinc-900 rounded-xl" : "p-4 border-b border-zinc-800 bg-black"}>
       <Link href={`/profile/${username}`} asChild>
         <TouchableOpacity className="flex-row items-center mb-3">
           <Image 
@@ -103,7 +105,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
         </TouchableOpacity>
       </Link>
       
-      {item.trail_posts && item.trail_posts.length > 0 && (
+      {!compact && item.trail_posts && item.trail_posts.length > 0 && (
         <View className="mb-3">
           {item.trail_posts.map((t: any, i: number) => (
             <View key={t.id} className="mb-2">
@@ -127,8 +129,21 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
         </View>
       )}
 
+      
       {!!item.title && <Text className="text-lg font-bold text-white mb-2">{item.title}</Text>}
       {!!item.caption && <Text className="text-base text-gray-300 mb-3">{item.caption}</Text>}
+
+      {item.visibility && item.visibility !== 'public' && (
+        <View className="flex-row items-center mb-2 bg-zinc-800/50 self-start px-2 py-1 rounded-md">
+          <Ionicons 
+            name={item.visibility === 'followers_only' ? 'lock-closed' : item.visibility === 'mutuals_only' ? 'people' : 'lock-closed'} 
+            size={12} 
+            color="#9ca3af" 
+          />
+          <Text className="text-xs text-gray-400 ml-1 capitalize">{item.visibility.replace('_', ' ')}</Text>
+        </View>
+      )}
+
 
       {item.tags && item.tags.length > 0 && (
         <View className="flex-row flex-wrap gap-1 mb-2">
@@ -154,13 +169,28 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
         </View>
       )}
 
+      
       {item.image_url && (
-        <Image 
-          source={{ uri: item.compressed_image_url || item.image_url }} 
-          className="w-full h-64 rounded-lg mt-2 mb-3 bg-zinc-900"
-          resizeMode="cover"
-        />
+        <View className={`relative w-full ${compact ? "h-48" : "h-64"} mt-2 mb-3 rounded-lg overflow-hidden bg-zinc-900`}>
+          <Image 
+            source={{ uri: item.compressed_image_url || item.image_url }} 
+            className="w-full h-full"
+            resizeMode="cover"
+            blurRadius={item.is_nsfw && !revealNsfw ? 20 : 0}
+          />
+          {item.is_nsfw && !revealNsfw && (
+            <TouchableOpacity 
+              className="absolute inset-0 bg-black/70 flex items-center justify-center"
+              onPress={() => setRevealNsfw(true)}
+            >
+              <Ionicons name="eye-off" size={32} color="#9ca3af" />
+              <Text className="text-gray-300 font-bold mt-2">Sensitive Content</Text>
+              <Text className="text-gray-400 text-xs mt-1">Tap to reveal</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       )}
+
 
       <View className="flex-row items-center mt-2 space-x-6">
         <TouchableOpacity onPress={handleLike} className="flex-row items-center">
