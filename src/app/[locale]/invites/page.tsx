@@ -77,7 +77,7 @@ export default async function InvitesPage() {
             The Ultimate Filter: Guilt By Association
           </h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Invite codes are intentionally scarce. Our "Guilt by Association" mechanism is not a punishment, but our ultimate weapon to maintain a high-quality, safe environment free of harassment and voyeurism. The people you invite represent your taste—we only welcome genuine like-minded individuals who respect the community rules. If your invitee is banned for violations, your account will be suspended as well. Choose wisely.
+            Invite codes are intentionally scarce. Our &quot;Guilt by Association&quot; mechanism is not a punishment, but our ultimate weapon to maintain a high-quality, safe environment free of harassment and voyeurism. The people you invite represent your taste—we only welcome genuine like-minded individuals who respect the community rules. If your invitee is banned for violations, your account will be suspended as well. Choose wisely.
           </p>
         </div>
       </div>
