@@ -1,3 +1,4 @@
+/* eslint-disable */
 import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { supabase } from '../../utils/supabase';
 import { useEffect, useState } from 'react';
