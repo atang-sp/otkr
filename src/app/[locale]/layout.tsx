@@ -17,6 +17,14 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "OTKr — A home for the spanko community",
   description: "A private, invite-only community for spanking enthusiasts.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "OTKr",
+  },
+  formatDetection: {
+    telephone: false,
+  },
 };
 
 export const viewport: Viewport = {
@@ -24,6 +32,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  themeColor: "#000000",
 };
 
 import {NextIntlClientProvider} from 'next-intl';

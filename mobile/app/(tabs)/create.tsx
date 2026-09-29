@@ -1,18 +1,33 @@
-import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
 import { useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
+import * as ImagePicker from 'expo-image-picker';
+import { Ionicons } from '@expo/vector-icons';
 
 export default function CreatePostScreen() {
-  const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
-  const [imageUrl, setImageUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [tagsText, setTagsText] = useState('');
+  const [imageUri, setImageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const router = useRouter();
 
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      allowsEditing: true,
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets && result.assets.length > 0) {
+      setImageUri(result.assets[0].uri);
+    }
+  };
+
   const handlePost = async () => {
-    if (!content.trim()) {
-      Alert.alert('Error', 'Post content cannot be empty.');
+    if (!content.trim() && !imageUri && !title.trim()) {
+      Alert.alert('Error', 'Post must contain at least text or an image.');
       return;
     }
 
@@ -27,23 +42,55 @@ export default function CreatePostScreen() {
         return;
       }
 
-      const { error } = await supabase.from('posts').insert([
-        {
-          user_id: user.id,
-          title: title.trim() || null,
-          content: content.trim(),
-          image_url: imageUrl.trim() || null,
+      let uploadedImageUrl = null;
+
+      if (imageUri) {
+        const ext = imageUri.split('.').pop() || 'jpg';
+        const fileName = `${user.id}/${Date.now()}.${ext}`;
+        
+        const response = await fetch(imageUri);
+        const blob = await response.blob();
+        
+        const { data: uploadData, error: uploadError } = await supabase.storage
+          .from('posts')
+          .upload(fileName, blob, {
+            contentType: `image/${ext === 'png' ? 'png' : 'jpeg'}`,
+          });
+
+        if (uploadError) {
+          throw new Error(`Image upload failed: ${uploadError.message}`);
         }
-      ]);
+
+        const { data: publicUrlData } = supabase.storage.from('posts').getPublicUrl(fileName);
+        uploadedImageUrl = publicUrlData.publicUrl;
+      }
+
+      const tags = tagsText.split(',')
+        .map(t => t.trim().toLowerCase())
+        .filter(t => t.length > 0);
+
+      const postData: any = {
+        author_id: user.id,
+        caption: content.trim(),
+        tags: tags,
+      };
+
+      if (title.trim()) postData.title = title.trim();
+      if (uploadedImageUrl) {
+        postData.image_url = uploadedImageUrl;
+        // The trigger or web uses compressed_image_url but we'll just set image_url
+      }
+
+      const { error } = await supabase.from('posts').insert([postData]);
 
       if (error) {
-        Alert.alert('Error', error.message);
+        throw new Error(error.message);
       } else {
         Alert.alert('Success', 'Post created successfully!');
-        setTitle('');
         setContent('');
-        setImageUrl('');
-        // Navigate back to feed
+        setTitle('');
+        setTagsText('');
+        setImageUri(null);
         router.push('/(tabs)/');
       }
     } catch (err: any) {
@@ -56,27 +103,27 @@ export default function CreatePostScreen() {
   return (
     <KeyboardAvoidingView 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      className="flex-1 bg-white"
+      className="flex-1 bg-black"
     >
       <ScrollView className="flex-1 px-4 py-6">
-        <Text className="text-2xl font-bold text-black mb-6">Create New Post</Text>
+        <Text className="text-2xl font-bold text-white mb-6">Create New Post</Text>
         
         <View className="mb-4">
-          <Text className="text-sm font-medium text-gray-700 mb-1">Title (Optional)</Text>
           <TextInput
-            className="border border-gray-300 rounded-lg px-4 py-3 text-base text-black bg-gray-50"
-            placeholder="Enter title here..."
+            className="border-b border-zinc-800 py-3 text-lg text-white font-bold"
+            placeholder="Title (Optional)"
+            placeholderTextColor="#666"
             value={title}
             onChangeText={setTitle}
             editable={!loading}
           />
         </View>
-        
+
         <View className="mb-4">
-          <Text className="text-sm font-medium text-gray-700 mb-1">Content</Text>
           <TextInput
-            className="border border-gray-300 rounded-lg px-4 py-3 text-base text-black bg-gray-50"
+            className="bg-zinc-900 rounded-lg px-4 py-3 text-base text-white"
             placeholder="What's on your mind?"
+            placeholderTextColor="#666"
             value={content}
             onChangeText={setContent}
             multiline={true}
@@ -85,21 +132,46 @@ export default function CreatePostScreen() {
             editable={!loading}
           />
         </View>
+
+        <View className="mb-4">
+          <TextInput
+            className="border-b border-zinc-800 py-3 text-base text-white"
+            placeholder="Tags (comma separated, e.g. spanking, otk)"
+            placeholderTextColor="#666"
+            value={tagsText}
+            onChangeText={setTagsText}
+            editable={!loading}
+            autoCapitalize="none"
+          />
+        </View>
         
         <View className="mb-8">
-          <Text className="text-sm font-medium text-gray-700 mb-1">Image URL (Optional)</Text>
-          <TextInput
-            className="border border-gray-300 rounded-lg px-4 py-3 text-base text-black bg-gray-50"
-            placeholder="https://example.com/image.jpg"
-            value={imageUrl}
-            onChangeText={setImageUrl}
-            autoCapitalize="none"
-            editable={!loading}
-          />
+          <Text className="text-sm font-medium text-gray-400 mb-2">Media</Text>
+          {imageUri ? (
+            <View className="relative">
+              <Image source={{ uri: imageUri }} className="w-full h-64 rounded-xl mb-2 bg-zinc-900" resizeMode="cover" />
+              <TouchableOpacity 
+                className="absolute top-2 right-2 bg-black/50 p-2 rounded-full"
+                onPress={() => setImageUri(null)}
+                disabled={loading}
+              >
+                <Ionicons name="close" size={24} color="white" />
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity 
+              className="bg-zinc-900 border border-zinc-800 rounded-xl h-40 justify-center items-center flex-row"
+              onPress={pickImage}
+              disabled={loading}
+            >
+              <Ionicons name="image-outline" size={28} color="#9ca3af" />
+              <Text className="text-gray-400 font-bold ml-2">Add Image</Text>
+            </TouchableOpacity>
+          )}
         </View>
 
         <TouchableOpacity 
-          className="bg-blue-600 py-4 rounded-lg items-center shadow-sm mb-10"
+          className="bg-rose-500 py-4 rounded-full items-center shadow-sm mb-10"
           onPress={handlePost}
           disabled={loading}
         >
