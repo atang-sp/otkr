@@ -47,8 +47,8 @@ export default function RootLayout() {
 
   if (!initialized) {
     return (
-      <View className="flex-1 justify-center items-center bg-white">
-        <ActivityIndicator size="large" />
+      <View className="flex-1 justify-center items-center bg-background">
+        <ActivityIndicator size="large" color="#a1a1aa" />
       </View>
     );
   }
@@ -57,6 +57,8 @@ export default function RootLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="login" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="register" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="forgot-password" options={{ presentation: 'modal' }} />
       <Stack.Screen name="reblog/[id]" options={{ presentation: 'modal' }} />
     </Stack>
   );

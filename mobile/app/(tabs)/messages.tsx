@@ -34,14 +34,14 @@ export default function MessagesScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
+      <View className="flex-1 bg-background justify-center items-center">
         <ActivityIndicator size="large" color="#ffffff" />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-black">
+    <View className="flex-1 bg-background">
       <FlatList
         data={conversations}
         keyExtractor={(item) => item.id}
@@ -49,15 +49,15 @@ export default function MessagesScreen() {
           const otherUser = item.participant1_id === userId ? item.participant2 : item.participant1;
           return (
             <Link href={`/messages/${item.id}`} asChild>
-              <TouchableOpacity className="flex-row items-center p-4 border-b border-zinc-800 bg-black">
+              <TouchableOpacity className="flex-row items-center p-4 border-b border-border bg-background">
                 <Image 
                   source={{ uri: otherUser?.avatar_url || 'https://via.placeholder.com/150' }}
-                  className="w-12 h-12 rounded-full mr-3 bg-zinc-900"
+                  className="w-12 h-12 rounded-full mr-3 bg-card"
                 />
                 <View className="flex-1">
-                  <Text className="text-white text-base font-bold">{otherUser?.username || 'Unknown User'}</Text>
+                  <Text className="text-foreground text-base font-bold">{otherUser?.username || 'Unknown User'}</Text>
                   {item.last_message_content && (
-                    <Text className="text-gray-400 mt-1" numberOfLines={1}>{item.last_message_content}</Text>
+                    <Text className="text-muted-foreground mt-1" numberOfLines={1}>{item.last_message_content}</Text>
                   )}
                 </View>
               </TouchableOpacity>
@@ -66,7 +66,7 @@ export default function MessagesScreen() {
         }}
         ListEmptyComponent={
           <View className="py-10 items-center">
-            <Text className="text-gray-500">No messages yet.</Text>
+            <Text className="text-muted-foreground">No messages yet.</Text>
           </View>
         }
       />

@@ -2,7 +2,7 @@ import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, Keyb
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../utils/supabase';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function AskScreen() {
   const { username } = useLocalSearchParams();
@@ -39,8 +39,8 @@ export default function AskScreen() {
     }
 
     const { error } = await supabase.from('asks').insert({
-      receiver_id: targetUserId,
-      asker_id: isAnonymous ? null : currentUserId,
+      recipient_id: targetUserId,
+      asker_id: currentUserId,
       content: content.trim(),
       is_anonymous: isAnonymous,
     });
@@ -57,17 +57,17 @@ export default function AskScreen() {
 
   return (
     <KeyboardAvoidingView 
-      className="flex-1 bg-black"
+      className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
       <Stack.Screen options={{ title: `Ask @${username}`, headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
       
       <View className="flex-1 p-4">
-        <Text className="text-xl font-bold text-white mb-4">Send a question to @{username}</Text>
+        <Text className="text-xl font-bold text-foreground mb-4">Send a question to @{username}</Text>
         
         <TextInput
-          className="bg-zinc-900 text-white rounded-xl px-4 py-4 mb-4 text-base"
+          className="bg-card text-foreground rounded-xl px-4 py-4 mb-4 text-base"
           placeholder="Ask something..."
           placeholderTextColor="#666"
           value={content}
@@ -80,23 +80,23 @@ export default function AskScreen() {
           className="flex-row items-center mb-6"
           onPress={() => setIsAnonymous(!isAnonymous)}
         >
-          <Ionicons 
-            name={isAnonymous ? 'checkbox' : 'square-outline'} 
-            size={24} 
-            color={isAnonymous ? '#f43f5e' : '#9ca3af'} 
-          />
-          <Text className="text-white ml-2 text-base">Ask Anonymously</Text>
+          {isAnonymous ? (
+            <LucideIcons.CheckSquare size={24} color="#f43f5e" />
+          ) : (
+            <LucideIcons.Square size={24} color="#9ca3af" />
+          )}
+          <Text className="text-foreground ml-2 text-base">Ask Anonymously</Text>
         </TouchableOpacity>
 
         <TouchableOpacity 
-          className={`py-4 rounded-full items-center ${content.trim() ? 'bg-rose-500' : 'bg-zinc-800'}`}
+          className={`py-4 rounded-full items-center ${content.trim() ? 'bg-rose-500' : 'bg-muted'}`}
           onPress={handleSubmit}
           disabled={!content.trim() || loading}
         >
           {loading ? (
             <ActivityIndicator color="white" />
           ) : (
-            <Text className={`font-bold text-base ${content.trim() ? 'text-white' : 'text-gray-500'}`}>
+            <Text className={`font-bold text-base ${content.trim() ? 'text-foreground' : 'text-muted-foreground'}`}>
               Send Ask
             </Text>
           )}

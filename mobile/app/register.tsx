@@ -1,0 +1,185 @@
+import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { useState } from 'react';
+import { supabase } from '../utils/supabase';
+import { useRouter } from 'expo-router';
+
+export default function RegisterScreen() {
+  const [step, setStep] = useState<'invite' | 'details'>('invite');
+  const [inviteCode, setInviteCode] = useState('');
+  
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+
+  async function handleValidateInvite() {
+    if (!inviteCode || inviteCode.length < 6) {
+      Alert.alert('Error', 'Please enter a valid invite code.');
+      return;
+    }
+    setLoading(true);
+    const { data, error } = await supabase.rpc('check_invite_code', {
+      code_input: inviteCode.trim().toUpperCase(),
+    });
+    
+    setLoading(false);
+    
+    if (error) {
+      Alert.alert('Error', 'Could not verify invite code.');
+      return;
+    }
+    
+    if (!data) {
+      Alert.alert('Error', 'Invite code is invalid or has already been used.');
+      return;
+    }
+    
+    setStep('details');
+  }
+
+  async function handleRegister() {
+    if (!username || username.length < 3) {
+      Alert.alert('Error', 'Username must be at least 3 characters long.');
+      return;
+    }
+    if (!email || !email.includes('@')) {
+      Alert.alert('Error', 'Please provide a valid email address.');
+      return;
+    }
+    if (password.length < 8) {
+      Alert.alert('Error', 'Password must be at least 8 characters long.');
+      return;
+    }
+
+    setLoading(true);
+    
+    // Check username availability
+    const { data: usernameAvailable, error: usernameError } = await supabase.rpc(
+      'is_username_available',
+      { candidate: username.trim() }
+    );
+    
+    if (usernameError || !usernameAvailable) {
+      setLoading(false);
+      Alert.alert('Error', 'Username is already taken or unavailable.');
+      return;
+    }
+
+    const {
+      data: { session, user },
+      error,
+    } = await supabase.auth.signUp({
+      email: email.trim(),
+      password: password,
+      options: {
+        data: {
+          username: username.trim(),
+          invite_code: inviteCode.trim().toUpperCase(),
+        }
+      }
+    });
+    
+    setLoading(false);
+
+    if (error) {
+      Alert.alert('Error', error.message);
+    } else if (user && user.identities && user.identities.length === 0) {
+      Alert.alert('Error', 'This email address is already registered. Please sign in directly.');
+    } else if (!session) {
+      Alert.alert('Success', 'Account created! Please check your email to verify and sign in.', [
+        { text: 'OK', onPress: () => router.replace('/login') }
+      ]);
+    } else {
+      router.replace('/(tabs)');
+    }
+  }
+
+  return (
+    <View className="flex-1 bg-background justify-center px-6">
+      <View className="mb-10">
+        <Text className="text-3xl font-bold text-foreground text-center mb-2">Create Account</Text>
+        <Text className="text-base text-muted-foreground text-center">
+          {step === 'invite' ? 'Enter your invite code to join' : 'Complete your profile details'}
+        </Text>
+      </View>
+      
+      {step === 'invite' ? (
+        <View className="mb-8">
+          <Text className="text-sm font-medium text-foreground mb-1">Invite Code</Text>
+          <TextInput
+            className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card uppercase text-center tracking-widest font-bold"
+            onChangeText={(text) => setInviteCode(text.toUpperCase())}
+            value={inviteCode}
+            placeholder="XXXXXX"
+            placeholderTextColor="#666"
+            autoCapitalize="characters"
+            maxLength={12}
+          />
+          <TouchableOpacity 
+            className="bg-primary py-3 rounded-lg items-center mt-6" 
+            disabled={loading} 
+            onPress={handleValidateInvite}
+          >
+            {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-primary-foreground text-base font-semibold">Continue</Text>}
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <View>
+          <View className="mb-4">
+            <Text className="text-sm font-medium text-foreground mb-1">Username</Text>
+            <TextInput
+              className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card"
+              onChangeText={setUsername}
+              value={username}
+              placeholder="Username"
+              placeholderTextColor="#666"
+              autoCapitalize="none"
+            />
+          </View>
+          
+          <View className="mb-4">
+            <Text className="text-sm font-medium text-foreground mb-1">Email</Text>
+            <TextInput
+              className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card"
+              onChangeText={setEmail}
+              value={email}
+              placeholder="email@address.com"
+              placeholderTextColor="#666"
+              autoCapitalize="none"
+              keyboardType="email-address"
+            />
+          </View>
+          
+          <View className="mb-8">
+            <Text className="text-sm font-medium text-foreground mb-1">Password</Text>
+            <TextInput
+              className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card"
+              onChangeText={setPassword}
+              value={password}
+              secureTextEntry={true}
+              placeholder="Password (min 8 chars)"
+              placeholderTextColor="#666"
+              autoCapitalize="none"
+            />
+          </View>
+
+          <TouchableOpacity 
+            className="bg-primary py-3 rounded-lg items-center" 
+            disabled={loading} 
+            onPress={handleRegister}
+          >
+            {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-primary-foreground text-base font-semibold">Sign Up</Text>}
+          </TouchableOpacity>
+        </View>
+      )}
+
+      <TouchableOpacity 
+        className="py-4 items-center mt-4" 
+        onPress={() => router.replace('/login')}
+      >
+        <Text className="text-muted-foreground text-sm font-medium">Already have an account? Sign in</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}

@@ -2,7 +2,7 @@ import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, K
 import { useEffect, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function MutedTagsScreen() {
   const [tags, setTags] = useState<any[]>([]);
@@ -53,24 +53,24 @@ export default function MutedTagsScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
+      <View className="flex-1 bg-background justify-center items-center">
         <ActivityIndicator color="white" />
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-black">
-      <View className="flex-row items-center p-4 border-b border-zinc-800 pt-12">
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
+      <View className="flex-row items-center p-4 border-b border-border pt-12">
         <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <Ionicons name="arrow-back" size={24} color="#ffffff" />
+          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-white text-xl font-bold">Muted Tags</Text>
+        <Text className="text-foreground text-xl font-bold">Muted Tags</Text>
       </View>
 
-      <View className="p-4 flex-row border-b border-zinc-800">
+      <View className="p-4 flex-row border-b border-border">
         <TextInput
-          className="flex-1 bg-zinc-900 text-white px-4 py-2 rounded-l-lg border border-zinc-800"
+          className="flex-1 bg-card text-foreground px-4 py-2 rounded-l-lg border border-border"
           placeholder="Enter a tag to mute..."
           placeholderTextColor="#6b7280"
           value={newTag}
@@ -81,7 +81,7 @@ export default function MutedTagsScreen() {
           className="bg-rose-500 px-4 justify-center items-center rounded-r-lg"
           onPress={handleAddTag}
         >
-          <Text className="text-white font-bold">Add</Text>
+          <Text className="text-foreground font-bold">Add</Text>
         </TouchableOpacity>
       </View>
 
@@ -89,19 +89,19 @@ export default function MutedTagsScreen() {
         data={tags}
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
-          <View className="flex-row items-center p-4 border-b border-zinc-800">
-            <Text className="text-white text-lg flex-1">#{item.tag}</Text>
-            <View className="bg-zinc-800 px-2 py-1 rounded mr-3">
-              <Text className="text-gray-400 text-xs uppercase">{item.action}</Text>
+          <View className="flex-row items-center p-4 border-b border-border">
+            <Text className="text-foreground text-lg flex-1">#{item.tag}</Text>
+            <View className="bg-muted px-2 py-1 rounded mr-3">
+              <Text className="text-muted-foreground text-xs uppercase">{item.action}</Text>
             </View>
             <TouchableOpacity onPress={() => handleRemove(item.tag)}>
-              <Ionicons name="trash-outline" size={20} color="#ef4444" />
+              <LucideIcons.Trash2 size={20} color="#ef4444" />
             </TouchableOpacity>
           </View>
         )}
         ListEmptyComponent={
           <View className="py-20 items-center">
-            <Text className="text-gray-500">No muted tags.</Text>
+            <Text className="text-muted-foreground">No muted tags.</Text>
           </View>
         }
       />

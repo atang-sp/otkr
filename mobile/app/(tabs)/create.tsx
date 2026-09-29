@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function CreatePostScreen() {
   const [content, setContent] = useState('');
@@ -103,14 +103,14 @@ export default function CreatePostScreen() {
   return (
     <KeyboardAvoidingView 
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-      className="flex-1 bg-black"
+      className="flex-1 bg-background"
     >
       <ScrollView className="flex-1 px-4 py-6">
-        <Text className="text-2xl font-bold text-white mb-6">Create New Post</Text>
+        <Text className="text-2xl font-bold text-foreground mb-6">Create New Post</Text>
         
         <View className="mb-4">
           <TextInput
-            className="border-b border-zinc-800 py-3 text-lg text-white font-bold"
+            className="border-b border-border py-3 text-lg text-foreground font-bold"
             placeholder="Title (Optional)"
             placeholderTextColor="#666"
             value={title}
@@ -121,7 +121,7 @@ export default function CreatePostScreen() {
 
         <View className="mb-4">
           <TextInput
-            className="bg-zinc-900 rounded-lg px-4 py-3 text-base text-white"
+            className="bg-card rounded-lg px-4 py-3 text-base text-foreground"
             placeholder="What's on your mind?"
             placeholderTextColor="#666"
             value={content}
@@ -135,7 +135,7 @@ export default function CreatePostScreen() {
 
         <View className="mb-4">
           <TextInput
-            className="border-b border-zinc-800 py-3 text-base text-white"
+            className="border-b border-border py-3 text-base text-foreground"
             placeholder="Tags (comma separated, e.g. spanking, otk)"
             placeholderTextColor="#666"
             value={tagsText}
@@ -146,26 +146,26 @@ export default function CreatePostScreen() {
         </View>
         
         <View className="mb-8">
-          <Text className="text-sm font-medium text-gray-400 mb-2">Media</Text>
+          <Text className="text-sm font-medium text-muted-foreground mb-2">Media</Text>
           {imageUri ? (
             <View className="relative">
-              <Image source={{ uri: imageUri }} className="w-full h-64 rounded-xl mb-2 bg-zinc-900" resizeMode="cover" />
+              <Image source={{ uri: imageUri }} className="w-full h-64 rounded-xl mb-2 bg-card" resizeMode="cover" />
               <TouchableOpacity 
-                className="absolute top-2 right-2 bg-black/50 p-2 rounded-full"
+                className="absolute top-2 right-2 bg-background/50 p-2 rounded-full"
                 onPress={() => setImageUri(null)}
                 disabled={loading}
               >
-                <Ionicons name="close" size={24} color="white" />
+                <LucideIcons.X size={24} color="white" />
               </TouchableOpacity>
             </View>
           ) : (
             <TouchableOpacity 
-              className="bg-zinc-900 border border-zinc-800 rounded-xl h-40 justify-center items-center flex-row"
+              className="bg-card border border-border rounded-xl h-40 justify-center items-center flex-row"
               onPress={pickImage}
               disabled={loading}
             >
-              <Ionicons name="image-outline" size={28} color="#9ca3af" />
-              <Text className="text-gray-400 font-bold ml-2">Add Image</Text>
+              <LucideIcons.Image size={28} color="#9ca3af" />
+              <Text className="text-muted-foreground font-bold ml-2">Add Image</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -178,7 +178,7 @@ export default function CreatePostScreen() {
           {loading ? (
             <ActivityIndicator color="white" />
           ) : (
-            <Text className="text-white text-base font-bold">Publish Post</Text>
+            <Text className="text-foreground text-base font-bold">Publish Post</Text>
           )}
         </TouchableOpacity>
       </ScrollView>

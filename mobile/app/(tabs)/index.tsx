@@ -3,8 +3,10 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
 import { useFocusEffect } from 'expo-router';
+import { useColorScheme } from 'nativewind';
 
 export default function FeedScreen() {
+  const { colorScheme } = useColorScheme();
   const [activeTab, setActiveTab] = useState<'forYou' | 'following'>('forYou');
   const [data, setData] = useState<any[]>([]);
   const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
@@ -135,27 +137,27 @@ export default function FeedScreen() {
   }, [activeTab]);
 
   return (
-    <View className="flex-1 bg-black">
-      <View className="flex-row w-full h-12 border-b border-zinc-800 relative z-10">
+    <View className="flex-1 bg-background">
+      <View className="flex-row w-full h-12 border-b border-border relative z-10">
         <TouchableOpacity 
           className="flex-1 justify-center items-center relative h-full"
           onPress={() => { setLoading(true); setActiveTab('forYou'); }}
         >
-          <Text className={`text-base ${activeTab === 'forYou' ? 'text-white font-bold' : 'text-gray-500 font-medium'}`}>For You</Text>
+          <Text className={`text-base ${activeTab === 'forYou' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>For You</Text>
           {activeTab === 'forYou' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
         </TouchableOpacity>
         <TouchableOpacity 
           className="flex-1 justify-center items-center relative h-full"
           onPress={() => { setLoading(true); setActiveTab('following'); }}
         >
-          <Text className={`text-base ${activeTab === 'following' ? 'text-white font-bold' : 'text-gray-500 font-medium'}`}>Following</Text>
+          <Text className={`text-base ${activeTab === 'following' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>Following</Text>
           {activeTab === 'following' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
         </TouchableOpacity>
       </View>
 
       {loading && !refreshing ? (
-        <View className="flex-1 justify-center items-center bg-black">
-          <ActivityIndicator size="large" color="#ffffff" />
+        <View className="flex-1 justify-center items-center bg-background">
+          <ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} />
         </View>
       ) : (
         <FlatList
@@ -173,12 +175,12 @@ export default function FeedScreen() {
             <RefreshControl 
               refreshing={refreshing} 
               onRefresh={onRefresh} 
-              tintColor="#ffffff" 
+              tintColor={colorScheme === 'dark' ? '#ffffff' : '#000000'} 
             />
           }
           ListEmptyComponent={
             <View className="py-10 items-center">
-              <Text className="text-gray-400">{activeTab === 'following' ? "You aren't following anyone yet or they haven't posted." : "No posts found."}</Text>
+              <Text className="text-muted-foreground">{activeTab === 'following' ? "You aren't following anyone yet or they haven't posted." : "No posts found."}</Text>
             </View>
           }
           contentContainerStyle={{ paddingBottom: 20 }}

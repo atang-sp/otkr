@@ -3,7 +3,7 @@ import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity, Alert
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../utils/supabase';
 import PostItem from './PostItem';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 import { MasonryList } from './MasonryList';
 import { useRouter, Link } from 'expo-router';
 
@@ -154,7 +154,7 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
 
   if (loading) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
+      <View className="flex-1 bg-background justify-center items-center">
         <ActivityIndicator size="large" color="#ffffff" />
       </View>
     );
@@ -162,58 +162,58 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
 
   if (!profile) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
-        <Text className="text-white">Profile not found.</Text>
+      <View className="flex-1 bg-background justify-center items-center">
+        <Text className="text-foreground">Profile not found.</Text>
       </View>
     );
   }
 
   return (
-        <View className="flex-1 bg-black">
+        <View className="flex-1 bg-background">
       <MasonryList
         key={activeTab}
         data={posts}
         numColumns={activeTab === 'bottles' ? 1 : 2}
         ListHeaderComponent={
 
-          <View className="p-4 border-b border-zinc-800">
+          <View className="p-4 border-b border-border">
             <View className="flex-row items-center justify-between mb-4">
               <Image 
                 source={{ uri: profile.avatar_url || 'https://via.placeholder.com/150' }}
-                className="w-20 h-20 rounded-full bg-zinc-900"
+                className="w-20 h-20 rounded-full bg-card"
               />
               {!isCurrentUser && currentUserId && (
                 <View className="flex-row space-x-2">
                   <Link href={`/profile/${username}/ask`} asChild>
-                    <TouchableOpacity className="px-4 py-2 rounded-full bg-zinc-800">
-                      <Text className="font-bold text-white">Ask</Text>
+                    <TouchableOpacity className="px-4 py-2 rounded-full bg-muted">
+                      <Text className="font-bold text-foreground">Ask</Text>
                     </TouchableOpacity>
                   </Link>
                   <TouchableOpacity 
-                    className="px-4 py-2 rounded-full bg-zinc-800"
+                    className="px-4 py-2 rounded-full bg-muted"
                     onPress={handleMessage}
                   >
-                    <Text className="font-bold text-white">Message</Text>
+                    <Text className="font-bold text-foreground">Message</Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
-                    className={`px-4 py-2 rounded-full ${isFollowing ? 'bg-zinc-800' : 'bg-white'}`}
+                    className={`px-4 py-2 rounded-full ${isFollowing ? 'bg-muted' : 'bg-white'}`}
                     onPress={handleFollowToggle}
                   >
-                    <Text className={`font-bold ${isFollowing ? 'text-white' : 'text-black'}`}>
+                    <Text className={`font-bold ${isFollowing ? 'text-foreground' : 'text-black'}`}>
                       {isFollowing ? 'Following' : 'Follow'}
                     </Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
-                    className={`px-3 py-2 rounded-full bg-zinc-800`}
+                    className={`px-3 py-2 rounded-full bg-muted`}
                     onPress={handleBlockToggle}
                   >
-                    <Ionicons name="ban" size={18} color={isBlocked ? '#ef4444' : '#9ca3af'} />
+                    <LucideIcons.HelpCircle size={18} color={isBlocked ? '#ef4444' : '#9ca3af'} />
                   </TouchableOpacity>
                 </View>
               )}
             </View>
-                        <Text className="text-xl font-bold text-white mb-1">{profile.display_name || profile.username}</Text>
-            <Text className="text-sm text-gray-400 mb-3">@{profile.username}</Text>
+                        <Text className="text-xl font-bold text-foreground mb-1">{profile.display_name || profile.username}</Text>
+            <Text className="text-sm text-muted-foreground mb-3">@{profile.username}</Text>
 
             <View className="flex-row flex-wrap gap-2 mb-3">
               {!!profile.role && (
@@ -222,13 +222,13 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                 </View>
               )}
               {!!profile.pronouns && (
-                <View className="px-2 py-0.5 rounded-md bg-zinc-800">
-                  <Text className="text-gray-300 text-xs font-medium">{profile.pronouns}</Text>
+                <View className="px-2 py-0.5 rounded-md bg-muted">
+                  <Text className="text-muted-foreground text-xs font-medium">{profile.pronouns}</Text>
                 </View>
               )}
               {!!profile.location_region && (
-                <View className="px-2 py-0.5 rounded-md bg-zinc-800">
-                  <Text className="text-gray-300 text-xs font-medium">📍 {profile.location_region}</Text>
+                <View className="px-2 py-0.5 rounded-md bg-muted">
+                  <Text className="text-muted-foreground text-xs font-medium">📍 {profile.location_region}</Text>
                 </View>
               )}
               {profile.kinks && profile.kinks.map((kink: string) => (
@@ -238,10 +238,10 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
               ))}
             </View>
 
-            {!!profile.bio && <Text className="text-base text-gray-300 mb-4">{profile.bio}</Text>}
+            {!!profile.bio && <Text className="text-base text-muted-foreground mb-4">{profile.bio}</Text>}
 
 
-                        <View className="flex-row border-b border-zinc-800">
+                        <View className="flex-row border-b border-border">
               {(['posts', 'reposts', 'likes', 'bottles'] as const).map(tab => (
 
                 <TouchableOpacity 
@@ -249,7 +249,7 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                   className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
                   onPress={() => setActiveTab(tab)}
                 >
-                  <Text className={`font-bold capitalize ${activeTab === tab ? 'text-white' : 'text-gray-500'}`}>{tab}</Text>
+                  <Text className={`font-bold capitalize ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{tab}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -261,11 +261,11 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
             const template = item.bottle_templates;
             if (!template) return null;
             return (
-              <View className="p-4 border-b border-zinc-800 bg-black">
-                <Text className="text-xl font-bold text-white mb-2">{template.title}</Text>
-                {!!template.description && <Text className="text-gray-400 mb-4">{template.description}</Text>}
+              <View className="p-4 border-b border-border bg-background">
+                <Text className="text-xl font-bold text-foreground mb-2">{template.title}</Text>
+                {!!template.description && <Text className="text-muted-foreground mb-4">{template.description}</Text>}
                 
-                <View className="bg-zinc-900 rounded-xl p-4 border border-zinc-800">
+                <View className="bg-card rounded-xl p-4 border border-border">
                   {(template.schema || []).map((sec: any, i: number) => {
                     const key = sec.id || sec.section_name;
                     const options = sec.options || sec.labels || ['Low', 'High'];
@@ -273,14 +273,14 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                     return (
                       <View key={i} className="mb-4 last:mb-0">
                         <View className="flex-row justify-between mb-1">
-                          <Text className="text-white font-medium text-sm">{sec.label || sec.section_name}</Text>
+                          <Text className="text-foreground font-medium text-sm">{sec.label || sec.section_name}</Text>
                           <Text style={{ color: item.color_hex || '#9370DB' }} className="text-sm font-bold">{options[currentVal]}</Text>
                         </View>
                         <View className="flex-row justify-between h-2 items-center">
                           {options.map((_: any, idx: number) => (
                             <View 
                               key={idx}
-                              className={`flex-1 h-full mx-0.5 rounded-full ${idx <= currentVal ? '' : 'bg-zinc-800'}`}
+                              className={`flex-1 h-full mx-0.5 rounded-full ${idx <= currentVal ? '' : 'bg-muted'}`}
                               style={idx <= currentVal ? { backgroundColor: item.color_hex || '#9370DB' } : {}}
                             />
                           ))}
@@ -304,7 +304,7 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
         }}
         ListEmptyComponent={
           <View className="py-10 items-center">
-            <Text className="text-gray-500">No {activeTab} yet.</Text>
+            <Text className="text-muted-foreground">No {activeTab} yet.</Text>
           </View>
         }
       />

@@ -91,7 +91,7 @@ export default function PostScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
+      <View className="flex-1 bg-background justify-center items-center">
         <ActivityIndicator size="large" color="#ffffff" />
       </View>
     );
@@ -99,15 +99,15 @@ export default function PostScreen() {
 
   if (!post) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
-        <Text className="text-white">Post not found.</Text>
+      <View className="flex-1 bg-background justify-center items-center">
+        <Text className="text-foreground">Post not found.</Text>
       </View>
     );
   }
 
   return (
     <KeyboardAvoidingView 
-      className="flex-1 bg-black"
+      className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
@@ -123,30 +123,30 @@ export default function PostScreen() {
               initialLiked={liked} 
               initialReposted={reposted} 
             />
-            <Text className="text-white font-bold text-lg px-4 mt-4 mb-2">Comments</Text>
+            <Text className="text-foreground font-bold text-lg px-4 mt-4 mb-2">Comments</Text>
           </View>
         }
         renderItem={({ item }) => (
-          <View className="px-4 py-3 border-b border-zinc-800">
+          <View className="px-4 py-3 border-b border-border">
             <View className="flex-row items-center mb-1">
-              <Text className="text-sm font-bold text-white mr-2">{item.profiles?.username || 'Anonymous'}</Text>
-              <Text className="text-xs text-gray-500">{new Date(item.created_at).toLocaleDateString()}</Text>
+              <Text className="text-sm font-bold text-foreground mr-2">{item.profiles?.username || 'Anonymous'}</Text>
+              <Text className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</Text>
             </View>
-            <Text className="text-base text-gray-300">{item.content}</Text>
+            <Text className="text-base text-muted-foreground">{item.content}</Text>
           </View>
         )}
         ListEmptyComponent={
           <View className="px-4 py-8 items-center">
-            <Text className="text-gray-500">No comments yet. Be the first to reply!</Text>
+            <Text className="text-muted-foreground">No comments yet. Be the first to reply!</Text>
           </View>
         }
       />
       
       {/* Comment Input */}
       {userId ? (
-        <View className="flex-row items-center p-3 border-t border-zinc-800 bg-black">
+        <View className="flex-row items-center p-3 border-t border-border bg-background">
           <TextInput
-            className="flex-1 bg-zinc-900 text-white rounded-full px-4 py-2 mr-2"
+            className="flex-1 bg-card text-foreground rounded-full px-4 py-2 mr-2"
             placeholder="Write a comment..."
             placeholderTextColor="#666"
             value={commentText}
@@ -156,14 +156,14 @@ export default function PostScreen() {
           <TouchableOpacity 
             onPress={handlePostComment}
             disabled={submitting || !commentText.trim()}
-            className={`px-4 py-2 rounded-full ${commentText.trim() ? 'bg-rose-500' : 'bg-zinc-800'}`}
+            className={`px-4 py-2 rounded-full ${commentText.trim() ? 'bg-rose-500' : 'bg-muted'}`}
           >
-            <Text className={`font-bold ${commentText.trim() ? 'text-white' : 'text-gray-500'}`}>Post</Text>
+            <Text className={`font-bold ${commentText.trim() ? 'text-foreground' : 'text-muted-foreground'}`}>Post</Text>
           </TouchableOpacity>
         </View>
       ) : (
-        <View className="p-4 border-t border-zinc-800 bg-black items-center">
-          <Text className="text-gray-500">Log in to comment</Text>
+        <View className="p-4 border-t border-border bg-background items-center">
+          <Text className="text-muted-foreground">Log in to comment</Text>
         </View>
       )}
     </KeyboardAvoidingView>

@@ -2,7 +2,7 @@ import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Alert, Clipb
 import { useEffect, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 import * as ClipboardExpo from 'expo-clipboard'; // Assuming expo-clipboard or basic copy
 
 export default function InvitesScreen() {
@@ -55,19 +55,19 @@ export default function InvitesScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
+      <View className="flex-1 bg-background justify-center items-center">
         <ActivityIndicator color="white" />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-black">
-      <View className="flex-row items-center p-4 border-b border-zinc-800 pt-12">
+    <View className="flex-1 bg-background">
+      <View className="flex-row items-center p-4 border-b border-border pt-12">
         <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <Ionicons name="arrow-back" size={24} color="#ffffff" />
+          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-white text-xl font-bold flex-1">Invites</Text>
+        <Text className="text-foreground text-xl font-bold flex-1">Invites</Text>
         <TouchableOpacity onPress={generateInvite}>
           <Text className="text-rose-500 font-bold text-base">Generate</Text>
         </TouchableOpacity>
@@ -78,31 +78,31 @@ export default function InvitesScreen() {
         keyExtractor={item => item.id}
         renderItem={({ item }) => (
           <TouchableOpacity 
-            className="flex-row items-center justify-between p-4 border-b border-zinc-800"
+            className="flex-row items-center justify-between p-4 border-b border-border"
             onPress={() => copyToClipboard(item.code)}
           >
             <View>
-              <Text className={`font-mono text-lg font-bold ${item.used_by ? 'text-gray-500 line-through' : 'text-white'}`}>
+              <Text className={`font-mono text-lg font-bold ${item.used_by ? 'text-muted-foreground line-through' : 'text-foreground'}`}>
                 {item.code}
               </Text>
-              <Text className="text-gray-400 text-xs mt-1">
+              <Text className="text-muted-foreground text-xs mt-1">
                 {new Date(item.created_at).toLocaleDateString()}
               </Text>
             </View>
             <View>
               {item.used_by ? (
-                <View className="bg-zinc-800 px-3 py-1 rounded-full">
-                  <Text className="text-gray-500 text-xs font-bold">Used</Text>
+                <View className="bg-muted px-3 py-1 rounded-full">
+                  <Text className="text-muted-foreground text-xs font-bold">Used</Text>
                 </View>
               ) : (
-                <Ionicons name="copy-outline" size={20} color="#9ca3af" />
+                <LucideIcons.Copy size={20} color="#9ca3af" />
               )}
             </View>
           </TouchableOpacity>
         )}
         ListEmptyComponent={
           <View className="py-20 items-center">
-            <Text className="text-gray-500">You haven't generated any invites yet.</Text>
+            <Text className="text-muted-foreground">You haven't generated any invites yet.</Text>
           </View>
         }
       />

@@ -2,7 +2,7 @@ import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform
 import { useState, useEffect } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function EditProfileScreen() {
   const [profile, setProfile] = useState<any>(null);
@@ -52,19 +52,19 @@ export default function EditProfileScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 bg-black justify-center items-center">
+      <View className="flex-1 bg-background justify-center items-center">
         <ActivityIndicator color="white" />
       </View>
     );
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-black">
-      <View className="flex-row items-center p-4 border-b border-zinc-800 pt-12">
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
+      <View className="flex-row items-center p-4 border-b border-border pt-12">
         <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <Ionicons name="arrow-back" size={24} color="#ffffff" />
+          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-white text-xl font-bold flex-1">Edit Profile</Text>
+        <Text className="text-foreground text-xl font-bold flex-1">Edit Profile</Text>
         <TouchableOpacity onPress={handleSave} disabled={saving}>
           {saving ? <ActivityIndicator color="#f43f5e" /> : <Text className="text-rose-500 font-bold text-base">Save</Text>}
         </TouchableOpacity>
@@ -72,9 +72,9 @@ export default function EditProfileScreen() {
 
       <ScrollView className="p-4">
         <View className="mb-4">
-          <Text className="text-gray-400 mb-2 font-medium">Display Name</Text>
+          <Text className="text-muted-foreground mb-2 font-medium">Display Name</Text>
           <TextInput
-            className="bg-zinc-900 text-white px-3 py-3 rounded-lg border border-zinc-800"
+            className="bg-card text-foreground px-3 py-3 rounded-lg border border-border"
             value={displayName}
             onChangeText={setDisplayName}
             placeholderTextColor="#6b7280"
@@ -82,9 +82,9 @@ export default function EditProfileScreen() {
         </View>
 
         <View className="mb-4">
-          <Text className="text-gray-400 mb-2 font-medium">Bio</Text>
+          <Text className="text-muted-foreground mb-2 font-medium">Bio</Text>
           <TextInput
-            className="bg-zinc-900 text-white px-3 py-3 rounded-lg border border-zinc-800 h-24"
+            className="bg-card text-foreground px-3 py-3 rounded-lg border border-border h-24"
             value={bio}
             onChangeText={setBio}
             multiline
@@ -93,9 +93,9 @@ export default function EditProfileScreen() {
         </View>
 
         <View className="mb-4">
-          <Text className="text-gray-400 mb-2 font-medium">Avatar URL</Text>
+          <Text className="text-muted-foreground mb-2 font-medium">Avatar URL</Text>
           <TextInput
-            className="bg-zinc-900 text-white px-3 py-3 rounded-lg border border-zinc-800"
+            className="bg-card text-foreground px-3 py-3 rounded-lg border border-border"
             value={avatarUrl}
             onChangeText={setAvatarUrl}
             placeholderTextColor="#6b7280"

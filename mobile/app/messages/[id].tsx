@@ -3,7 +3,7 @@ import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, K
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useEffect, useState, useRef } from 'react';
 import { supabase } from '../../utils/supabase';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams();
@@ -84,7 +84,7 @@ export default function ChatScreen() {
 
   return (
     <KeyboardAvoidingView 
-      className="flex-1 bg-black"
+      className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
@@ -104,9 +104,9 @@ export default function ChatScreen() {
             const isMe = item.sender_id === userId;
             return (
               <View className={`px-4 py-2 flex-row ${isMe ? 'justify-end' : 'justify-start'}`}>
-                <View className={`max-w-[80%] rounded-2xl px-4 py-3 ${isMe ? 'bg-rose-600 rounded-tr-none' : 'bg-zinc-800 rounded-tl-none'}`}>
-                  <Text className="text-white text-base">{item.content}</Text>
-                  <Text className={`text-[10px] mt-1 ${isMe ? 'text-rose-200 text-right' : 'text-gray-400'}`}>
+                <View className={`max-w-[80%] rounded-2xl px-4 py-3 ${isMe ? 'bg-rose-600 rounded-tr-none' : 'bg-muted rounded-tl-none'}`}>
+                  <Text className="text-foreground text-base">{item.content}</Text>
+                  <Text className={`text-[10px] mt-1 ${isMe ? 'text-rose-200 text-right' : 'text-muted-foreground'}`}>
                     {new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                   </Text>
                 </View>
@@ -116,9 +116,9 @@ export default function ChatScreen() {
         />
       )}
 
-      <View className="flex-row items-center p-3 border-t border-zinc-800 bg-black">
+      <View className="flex-row items-center p-3 border-t border-border bg-background">
         <TextInput
-          className="flex-1 bg-zinc-900 text-white rounded-full px-4 py-3 mr-2 text-base"
+          className="flex-1 bg-card text-foreground rounded-full px-4 py-3 mr-2 text-base"
           placeholder="Message..."
           placeholderTextColor="#666"
           value={text}
@@ -128,9 +128,9 @@ export default function ChatScreen() {
         <TouchableOpacity 
           onPress={sendMessage}
           disabled={!text.trim()}
-          className={`w-12 h-12 rounded-full items-center justify-center ${text.trim() ? 'bg-rose-500' : 'bg-zinc-800'}`}
+          className={`w-12 h-12 rounded-full items-center justify-center ${text.trim() ? 'bg-rose-500' : 'bg-muted'}`}
         >
-          <Ionicons name="send" size={20} color={text.trim() ? "white" : "#666"} />
+          <LucideIcons.Send size={20} color={text.trim() ? "white" : "#666"} />
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

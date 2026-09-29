@@ -2,7 +2,7 @@ import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform
 import { useState, useEffect } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../utils/supabase';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function ReblogScreen() {
   const { id } = useLocalSearchParams();
@@ -61,12 +61,12 @@ export default function ReblogScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-zinc-900">
-      <View className="flex-row justify-between items-center px-4 py-3 border-b border-zinc-800 bg-black pt-12">
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-card">
+      <View className="flex-row justify-between items-center px-4 py-3 border-b border-border bg-background pt-12">
         <TouchableOpacity onPress={() => router.back()}>
-          <Text className="text-gray-400 text-base">Cancel</Text>
+          <Text className="text-muted-foreground text-base">Cancel</Text>
         </TouchableOpacity>
-        <Text className="text-white font-bold text-lg">Reblog</Text>
+        <Text className="text-foreground font-bold text-lg">Reblog</Text>
         <TouchableOpacity onPress={handleReblog} disabled={isSubmitting}>
           <Text className={`font-bold text-base ${isSubmitting ? 'text-rose-500/50' : 'text-rose-500'}`}>Post</Text>
         </TouchableOpacity>
@@ -74,7 +74,7 @@ export default function ReblogScreen() {
 
       <ScrollView className="flex-1 p-4">
         <TextInput
-          className="text-white text-lg mb-4"
+          className="text-foreground text-lg mb-4"
           placeholder="Add a comment..."
           placeholderTextColor="#6b7280"
           multiline
@@ -84,9 +84,9 @@ export default function ReblogScreen() {
         />
         
         <View className="mb-4">
-          <Text className="text-gray-400 mb-2 font-medium">Tags (comma separated)</Text>
+          <Text className="text-muted-foreground mb-2 font-medium">Tags (comma separated)</Text>
           <TextInput
-            className="bg-black text-white px-3 py-2 rounded-lg border border-zinc-800"
+            className="bg-background text-foreground px-3 py-2 rounded-lg border border-border"
             placeholder="e.g. art, tech, life"
             placeholderTextColor="#6b7280"
             value={tags}
@@ -96,8 +96,8 @@ export default function ReblogScreen() {
         </View>
 
         {parentPost && (
-          <View className="bg-black p-4 rounded-xl border border-zinc-800 mt-4 opacity-50">
-            <Text className="text-white text-sm" numberOfLines={3}>{parentPost.caption}</Text>
+          <View className="bg-background p-4 rounded-xl border border-border mt-4 opacity-50">
+            <Text className="text-foreground text-sm" numberOfLines={3}>{parentPost.caption}</Text>
           </View>
         )}
       </ScrollView>

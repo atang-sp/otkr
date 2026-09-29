@@ -2,7 +2,7 @@ import { View, Text, FlatList, ActivityIndicator, TouchableOpacity, TextInput, K
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function AsksInboxScreen() {
   const [asks, setAsks] = useState<any[]>([]);
@@ -55,7 +55,7 @@ export default function AsksInboxScreen() {
       // Then update the ask status
       await supabase
         .from('asks')
-        .update({ status: 'answered', answer_post_id: post.id })
+        .update({ status: 'ANSWERED', post_id: post.id })
         .eq('id', ask.id);
       
       setAnsweringId(null);
@@ -67,45 +67,45 @@ export default function AsksInboxScreen() {
   const handleIgnore = async (askId: string) => {
     await supabase
       .from('asks')
-      .update({ status: 'ignored' })
+      .update({ status: 'IGNORED' })
       .eq('id', askId);
     fetchAsks();
   };
 
   if (loading) {
     return (
-      <View className="flex-1 justify-center items-center bg-black">
+      <View className="flex-1 justify-center items-center bg-background">
         <ActivityIndicator size="large" color="#ffffff" />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-black">
-      <View className="flex-row items-center p-4 border-b border-zinc-800 pt-12">
+    <View className="flex-1 bg-background">
+      <View className="flex-row items-center p-4 border-b border-border pt-12">
         <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <Ionicons name="arrow-back" size={24} color="#ffffff" />
+          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-white text-xl font-bold">Asks Inbox</Text>
+        <Text className="text-foreground text-xl font-bold">Asks Inbox</Text>
       </View>
 
       <FlatList
         data={asks}
         keyExtractor={(item) => item.id}
         renderItem={({ item }) => (
-          <View className="p-4 border-b border-zinc-800">
+          <View className="p-4 border-b border-border">
             <View className="flex-row items-center mb-2">
-              <Text className="text-white font-bold text-base">
+              <Text className="text-foreground font-bold text-base">
                 {item.is_anonymous ? 'Anonymous' : item.asker?.username || 'Unknown'}
               </Text>
-              <Text className="text-gray-400 text-sm ml-2">asked:</Text>
+              <Text className="text-muted-foreground text-sm ml-2">asked:</Text>
             </View>
-            <Text className="text-gray-200 text-lg mb-4">{item.content}</Text>
+            <Text className="text-foreground text-lg mb-4">{item.content}</Text>
 
             {answeringId === item.id ? (
               <View>
                 <TextInput
-                  className="bg-zinc-900 text-white px-3 py-2 rounded-lg border border-zinc-700 min-h-[100px]"
+                  className="bg-card text-foreground px-3 py-2 rounded-lg border border-border min-h-[100px]"
                   placeholder="Type your answer..."
                   placeholderTextColor="#6b7280"
                   multiline
@@ -121,13 +121,13 @@ export default function AsksInboxScreen() {
                       setAnswerText('');
                     }}
                   >
-                    <Text className="text-gray-400 font-bold">Cancel</Text>
+                    <Text className="text-muted-foreground font-bold">Cancel</Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
                     className="bg-rose-500 px-4 py-2 rounded-full"
                     onPress={() => handleAnswer(item)}
                   >
-                    <Text className="text-white font-bold">Answer</Text>
+                    <Text className="text-foreground font-bold">Answer</Text>
                   </TouchableOpacity>
                 </View>
               </View>
@@ -140,10 +140,10 @@ export default function AsksInboxScreen() {
                   <Text className="text-black font-bold">Answer</Text>
                 </TouchableOpacity>
                 <TouchableOpacity 
-                  className="bg-zinc-800 px-4 py-2 rounded-full"
+                  className="bg-muted px-4 py-2 rounded-full"
                   onPress={() => handleIgnore(item.id)}
                 >
-                  <Text className="text-gray-300 font-bold">Ignore</Text>
+                  <Text className="text-muted-foreground font-bold">Ignore</Text>
                 </TouchableOpacity>
               </View>
             )}
@@ -151,8 +151,8 @@ export default function AsksInboxScreen() {
         )}
         ListEmptyComponent={
           <View className="flex-1 justify-center items-center py-20">
-            <Ionicons name="mail-open-outline" size={48} color="#4b5563" />
-            <Text className="text-gray-400 mt-4 text-base">Your inbox is empty.</Text>
+            <LucideIcons.MailOpen size={48} color="#4b5563" />
+            <Text className="text-muted-foreground mt-4 text-base">Your inbox is empty.</Text>
           </View>
         }
       />

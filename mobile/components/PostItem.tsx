@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity, Image, Alert } from 'react-native';
 import { useState } from 'react';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 import { Link, useRouter } from 'expo-router';
 import { supabase } from '../utils/supabase';
 
@@ -91,16 +91,16 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
   };
 
   return (
-    <View className={compact ? "p-2 mb-2 bg-zinc-900 rounded-xl" : "p-4 border-b border-zinc-800 bg-black"}>
+    <View className={compact ? "p-2 mb-2 bg-card rounded-xl" : "p-4 border-b border-border bg-background"}>
       <Link href={`/profile/${username}`} asChild>
         <TouchableOpacity className="flex-row items-center mb-3">
           <Image 
             source={{ uri: avatarUrl }} 
-            className="w-10 h-10 rounded-full mr-3 bg-zinc-800"
+            className="w-10 h-10 rounded-full mr-3 bg-muted"
           />
           <View>
-            <Text className="text-base font-bold text-white">{username}</Text>
-            <Text className="text-xs text-gray-500">{date}</Text>
+            <Text className="text-base font-bold text-foreground">{username}</Text>
+            <Text className="text-xs text-muted-foreground">{date}</Text>
           </View>
         </TouchableOpacity>
       </Link>
@@ -118,11 +118,11 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
                       <Text className="text-[8px] font-bold text-rose-300">{t.profiles?.username?.[0]?.toUpperCase()}</Text>
                     </View>
                   )}
-                  <Text className="font-bold text-[14px] text-white">{t.profiles?.username}</Text>
+                  <Text className="font-bold text-[14px] text-foreground">{t.profiles?.username}</Text>
                 </TouchableOpacity>
               </Link>
-              <View className="pl-3 border-l-2 border-zinc-800 pb-2">
-                <Text className="text-[15px] text-gray-300">{t.caption}</Text>
+              <View className="pl-3 border-l-2 border-border pb-2">
+                <Text className="text-[15px] text-muted-foreground">{t.caption}</Text>
               </View>
             </View>
           ))}
@@ -130,17 +130,17 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
       )}
 
       
-      {!!item.title && <Text className="text-lg font-bold text-white mb-2">{item.title}</Text>}
-      {!!item.caption && <Text className="text-base text-gray-300 mb-3">{item.caption}</Text>}
+      {!!item.title && <Text className="text-lg font-bold text-foreground mb-2">{item.title}</Text>}
+      {!!item.caption && <Text className="text-base text-muted-foreground mb-3">{item.caption}</Text>}
 
       {item.visibility && item.visibility !== 'public' && (
-        <View className="flex-row items-center mb-2 bg-zinc-800/50 self-start px-2 py-1 rounded-md">
-          <Ionicons 
-            name={item.visibility === 'followers_only' ? 'lock-closed' : item.visibility === 'mutuals_only' ? 'people' : 'lock-closed'} 
-            size={12} 
-            color="#9ca3af" 
-          />
-          <Text className="text-xs text-gray-400 ml-1 capitalize">{item.visibility.replace('_', ' ')}</Text>
+        <View className="flex-row items-center mb-2 bg-muted/50 self-start px-2 py-1 rounded-md">
+          {item.visibility === 'mutuals_only' ? (
+            <LucideIcons.Users size={12} color="#9ca3af" />
+          ) : (
+            <LucideIcons.Lock size={12} color="#9ca3af" />
+          )}
+          <Text className="text-xs text-muted-foreground ml-1 capitalize">{item.visibility.replace('_', ' ')}</Text>
         </View>
       )}
 
@@ -156,14 +156,14 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
       {item.answered_asks && item.answered_asks.length > 0 && (
         <View className="mt-1 space-y-2 mb-3">
           {item.answered_asks.map((ask: any) => (
-            <View key={ask.id} className="bg-zinc-900 border border-zinc-800 rounded-xl p-3">
+            <View key={ask.id} className="bg-card border border-border rounded-xl p-3">
               <View className="flex-row items-center mb-1">
-                <Text className="text-xs font-bold text-white">
+                <Text className="text-xs font-bold text-foreground">
                   {ask.is_anonymous ? "Anonymous" : "User"}
                 </Text>
-                <Text className="text-xs text-gray-400 ml-1">asked:</Text>
+                <Text className="text-xs text-muted-foreground ml-1">asked:</Text>
               </View>
-              <Text className="text-sm text-gray-300">{ask.content}</Text>
+              <Text className="text-sm text-muted-foreground">{ask.content}</Text>
             </View>
           ))}
         </View>
@@ -171,7 +171,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
 
       
       {item.image_url && (
-        <View className={`relative w-full ${compact ? "h-48" : "h-64"} mt-2 mb-3 rounded-lg overflow-hidden bg-zinc-900`}>
+        <View className={`relative w-full ${compact ? "h-48" : "h-64"} mt-2 mb-3 rounded-lg overflow-hidden bg-card`}>
           <Image 
             source={{ uri: item.compressed_image_url || item.image_url }} 
             className="w-full h-full"
@@ -180,12 +180,12 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
           />
           {item.is_nsfw && !revealNsfw && (
             <TouchableOpacity 
-              className="absolute inset-0 bg-black/70 flex items-center justify-center"
+              className="absolute inset-0 bg-background/70 flex items-center justify-center"
               onPress={() => setRevealNsfw(true)}
             >
-              <Ionicons name="eye-off" size={32} color="#9ca3af" />
-              <Text className="text-gray-300 font-bold mt-2">Sensitive Content</Text>
-              <Text className="text-gray-400 text-xs mt-1">Tap to reveal</Text>
+              <LucideIcons.EyeOff size={32} color="#9ca3af" />
+              <Text className="text-muted-foreground font-bold mt-2">Sensitive Content</Text>
+              <Text className="text-muted-foreground text-xs mt-1">Tap to reveal</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -194,19 +194,19 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
 
       <View className="flex-row items-center mt-2 space-x-6">
         <TouchableOpacity onPress={handleLike} className="flex-row items-center">
-          <Ionicons name={liked ? "heart" : "heart-outline"} size={20} color={liked ? "#ef4444" : "#9ca3af"} />
-          <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-gray-400"}`}>{likeCount > 0 ? likeCount : ''}</Text>
+          <LucideIcons.Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
+          <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-muted-foreground"}`}>{likeCount > 0 ? likeCount : ''}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={showRepostOptions} className="flex-row items-center ml-6">
-          <Ionicons name={reposted ? "repeat" : "repeat-outline"} size={20} color={reposted ? "#10b981" : "#9ca3af"} />
-          <Text className={`ml-2 text-sm ${reposted ? "text-green-500" : "text-gray-400"}`}>{repostCount > 0 ? repostCount : ''}</Text>
+          <LucideIcons.Repeat size={20} color={reposted ? "#10b981" : "#9ca3af"} />
+          <Text className={`ml-2 text-sm ${reposted ? "text-green-500" : "text-muted-foreground"}`}>{repostCount > 0 ? repostCount : ''}</Text>
         </TouchableOpacity>
 
         <Link href={`/post/${item.id}`} asChild>
           <TouchableOpacity className="flex-row items-center ml-6">
-            <Ionicons name="chatbubble-outline" size={20} color="#9ca3af" />
-            <Text className="ml-2 text-sm text-gray-400">{item.comments_count > 0 ? item.comments_count : ''}</Text>
+            <LucideIcons.MessageCircle size={20} color="#9ca3af" />
+            <Text className="ml-2 text-sm text-muted-foreground">{item.comments_count > 0 ? item.comments_count : ''}</Text>
           </TouchableOpacity>
         </Link>
       </View>

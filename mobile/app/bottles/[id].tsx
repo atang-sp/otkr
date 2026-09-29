@@ -2,7 +2,7 @@ import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } fr
 import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../utils/supabase';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function FillBottleScreen() {
   const { id } = useLocalSearchParams();
@@ -60,7 +60,7 @@ export default function FillBottleScreen() {
 
   if (loading) {
     return (
-      <View className="flex-1 justify-center items-center bg-black">
+      <View className="flex-1 justify-center items-center bg-background">
         <ActivityIndicator size="large" color="#ffffff" />
       </View>
     );
@@ -68,19 +68,19 @@ export default function FillBottleScreen() {
 
   if (!template) {
     return (
-      <View className="flex-1 justify-center items-center bg-black">
-        <Text className="text-white">Template not found.</Text>
+      <View className="flex-1 justify-center items-center bg-background">
+        <Text className="text-foreground">Template not found.</Text>
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-black">
-      <View className="flex-row items-center justify-between p-4 border-b border-zinc-800 pt-12">
+    <View className="flex-1 bg-background">
+      <View className="flex-row items-center justify-between p-4 border-b border-border pt-12">
         <TouchableOpacity onPress={() => router.back()} className="w-10">
-          <Ionicons name="close" size={28} color="#ffffff" />
+          <LucideIcons.X size={28} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-white text-lg font-bold flex-1 text-center" numberOfLines={1}>
+        <Text className="text-foreground text-lg font-bold flex-1 text-center" numberOfLines={1}>
           {template.title}
         </Text>
         <TouchableOpacity onPress={handleSave} disabled={saving} className="w-12 items-end">
@@ -94,7 +94,7 @@ export default function FillBottleScreen() {
 
       <ScrollView className="flex-1 p-4" contentContainerStyle={{ paddingBottom: 40 }}>
         {!!template.description && (
-          <Text className="text-gray-400 mb-6 text-center">{template.description}</Text>
+          <Text className="text-muted-foreground mb-6 text-center">{template.description}</Text>
         )}
 
         <View className="flex-row justify-center space-x-4 mb-8">
@@ -115,9 +115,9 @@ export default function FillBottleScreen() {
           const currentVal = answers[key] || 0;
           
           return (
-            <View key={i} className="mb-6 bg-zinc-900 p-4 rounded-xl border border-zinc-800">
-              <Text className="text-white font-bold text-lg mb-2 text-center">{sec.label || sec.section_name}</Text>
-              <Text className="text-gray-400 text-center mb-4">{options[currentVal]}</Text>
+            <View key={i} className="mb-6 bg-card p-4 rounded-xl border border-border">
+              <Text className="text-foreground font-bold text-lg mb-2 text-center">{sec.label || sec.section_name}</Text>
+              <Text className="text-muted-foreground text-center mb-4">{options[currentVal]}</Text>
               
               {/* Fallback to basic slider for React Native without needing extra heavy slider libs if possible, 
                   but we'll assume @react-native-community/slider is available or we use a basic view array. 
@@ -128,7 +128,7 @@ export default function FillBottleScreen() {
                   <TouchableOpacity 
                     key={idx}
                     onPress={() => setAnswers(prev => ({ ...prev, [key]: idx }))}
-                    className={`flex-1 h-2 mx-0.5 rounded-full ${idx <= currentVal ? '' : 'bg-zinc-800'}`}
+                    className={`flex-1 h-2 mx-0.5 rounded-full ${idx <= currentVal ? '' : 'bg-muted'}`}
                     style={idx <= currentVal ? { backgroundColor: color } : {}}
                   />
                 ))}

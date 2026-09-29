@@ -2,7 +2,7 @@ import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform
 import { useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import * as LucideIcons from 'lucide-react-native';
 
 export default function ResetPasswordScreen() {
   const [password, setPassword] = useState('');
@@ -28,21 +28,21 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-black">
-      <View className="flex-row items-center p-4 border-b border-zinc-800 pt-12">
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
+      <View className="flex-row items-center p-4 border-b border-border pt-12">
         <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <Ionicons name="arrow-back" size={24} color="#ffffff" />
+          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
         </TouchableOpacity>
-        <Text className="text-white text-xl font-bold flex-1">Reset Password</Text>
+        <Text className="text-foreground text-xl font-bold flex-1">Reset Password</Text>
       </View>
 
       <View className="p-4">
-        <Text className="text-gray-400 mb-4 text-center">
+        <Text className="text-muted-foreground mb-4 text-center">
           Enter your new password below. You will be logged out of other devices.
         </Text>
 
         <TextInput
-          className="bg-zinc-900 text-white px-4 py-3 rounded-lg border border-zinc-800 mb-6 text-lg"
+          className="bg-card text-foreground px-4 py-3 rounded-lg border border-border mb-6 text-lg"
           placeholder="New Password"
           placeholderTextColor="#6b7280"
           secureTextEntry
@@ -55,7 +55,7 @@ export default function ResetPasswordScreen() {
           onPress={handleUpdatePassword}
           disabled={saving}
         >
-          {saving ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold text-lg">Update Password</Text>}
+          {saving ? <ActivityIndicator color="white" /> : <Text className="text-foreground font-bold text-lg">Update Password</Text>}
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>
