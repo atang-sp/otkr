@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Home, PlusCircle, Bell, MessageCircle, Droplet, User } from 'lucide-react-native';
+import { Home, Plus, Bell, MessageCircle, Sparkles, User } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useColorScheme } from 'nativewind';
 
@@ -33,7 +33,7 @@ export default function TabLayout() {
         name="create"
         options={{
           title: 'Post',
-          tabBarIcon: ({ color, focused }) => <PlusCircle size={28} color={color} />,
+          tabBarIcon: ({ color, focused }) => <Plus size={28} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -54,7 +54,7 @@ export default function TabLayout() {
         name="bottles"
         options={{
           title: 'Bottles',
-          tabBarIcon: ({ color, focused }) => <Droplet size={24} color={color} />,
+          tabBarIcon: ({ color, focused }) => <Sparkles size={24} color={focused ? '#c084fc' : color} />,
         }}
       />
       <Tabs.Screen

@@ -23,8 +23,8 @@ export default function AsksInboxScreen() {
     const { data } = await supabase
       .from('asks')
       .select('*, asker:asker_id(username, avatar_url)')
-      .eq('receiver_id', userData.user.id)
-      .eq('status', 'pending')
+      .eq('recipient_id', userData.user.id)
+      .eq('status', 'PENDING')
       .order('created_at', { ascending: false });
 
     if (data) setAsks(data);
@@ -67,7 +67,7 @@ export default function AsksInboxScreen() {
   const handleIgnore = async (askId: string) => {
     await supabase
       .from('asks')
-      .update({ status: 'IGNORED' })
+      .update({ status: 'REJECTED' })
       .eq('id', askId);
     fetchAsks();
   };

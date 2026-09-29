@@ -32,8 +32,8 @@ export default function AskScreen() {
     const { data: userData } = await supabase.auth.getUser();
     const currentUserId = userData?.user?.id;
 
-    if (!currentUserId && !isAnonymous) {
-      Alert.alert('Error', 'You must be logged in to send a non-anonymous ask.');
+    if (!currentUserId) {
+      Alert.alert('Error', 'You must be logged in to send an ask.');
       setLoading(false);
       return;
     }
