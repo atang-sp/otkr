@@ -34,51 +34,53 @@ export default function LoginScreen() {
   }
 
   return (
-    <View className="flex-1 bg-white justify-center px-6">
+    <View className="flex-1 bg-black justify-center px-6">
       <View className="mb-10">
-        <Text className="text-3xl font-bold text-black text-center mb-2">Welcome to otkr</Text>
-        <Text className="text-base text-gray-500 text-center">Sign in or create an account</Text>
+        <Text className="text-3xl font-bold text-white text-center mb-2">Welcome to otkr</Text>
+        <Text className="text-base text-gray-400 text-center">Sign in or create an account</Text>
       </View>
       
       <View className="mb-4">
-        <Text className="text-sm font-medium text-gray-700 mb-1">Email</Text>
+        <Text className="text-sm font-medium text-gray-300 mb-1">Email</Text>
         <TextInput
-          className="border border-gray-300 rounded-lg px-4 py-3 text-base text-black bg-gray-50"
+          className="border border-zinc-800 rounded-lg px-4 py-3 text-base text-white bg-zinc-900"
           onChangeText={(text) => setEmail(text)}
           value={email}
           placeholder="email@address.com"
+          placeholderTextColor="#666"
           autoCapitalize="none"
           keyboardType="email-address"
         />
       </View>
       
       <View className="mb-8">
-        <Text className="text-sm font-medium text-gray-700 mb-1">Password</Text>
+        <Text className="text-sm font-medium text-gray-300 mb-1">Password</Text>
         <TextInput
-          className="border border-gray-300 rounded-lg px-4 py-3 text-base text-black bg-gray-50"
+          className="border border-zinc-800 rounded-lg px-4 py-3 text-base text-white bg-zinc-900"
           onChangeText={(text) => setPassword(text)}
           value={password}
           secureTextEntry={true}
           placeholder="Password"
+          placeholderTextColor="#666"
           autoCapitalize="none"
         />
       </View>
 
       <View className="flex-col gap-4">
         <TouchableOpacity 
-          className="bg-black py-3 rounded-lg items-center" 
+          className="bg-white py-3 rounded-lg items-center" 
           disabled={loading} 
           onPress={signInWithEmail}
         >
-          {loading ? <ActivityIndicator color="white" /> : <Text className="text-white text-base font-semibold">Sign In</Text>}
+          {loading ? <ActivityIndicator color="black" /> : <Text className="text-black text-base font-semibold">Sign In</Text>}
         </TouchableOpacity>
         
         <TouchableOpacity 
-          className="bg-gray-200 py-3 rounded-lg items-center" 
+          className="bg-zinc-800 py-3 rounded-lg items-center" 
           disabled={loading} 
           onPress={signUpWithEmail}
         >
-          <Text className="text-black text-base font-semibold">Sign Up</Text>
+          <Text className="text-white text-base font-semibold">Sign Up</Text>
         </TouchableOpacity>
       </View>
     </View>

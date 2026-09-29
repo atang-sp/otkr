@@ -1,7 +1,32 @@
-import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { supabase } from '../../utils/supabase';
+import { useEffect, useState } from 'react';
+import ProfileView from '../../components/ProfileView';
 
-export default function ProfileScreen() {
+export default function MyProfileScreen() {
+  const [username, setUsername] = useState<string | null>(null);
+  const [currentUserId, setCurrentUserId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    fetchMe();
+  }, []);
+
+  const fetchMe = async () => {
+    const { data: authData } = await supabase.auth.getUser();
+    if (authData?.user) {
+      setCurrentUserId(authData.user.id);
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('username')
+        .eq('id', authData.user.id)
+        .single();
+      
+      if (profile) setUsername(profile.username);
+    }
+    setLoading(false);
+  };
+
   const handleSignOut = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
@@ -9,22 +34,37 @@ export default function ProfileScreen() {
     }
   };
 
-  return (
-    <View className="flex-1 justify-center items-center bg-gray-100 px-4">
-      <View className="bg-white w-full rounded-xl p-6 shadow-sm items-center">
-        <View className="w-24 h-24 rounded-full bg-gray-300 mb-4 items-center justify-center">
-          <Text className="text-gray-500 font-bold text-lg">User</Text>
-        </View>
-        <Text className="text-xl font-bold text-black mb-1">My Profile</Text>
-        <Text className="text-sm text-gray-500 mb-8">Manage your account here</Text>
+  if (loading) {
+    return (
+      <View className="flex-1 bg-black justify-center items-center">
+        <ActivityIndicator size="large" color="#ffffff" />
+      </View>
+    );
+  }
 
-        <TouchableOpacity 
-          className="bg-red-500 w-full py-3 rounded-lg items-center"
-          onPress={handleSignOut}
-        >
-          <Text className="text-white text-base font-bold">Sign Out</Text>
+  if (!username) {
+    return (
+      <View className="flex-1 bg-black justify-center items-center p-4">
+        <Text className="text-white mb-4">Please log in to view your profile.</Text>
+        <TouchableOpacity className="bg-rose-500 py-3 px-6 rounded-full" onPress={handleSignOut}>
+          <Text className="text-white font-bold">Sign Out</Text>
         </TouchableOpacity>
       </View>
+    );
+  }
+
+  return (
+    <View className="flex-1 bg-black">
+      <View className="absolute top-4 right-4 z-10">
+        <TouchableOpacity className="bg-zinc-800 py-2 px-4 rounded-full" onPress={handleSignOut}>
+          <Text className="text-white font-bold text-xs">Sign Out</Text>
+        </TouchableOpacity>
+      </View>
+      <ProfileView 
+        username={username} 
+        isCurrentUser={true} 
+        currentUserId={currentUserId} 
+      />
     </View>
   );
 }

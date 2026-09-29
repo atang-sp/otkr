@@ -23,11 +23,11 @@
     "web": {
       "favicon": "./assets/favicon.png"
     },
+    "owner": "atang-sps-team",
     "extra": {
       "eas": {
-        "projectId": "7e1cca8d-8c43-414a-b50f-16f106e421e6"
+        "projectId": "51ccea57-597c-43c2-a5e4-c03064c699d1"
       }
-    },
-    "owner": "atang-sps-team"
+    }
   }
 }
