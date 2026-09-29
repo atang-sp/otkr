@@ -4,13 +4,14 @@ import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../utils/supabase';
 import PostItem from './PostItem';
 import { Ionicons } from '@expo/vector-icons';
+import { MasonryList } from './MasonryList';
 import { useRouter, Link } from 'expo-router';
 
 export default function ProfileView({ username, isCurrentUser, currentUserId }: { username: string, isCurrentUser: boolean, currentUserId: string | null }) {
   const [profile, setProfile] = useState<any>(null);
   const [posts, setPosts] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'likes'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'likes' | 'bottles'>('posts');
   const [isFollowing, setIsFollowing] = useState(false);
   const [isBlocked, setIsBlocked] = useState(false);
   const router = useRouter();
@@ -71,6 +72,15 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
         setPosts([]);
         return;
       }
+    } else if (tab === 'bottles') {
+      const { data: userBottles } = await supabase
+        .from('user_bottles')
+        .select('*, bottle_templates(*)')
+        .eq('user_id', profileId);
+      
+      if (userBottles) setPosts(userBottles);
+      else setPosts([]);
+      return;
     }
 
     const { data: postsData } = await query;
@@ -159,11 +169,13 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
   }
 
   return (
-    <View className="flex-1 bg-black">
-      <FlatList
+        <View className="flex-1 bg-black">
+      <MasonryList
+        key={activeTab}
         data={posts}
-        keyExtractor={(item) => item.id}
+        numColumns={activeTab === 'bottles' ? 1 : 2}
         ListHeaderComponent={
+
           <View className="p-4 border-b border-zinc-800">
             <View className="flex-row items-center justify-between mb-4">
               <Image 
@@ -200,12 +212,38 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                 </View>
               )}
             </View>
-            <Text className="text-xl font-bold text-white mb-1">{profile.display_name || profile.username}</Text>
+                        <Text className="text-xl font-bold text-white mb-1">{profile.display_name || profile.username}</Text>
             <Text className="text-sm text-gray-400 mb-3">@{profile.username}</Text>
+
+            <View className="flex-row flex-wrap gap-2 mb-3">
+              {!!profile.role && (
+                <View className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/20">
+                  <Text className="text-rose-500 text-xs font-medium">{profile.role}</Text>
+                </View>
+              )}
+              {!!profile.pronouns && (
+                <View className="px-2 py-0.5 rounded-md bg-zinc-800">
+                  <Text className="text-gray-300 text-xs font-medium">{profile.pronouns}</Text>
+                </View>
+              )}
+              {!!profile.location_region && (
+                <View className="px-2 py-0.5 rounded-md bg-zinc-800">
+                  <Text className="text-gray-300 text-xs font-medium">📍 {profile.location_region}</Text>
+                </View>
+              )}
+              {profile.kinks && profile.kinks.map((kink: string) => (
+                <View key={kink} className="px-2 py-0.5 rounded-md bg-indigo-500/10">
+                  <Text className="text-indigo-400 text-xs font-medium">{kink}</Text>
+                </View>
+              ))}
+            </View>
+
             {!!profile.bio && <Text className="text-base text-gray-300 mb-4">{profile.bio}</Text>}
 
-            <View className="flex-row border-b border-zinc-800">
-              {(['posts', 'reposts', 'likes'] as const).map(tab => (
+
+                        <View className="flex-row border-b border-zinc-800">
+              {(['posts', 'reposts', 'likes', 'bottles'] as const).map(tab => (
+
                 <TouchableOpacity 
                   key={tab}
                   className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
@@ -217,14 +255,53 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
             </View>
           </View>
         }
-        renderItem={({ item }) => (
-          <PostItem 
-            item={item} 
-            currentUserId={currentUserId || ''} 
-            initialLiked={false} // Would ideally check if current user liked it
-            initialReposted={false} 
-          />
-        )}
+        
+        renderItem={(item) => {
+          if (activeTab === 'bottles') {
+            const template = item.bottle_templates;
+            if (!template) return null;
+            return (
+              <View className="p-4 border-b border-zinc-800 bg-black">
+                <Text className="text-xl font-bold text-white mb-2">{template.title}</Text>
+                {!!template.description && <Text className="text-gray-400 mb-4">{template.description}</Text>}
+                
+                <View className="bg-zinc-900 rounded-xl p-4 border border-zinc-800">
+                  {(template.schema || []).map((sec: any, i: number) => {
+                    const key = sec.id || sec.section_name;
+                    const options = sec.options || sec.labels || ['Low', 'High'];
+                    const currentVal = item.answers?.[key] || 0;
+                    return (
+                      <View key={i} className="mb-4 last:mb-0">
+                        <View className="flex-row justify-between mb-1">
+                          <Text className="text-white font-medium text-sm">{sec.label || sec.section_name}</Text>
+                          <Text style={{ color: item.color_hex || '#9370DB' }} className="text-sm font-bold">{options[currentVal]}</Text>
+                        </View>
+                        <View className="flex-row justify-between h-2 items-center">
+                          {options.map((_: any, idx: number) => (
+                            <View 
+                              key={idx}
+                              className={`flex-1 h-full mx-0.5 rounded-full ${idx <= currentVal ? '' : 'bg-zinc-800'}`}
+                              style={idx <= currentVal ? { backgroundColor: item.color_hex || '#9370DB' } : {}}
+                            />
+                          ))}
+                        </View>
+                      </View>
+                    );
+                  })}
+                </View>
+              </View>
+            );
+          }
+          return (
+            <PostItem 
+              item={item} 
+              currentUserId={currentUserId || ''} 
+              initialLiked={false} 
+              initialReposted={false} 
+              compact={true}
+            />
+          );
+        }}
         ListEmptyComponent={
           <View className="py-10 items-center">
             <Text className="text-gray-500">No {activeTab} yet.</Text>

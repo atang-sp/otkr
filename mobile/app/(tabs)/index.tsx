@@ -14,9 +14,22 @@ export default function FeedScreen() {
   const [userId, setUserId] = useState<string | null>(null);
 
   const fetchFeed = async () => {
+    
     const { data: userData } = await supabase.auth.getUser();
     const currentUserId = userData?.user?.id || null;
     setUserId(currentUserId);
+
+    let mutedTags = [];
+    let blurredTags = [];
+    if (currentUserId) {
+      const { data: tagPrefs } = await supabase
+        .from('user_tag_prefs')
+        .select('tag, action')
+        .eq('user_id', currentUserId);
+        
+      mutedTags = tagPrefs?.filter(p => p.action === 'mute').map(p => p.tag) || [];
+      blurredTags = tagPrefs?.filter(p => p.action === 'blur').map(p => p.tag) || [];
+    }
 
     let query = supabase
       .from('posts')
@@ -27,6 +40,11 @@ export default function FeedScreen() {
       `)
       .order('created_at', { ascending: false })
       .limit(30);
+
+    if (mutedTags.length > 0) {
+      query = query.not('tags', 'ov', `{${mutedTags.join(',')}}`);
+    }
+
 
     if (activeTab === 'following' && currentUserId) {
       const { data: follows } = await supabase
@@ -86,10 +104,16 @@ export default function FeedScreen() {
         }
       }
 
-      const postsWithTrails = postsData.map(p => ({
-        ...p,
-        trail_posts: p.trail_ids?.map((id: string) => trailPostsMap.get(id)).filter(Boolean) || []
-      }));
+      
+      const postsWithTrails = postsData.map(p => {
+        const hasBlurredTag = p.tags?.some((tag: string) => blurredTags.includes(tag));
+        return {
+          ...p,
+          is_nsfw: p.is_nsfw || hasBlurredTag,
+          trail_posts: p.trail_ids?.map((id: string) => trailPostsMap.get(id)).filter(Boolean) || []
+        };
+      });
+
 
       setData(postsWithTrails);
     } else if (error) {
