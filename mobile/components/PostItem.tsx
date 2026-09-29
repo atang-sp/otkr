@@ -1,7 +1,7 @@
 import { View, Text, TouchableOpacity, Image, Alert } from 'react-native';
 import { useState } from 'react';
 import { Ionicons } from '@expo/vector-icons';
-import { Link } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { supabase } from '../utils/supabase';
 
 interface PostItemProps {
@@ -12,6 +12,7 @@ interface PostItemProps {
 }
 
 export default function PostItem({ item, currentUserId, initialLiked, initialReposted }: PostItemProps) {
+  const router = useRouter();
   const [liked, setLiked] = useState(initialLiked);
   const [likeCount, setLikeCount] = useState(item.likes_count || 0);
   const [reposted, setReposted] = useState(initialReposted);
@@ -43,7 +44,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
     }
   };
 
-  const handleRepost = async () => {
+  const handleQuickRepost = async () => {
     if (!currentUserId) return;
     const newReposted = !reposted;
     setReposted(newReposted);
@@ -64,6 +65,29 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
     }
   };
 
+  const showRepostOptions = () => {
+    Alert.alert(
+      "Repost",
+      "Choose an action",
+      [
+        {
+          text: reposted ? "Undo Quick Repost" : "Quick Repost",
+          onPress: handleQuickRepost
+        },
+        {
+          text: "Reblog with comment",
+          onPress: () => {
+            router.push(`/reblog/${item.id}`);
+          }
+        },
+        {
+          text: "Cancel",
+          style: "cancel"
+        }
+      ]
+    );
+  };
+
   return (
     <View className="p-4 border-b border-zinc-800 bg-black">
       <Link href={`/profile/${username}`} asChild>
@@ -79,6 +103,30 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
         </TouchableOpacity>
       </Link>
       
+      {item.trail_posts && item.trail_posts.length > 0 && (
+        <View className="mb-3">
+          {item.trail_posts.map((t: any, i: number) => (
+            <View key={t.id} className="mb-2">
+              <Link href={`/profile/${t.profiles?.username}`} asChild>
+                <TouchableOpacity className="flex-row items-center mb-1">
+                  {t.profiles?.avatar_url ? (
+                    <Image source={{ uri: t.profiles.avatar_url }} className="w-4 h-4 rounded-full mr-1.5" />
+                  ) : (
+                    <View className="w-4 h-4 rounded-full bg-rose-500/20 items-center justify-center mr-1.5">
+                      <Text className="text-[8px] font-bold text-rose-300">{t.profiles?.username?.[0]?.toUpperCase()}</Text>
+                    </View>
+                  )}
+                  <Text className="font-bold text-[14px] text-white">{t.profiles?.username}</Text>
+                </TouchableOpacity>
+              </Link>
+              <View className="pl-3 border-l-2 border-zinc-800 pb-2">
+                <Text className="text-[15px] text-gray-300">{t.caption}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      )}
+
       {!!item.title && <Text className="text-lg font-bold text-white mb-2">{item.title}</Text>}
       {!!item.caption && <Text className="text-base text-gray-300 mb-3">{item.caption}</Text>}
 
@@ -120,7 +168,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
           <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-gray-400"}`}>{likeCount > 0 ? likeCount : ''}</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={handleRepost} className="flex-row items-center ml-6">
+        <TouchableOpacity onPress={showRepostOptions} className="flex-row items-center ml-6">
           <Ionicons name={reposted ? "repeat" : "repeat-outline"} size={20} color={reposted ? "#10b981" : "#9ca3af"} />
           <Text className={`ml-2 text-sm ${reposted ? "text-green-500" : "text-gray-400"}`}>{repostCount > 0 ? repostCount : ''}</Text>
         </TouchableOpacity>

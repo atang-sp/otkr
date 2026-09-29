@@ -57,6 +57,7 @@ export default function RootLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="login" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="reblog/[id]" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }
