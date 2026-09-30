@@ -1,8 +1,10 @@
+import 'react-native-gesture-handler';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { supabase } from '../utils/supabase';
 import { Session } from '@supabase/supabase-js';
 import { View, ActivityIndicator } from 'react-native';
+import { useColorScheme } from 'nativewind';
 import "../global.css";
 
 export default function RootLayout() {
@@ -10,8 +12,11 @@ export default function RootLayout() {
   const [initialized, setInitialized] = useState(false);
   const segments = useSegments();
   const router = useRouter();
+  const { setColorScheme } = useColorScheme();
 
   useEffect(() => {
+    setColorScheme('dark');
+
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setInitialized(true);
@@ -32,16 +37,15 @@ export default function RootLayout() {
   useEffect(() => {
     if (!initialized) return;
 
-    // Check if the current route is within the (tabs) group
-    const inTabsGroup = segments[0] === '(tabs)';
+    // Check if the current route is within the main app group
+    const inMainGroup = segments[0] === '(drawer)';
 
-    if (!session && inTabsGroup) {
+    if (!session && inMainGroup) {
       // Redirect to the login page
       router.replace('/login');
-    } else if (session && !inTabsGroup) {
-      // Redirect to tabs index if logged in and not in tabs
-      // e.g. from login page
-      router.replace('/(tabs)');
+    } else if (session && !inMainGroup) {
+      // Redirect to drawer index if logged in and not in main group
+      router.replace('/(drawer)/(tabs)');
     }
   }, [session, initialized, segments]);
 
@@ -55,7 +59,7 @@ export default function RootLayout() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="(drawer)" />
       <Stack.Screen name="login" options={{ presentation: 'modal' }} />
       <Stack.Screen name="register" options={{ presentation: 'modal' }} />
       <Stack.Screen name="forgot-password" options={{ presentation: 'modal' }} />

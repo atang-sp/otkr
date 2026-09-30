@@ -224,59 +224,69 @@ export async function Sidebar() {
         </div>
       </aside>
 
+      {/* Mobile Header */}
+      <header className="sm:hidden fixed inset-x-0 top-0 z-50 h-14 border-b border-border/70 bg-background/95 backdrop-blur-md flex items-center justify-between px-4">
+        {user ? (
+          <Link href={profileHref} aria-label={t("ariaProfile")}>
+            <div className="w-8 h-8 bg-rose-500/20 text-rose-300 rounded-full flex items-center justify-center font-bold">
+              {displayName.charAt(0).toUpperCase()}
+            </div>
+          </Link>
+        ) : (
+          <div className="w-8 h-8" />
+        )}
+        <Link href="/" className="font-bold text-xl tracking-tight flex items-center">
+          <span className="text-rose-400">OTK</span>
+          <span className="text-foreground">r</span>
+        </Link>
+        <Link href="/settings" aria-label={t("ariaSettings")} className="p-2 text-foreground">
+          <Settings className="w-5 h-5" />
+        </Link>
+      </header>
+
+      {/* Floating Action Button for Mobile */}
+      {user && (
+        <Link
+          href="/upload"
+          aria-label={t("ariaCreatePost")}
+          className="sm:hidden fixed bottom-24 right-5 z-50 w-14 h-14 bg-rose-500 rounded-full flex items-center justify-center text-white shadow-lg shadow-rose-500/30"
+        >
+          <Plus className="w-6 h-6" />
+        </Link>
+      )}
+
       {/* Mobile Bottom Navigation */}
       <nav
         data-site-navigation
         aria-label="Mobile navigation"
-        className="sm:hidden fixed inset-x-0 bottom-0 z-50 h-16 border-t border-border/70 bg-background/95 backdrop-blur-md flex items-center justify-around px-1"
+        className="sm:hidden fixed inset-x-0 bottom-0 z-50 h-16 border-t border-border/70 bg-background/95 backdrop-blur-md flex items-center justify-around px-1 pb-safe"
       >
-        <Link href="/" aria-label={t("ariaExplore")} className="p-2.5 text-foreground">
-          <Home className="w-5 h-5" />
+        <Link href="/" aria-label={t("ariaExplore")} className="p-3 text-foreground">
+          <Home className="w-6 h-6" />
         </Link>
         {user ? (
           <>
             <Link
-              href="/following"
-              aria-label={t("ariaFollowing")}
-              className="p-2.5 text-foreground"
-            >
-              <Users className="w-5 h-5" />
-            </Link>
-            <Link
-              href="/upload"
-              aria-label={t("ariaCreatePost")}
-              className="p-2.5 rounded-full bg-rose-500 text-white"
-            >
-              <Plus className="w-5 h-5" />
-            </Link>
-            <Link
               href="/bottles"
               aria-label={t("ariaBottles")}
-              className="p-2.5 text-foreground"
+              className="p-3 text-foreground"
             >
-              <Sparkles className="w-5 h-5 text-purple-400" />
+              <Sparkles className="w-6 h-6 text-purple-400" />
             </Link>
             <Link
               href="/asks/inbox"
               aria-label={t("ariaInbox")}
-              className="p-2.5 text-foreground"
+              className="p-3 text-foreground"
             >
-              <Inbox className="w-5 h-5" />
+              <Inbox className="w-6 h-6" />
             </Link>
             <NotificationNav isMobile />
             <Link
-              href={profileHref}
-              aria-label={t("ariaProfile")}
-              className="p-2.5 text-foreground"
+              href="/messages"
+              aria-label={t("messages")}
+              className="p-3 text-foreground"
             >
-              <User className="w-5 h-5" />
-            </Link>
-            <Link
-              href="/settings"
-              aria-label={t("ariaSettings")}
-              className="p-2.5 text-foreground"
-            >
-              <Settings className="w-5 h-5" />
+              <MessageCircle className="w-6 h-6" />
             </Link>
           </>
         ) : (
@@ -284,32 +294,24 @@ export async function Sidebar() {
             <Link
               href="/bottles"
               aria-label={t("ariaBottles")}
-              className="p-2.5 text-foreground"
+              className="p-3 text-foreground"
             >
-              <Sparkles className="w-5 h-5 text-purple-400" />
+              <Sparkles className="w-6 h-6 text-purple-400" />
             </Link>
             <Link
               href="/register"
               aria-label={t("ariaRegister")}
-              className="p-2.5 rounded-full bg-rose-500 text-white"
+              className="p-3 text-foreground"
             >
-              <Ticket className="w-5 h-5" />
+              <Ticket className="w-6 h-6" />
             </Link>
             <Link
               href="/login"
               aria-label={t("ariaSignIn")}
-              className="p-2.5 text-foreground"
+              className="p-3 text-foreground"
             >
-              <User className="w-5 h-5" />
+              <User className="w-6 h-6" />
             </Link>
-            <Link
-              href="/settings"
-              aria-label={t("ariaSettings")}
-              className="p-2.5 text-foreground"
-            >
-              <Settings className="w-5 h-5" />
-            </Link>
-            <NsfwToggle />
           </>
         )}
       </nav>
