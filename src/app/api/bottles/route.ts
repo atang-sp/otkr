@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { validateBottleAnswers } from "@otkr/api";
 
 export async function POST(req: Request) {
   try {
@@ -30,43 +31,7 @@ export async function POST(req: Request) {
 
     // 2. Validate answers against schema
     const schema = template.schema as any[];
-    const validationErrors: string[] = [];
-
-    for (const field of schema) {
-      const val = answers[field.fieldId];
-      if (val === undefined || val === null) {
-        validationErrors.push(`Missing required field: ${field.fieldId} (${field.label})`);
-        continue;
-      }
-
-      switch (field.type) {
-        case "slider":
-          if (typeof val !== "number") {
-            validationErrors.push(`Field ${field.fieldId} must be a number`);
-          } else if (
-            (field.min !== undefined && val < field.min) ||
-            (field.max !== undefined && val > field.max)
-          ) {
-            validationErrors.push(`Field ${field.fieldId} is out of range`);
-          }
-          break;
-        case "text":
-          if (typeof val !== "string") {
-            validationErrors.push(`Field ${field.fieldId} must be a string`);
-          }
-          break;
-        case "tags":
-          if (!Array.isArray(val)) {
-            validationErrors.push(`Field ${field.fieldId} must be an array of strings`);
-          } else if (field.options) {
-            const invalidTags = val.filter((t: string) => !field.options.includes(t));
-            if (invalidTags.length > 0) {
-              validationErrors.push(`Field ${field.fieldId} contains invalid options: ${invalidTags.join(", ")}`);
-            }
-          }
-          break;
-      }
-    }
+    const validationErrors = validateBottleAnswers(schema, answers);
 
     if (validationErrors.length > 0) {
       return NextResponse.json({ error: "Validation failed", details: validationErrors }, { status: 400 });
