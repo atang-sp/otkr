@@ -2,19 +2,16 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { z } from "zod";
 
-const fieldSchema = z.object({
-  fieldId: z.string().min(1),
-  type: z.enum(["slider", "tags", "text"]),
-  label: z.string().min(1),
-  options: z.array(z.string()).optional(),
-  min: z.number().optional(),
-  max: z.number().optional(),
+const sectionSchema = z.object({
+  id: z.string().min(1),
+  section_name: z.string().min(1),
+  labels: z.array(z.string()),
 });
 
 const createTemplateSchema = z.object({
   title: z.string().min(1).max(100),
   description: z.string().optional(),
-  schema: z.array(fieldSchema),
+  schema: z.array(sectionSchema),
   isPublic: z.boolean().optional().default(true),
 });
 
