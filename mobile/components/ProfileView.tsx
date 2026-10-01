@@ -256,7 +256,7 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
           </View>
         }
         
-        renderItem={(item) => {
+        renderItem={({ item }) => {
           if (activeTab === 'bottles') {
             const template = item.bottle_templates;
             if (!template) return null;

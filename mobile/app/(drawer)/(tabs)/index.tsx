@@ -1,4 +1,5 @@
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
@@ -160,8 +161,9 @@ export default function FeedScreen() {
           <ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} />
         </View>
       ) : (
-        <FlatList
+        <FlashList
           data={data}
+          estimatedItemSize={350}
           keyExtractor={(item) => item.id?.toString()}
           renderItem={({ item }) => (
             <PostItem 

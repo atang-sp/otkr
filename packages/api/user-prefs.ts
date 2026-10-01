@@ -34,8 +34,7 @@ export async function muteTag(supabase: Client, userId: string, tag: string) {
   const { error } = await supabase.from('user_tag_prefs').upsert({ 
     user_id: userId, 
     tag, 
-    action: 'mute',
-    updated_at: new Date().toISOString()
+    action: 'mute'
   }, { onConflict: 'user_id, tag' } as any);
   
   if (error) {
@@ -75,7 +74,7 @@ export async function getMutedTags(supabase: Client, userId: string) {
 }
 
 export async function createInviteCode(supabase: Client, userId: string, code: string) {
-  const { error } = await supabase.from('invite_codes').insert({
+  const { error } = await supabase.from('invites').insert({
     code,
     created_by: userId
   });
@@ -86,7 +85,7 @@ export async function createInviteCode(supabase: Client, userId: string, code: s
 
 export async function getInvites(supabase: Client, userId: string) {
   const { data, error } = await supabase
-    .from('invite_codes')
+    .from('invites')
     .select('*')
     .eq('created_by', userId)
     .order('created_at', { ascending: false });

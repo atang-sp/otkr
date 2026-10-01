@@ -1,57 +1,37 @@
-import React, { useMemo } from 'react';
-import { View, ScrollView, ScrollViewProps } from 'react-native';
+import React from 'react';
+import { View } from 'react-native';
+import { MasonryFlashList, MasonryFlashListProps } from '@shopify/flash-list';
 
-interface MasonryListProps<T> extends ScrollViewProps {
+interface MasonryListProps<T> extends Omit<MasonryFlashListProps<T>, 'data' | 'renderItem'> {
   data: T[];
-  renderItem: (item: T, index: number) => React.ReactNode;
+  renderItem: (info: { item: T; index: number }) => React.ReactElement | null;
   numColumns?: number;
-  ListHeaderComponent?: React.ReactNode;
-  ListEmptyComponent?: React.ReactNode;
 }
 
 export function MasonryList<T>({ 
   data, 
   renderItem, 
   numColumns = 2, 
-  ListHeaderComponent, 
-  ListEmptyComponent,
-  ...scrollViewProps 
+  ...props 
 }: MasonryListProps<T>) {
   
-  const columns = useMemo(() => {
-    const cols: T[][] = Array.from({ length: numColumns }, () => []);
-    data.forEach((item, index) => {
-      cols[index % numColumns].push(item);
-    });
-    return cols;
-  }, [data, numColumns]);
-
   if (!data || data.length === 0) {
     return (
-      <ScrollView {...scrollViewProps}>
-        {ListHeaderComponent}
-        {ListEmptyComponent}
-      </ScrollView>
+      <View style={{ flex: 1 }}>
+        {props.ListHeaderComponent as React.ReactNode}
+        {props.ListEmptyComponent as React.ReactNode}
+      </View>
     );
   }
 
   return (
-    <ScrollView {...scrollViewProps}>
-      {ListHeaderComponent}
-      <View style={{ flexDirection: 'row', paddingHorizontal: 2 }}>
-        {columns.map((colData, colIndex) => (
-          <View key={colIndex} style={{ flex: 1, paddingHorizontal: 2 }}>
-            {colData.map((item, itemIndex) => {
-              const originalIndex = itemIndex * numColumns + colIndex;
-              return (
-                <View key={originalIndex} style={{ marginBottom: 4 }}>
-                  {renderItem(item, originalIndex)}
-                </View>
-              );
-            })}
-          </View>
-        ))}
-      </View>
-    </ScrollView>
+    <MasonryFlashList
+      data={data}
+      numColumns={numColumns}
+      renderItem={renderItem}
+      estimatedItemSize={250}
+      contentContainerStyle={{ paddingHorizontal: 2 }}
+      {...props}
+    />
   );
 }

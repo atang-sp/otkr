@@ -1,11 +1,42 @@
 import 'react-native-gesture-handler';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { Platform } from 'react-native';
 import { useEffect, useState } from 'react';
 import { supabase } from '../utils/supabase';
 import { Session } from '@supabase/supabase-js';
 import { View, ActivityIndicator } from 'react-native';
 import { useColorScheme } from 'nativewind';
 import "../global.css";
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({
+    shouldShowAlert: true,
+    shouldPlaySound: false,
+    shouldSetBadge: false,
+  }),
+});
+
+async function registerPushNotifications(userId: string) {
+  if (Platform.OS === 'android') {
+    await Notifications.setNotificationChannelAsync('default', {
+      name: 'default',
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#FF231F7C',
+    });
+  }
+  const { status: existingStatus } = await Notifications.getPermissionsAsync();
+  let finalStatus = existingStatus;
+  if (existingStatus !== 'granted') {
+    const { status } = await Notifications.requestPermissionsAsync();
+    finalStatus = status;
+  }
+  if (finalStatus !== 'granted') return;
+  
+  const token = (await Notifications.getExpoPushTokenAsync()).data;
+  await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
+}
 
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
@@ -20,12 +51,14 @@ export default function RootLayout() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setInitialized(true);
+      if (session?.user) registerPushNotifications(session.user.id);
     });
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         setSession(session);
         setInitialized(true);
+        if (session?.user) registerPushNotifications(session.user.id);
       }
     );
 

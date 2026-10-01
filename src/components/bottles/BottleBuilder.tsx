@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BottleFieldSchema, FieldType } from "./BottleRenderer";
+import { BottleSection } from "./bottle-grid";
 import {
   DndContext,
   closestCenter,
@@ -23,25 +23,29 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 
+export interface BottleBuilderSection extends BottleSection {
+  id: string; // for drag and drop
+}
+
 interface BottleBuilderProps {
-  initialSchema?: BottleFieldSchema[];
-  onSave: (schema: BottleFieldSchema[]) => void;
+  initialSchema?: BottleBuilderSection[];
+  onSave: (schema: BottleBuilderSection[]) => void;
   isSaving?: boolean;
 }
 
-function SortableFieldItem({
-  field,
+function SortableSectionItem({
+  section,
   index,
-  updateField,
-  removeField,
-  moveField,
+  updateSection,
+  removeSection,
+  moveSection,
   totalLength,
 }: {
-  field: BottleFieldSchema;
+  section: BottleBuilderSection;
   index: number;
-  updateField: (index: number, updates: Partial<BottleFieldSchema>) => void;
-  removeField: (index: number) => void;
-  moveField: (index: number, direction: "up" | "down") => void;
+  updateSection: (index: number, updates: Partial<BottleBuilderSection>) => void;
+  removeSection: (index: number) => void;
+  moveSection: (index: number, direction: "up" | "down") => void;
   totalLength: number;
 }) {
   const {
@@ -51,7 +55,7 @@ function SortableFieldItem({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: field.fieldId });
+  } = useSortable({ id: section.id });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -72,101 +76,76 @@ function SortableFieldItem({
         <div {...attributes} {...listeners} className="cursor-grab mr-2 px-2 text-zinc-400 hover:text-zinc-600">
           ☰
         </div>
-        <Button size="sm" variant="ghost" onClick={() => moveField(index, "up")} disabled={index === 0}>
+        <Button size="sm" variant="ghost" onClick={() => moveSection(index, "up")} disabled={index === 0}>
           ↑
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => moveField(index, "down")} disabled={index === totalLength - 1}>
+        <Button size="sm" variant="ghost" onClick={() => moveSection(index, "down")} disabled={index === totalLength - 1}>
           ↓
         </Button>
-        <Button size="sm" variant="destructive" onClick={() => removeField(index)}>
+        <Button size="sm" variant="destructive" onClick={() => removeSection(index)}>
           ✕
         </Button>
       </div>
 
       <div className="space-y-4 pr-32">
         <div>
-          <Label>Field Label</Label>
+          <Label>Section Name</Label>
           <Input
-            value={field.label}
-            onChange={(e) => updateField(index, { label: e.target.value })}
-            placeholder="E.g., How much do you like anime?"
+            value={section.section_name}
+            onChange={(e) => updateSection(index, { section_name: e.target.value })}
+            placeholder="e.g. Tools, Roles, Feelings"
             className="mt-1"
           />
         </div>
 
-        {field.type === "slider" && (
-          <div className="flex gap-4">
-            <div className="flex-1">
-              <Label>Min Value</Label>
-              <Input
-                type="number"
-                value={field.min ?? 0}
-                onChange={(e) => updateField(index, { min: Number(e.target.value) })}
-              />
-            </div>
-            <div className="flex-1">
-              <Label>Max Value</Label>
-              <Input
-                type="number"
-                value={field.max ?? 100}
-                onChange={(e) => updateField(index, { max: Number(e.target.value) })}
-              />
-            </div>
-          </div>
-        )}
-
-        {field.type === "tags" && (
-          <div>
-            <Label>Options (Comma separated)</Label>
-            <Input
-              value={field.options?.join(", ") ?? ""}
-              onChange={(e) =>
-                updateField(index, {
-                  options: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-                })
-              }
-              placeholder="Option 1, Option 2, Option 3"
-              className="mt-1"
-            />
-          </div>
-        )}
+        <div>
+          <Label>Bottles (Labels, comma separated)</Label>
+          <Input
+            value={section.labels.join(", ")}
+            onChange={(e) =>
+              updateSection(index, {
+                labels: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
+              })
+            }
+            placeholder="e.g. Hand, Paddle, Cane"
+            className="mt-1"
+          />
+        </div>
       </div>
     </div>
   );
 }
 
 export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: BottleBuilderProps) {
-  const [schema, setSchema] = useState<BottleFieldSchema[]>(initialSchema);
+  const [schema, setSchema] = useState<BottleBuilderSection[]>(initialSchema);
 
   const sensors = useSensors(
-    useSensor(PointerSensor),
+    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     })
   );
 
-  const addField = (type: FieldType) => {
-    const newField: BottleFieldSchema = {
-      fieldId: `field_${Date.now()}`,
-      type,
-      label: `New ${type} field`,
-      ...(type === "slider" ? { min: 0, max: 100 } : {}),
-      ...(type === "tags" ? { options: ["Option 1", "Option 2"] } : {}),
+  const addSection = () => {
+    const newSection: BottleBuilderSection = {
+      id: `section_${Date.now()}`,
+      section_name: `New Section`,
+      labels: ["Bottle 1", "Bottle 2"],
     };
-    setSchema([...schema, newField]);
+    setSchema([...schema, newSection]);
   };
 
-  const removeField = (index: number) => {
+  const removeSection = (index: number) => {
     setSchema(schema.filter((_, i) => i !== index));
   };
 
-  const updateField = (index: number, updates: Partial<BottleFieldSchema>) => {
+  const updateSection = (index: number, updates: Partial<BottleBuilderSection>) => {
     const newSchema = [...schema];
     newSchema[index] = { ...newSchema[index], ...updates };
     setSchema(newSchema);
   };
 
-  const moveField = (index: number, direction: "up" | "down") => {
+  const moveSection = (index: number, direction: "up" | "down") => {
     if (direction === "up" && index > 0) {
       const newSchema = [...schema];
       [newSchema[index - 1], newSchema[index]] = [newSchema[index], newSchema[index - 1]];
@@ -184,8 +163,8 @@ export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: 
 
     if (over && active.id !== over.id) {
       setSchema((items) => {
-        const oldIndex = items.findIndex((item) => item.fieldId === active.id);
-        const newIndex = items.findIndex((item) => item.fieldId === over.id);
+        const oldIndex = items.findIndex((item) => item.id === active.id);
+        const newIndex = items.findIndex((item) => item.id === over.id);
         return arrayMove(items, oldIndex, newIndex);
       });
     }
@@ -193,29 +172,23 @@ export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: 
 
   return (
     <div className="space-y-6 max-w-2xl mx-auto p-4">
-      <div className="flex gap-2">
-        <Button onClick={() => addField("slider")} variant="outline" type="button">
-          + Add Slider
-        </Button>
-        <Button onClick={() => addField("tags")} variant="outline" type="button">
-          + Add Tags
-        </Button>
-        <Button onClick={() => addField("text")} variant="outline" type="button">
-          + Add Text
+      <div className="flex justify-end">
+        <Button onClick={addSection} variant="outline" type="button">
+          + Add Section
         </Button>
       </div>
 
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={schema.map((s) => s.fieldId)} strategy={verticalListSortingStrategy}>
+        <SortableContext items={schema.map((s) => s.id)} strategy={verticalListSortingStrategy}>
           <div className="space-y-4">
-            {schema.map((field, index) => (
-              <SortableFieldItem
-                key={field.fieldId}
-                field={field}
+            {schema.map((section, index) => (
+              <SortableSectionItem
+                key={section.id}
+                section={section}
                 index={index}
-                updateField={updateField}
-                removeField={removeField}
-                moveField={moveField}
+                updateSection={updateSection}
+                removeSection={removeSection}
+                moveSection={moveSection}
                 totalLength={schema.length}
               />
             ))}

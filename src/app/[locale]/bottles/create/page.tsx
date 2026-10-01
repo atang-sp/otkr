@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@/hooks/use-user";
-import { BottleBuilder } from "@/components/bottles/BottleBuilder";
-import { BottleFieldSchema } from "@/components/bottles/BottleRenderer";
+import { BottleBuilder, BottleBuilderSection } from "@/components/bottles/BottleBuilder";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
@@ -20,13 +19,13 @@ export default function CreateBottleTemplatePage() {
     return <div className="container max-w-4xl py-8">Loading...</div>;
   }
 
-  const handleSave = async (schema: BottleFieldSchema[]) => {
+  const handleSave = async (schema: BottleBuilderSection[]) => {
     if (!title) {
       alert("Please provide a title");
       return;
     }
     if (schema.length === 0) {
-      alert("Please add at least one field");
+      alert("Please add at least one section");
       return;
     }
 
@@ -93,7 +92,7 @@ export default function CreateBottleTemplatePage() {
       </div>
 
       <div className="bg-white dark:bg-zinc-950 p-6 rounded-xl border">
-        <h2 className="text-xl font-semibold mb-4">Fields</h2>
+        <h2 className="text-xl font-semibold mb-4">Sections & Bottles</h2>
         <BottleBuilder onSave={handleSave} isSaving={isSaving} />
       </div>
     </div>

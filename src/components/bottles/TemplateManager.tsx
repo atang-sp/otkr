@@ -3,14 +3,13 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { BottleBuilder } from "./BottleBuilder";
-import { BottleFieldSchema } from "./BottleRenderer";
+import { BottleBuilder, BottleBuilderSection } from "./BottleBuilder";
 
 interface Template {
   id: string;
   title: string;
   description: string;
-  schema: BottleFieldSchema[];
+  schema: BottleBuilderSection[];
   created_at: string;
 }
 
@@ -41,7 +40,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
     }
   };
 
-  const handleUpdate = async (schema: BottleFieldSchema[]) => {
+  const handleUpdate = async (schema: BottleBuilderSection[]) => {
     if (!editingTemplate) return;
     setIsSaving(true);
     try {
@@ -99,7 +98,7 @@ export function TemplateManager({ templates }: TemplateManagerProps) {
             <h3 className="font-bold text-lg">{tpl.title}</h3>
             {tpl.description && <p className="text-sm text-muted-foreground mt-1">{tpl.description}</p>}
             <p className="text-xs text-muted-foreground mt-2">
-              {new Date(tpl.created_at).toLocaleDateString()} • {tpl.schema.length} fields
+              {new Date(tpl.created_at).toLocaleDateString()} • {tpl.schema.length} sections
             </p>
           </div>
           <div className="flex items-center gap-2">

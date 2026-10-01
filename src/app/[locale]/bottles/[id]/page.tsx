@@ -3,9 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useUser } from "@/hooks/use-user";
-import { BottleRenderer } from "@/components/bottles/BottleRenderer";
-
-import { BottleResultCard } from "@/components/bottles/BottleResultCard";
+import { BottleGrid } from "@/components/bottles/bottle-grid";
 import { Button } from "@/components/ui/button";
 import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/client";
@@ -16,9 +14,9 @@ export default function FillBottlePage() {
   const { user, loading } = useUser({ redirectTo: "/login" });
   const [template, setTemplate] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedAnswers, setSubmittedAnswers] = useState<Record<string, any> | null>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [submittedColor, setSubmittedColor] = useState<string>("#FF69B4");
   const id = params.id as string;
 
   useEffect(() => {
@@ -41,8 +39,7 @@ export default function FillBottlePage() {
     return <div className="text-center py-20">Loading...</div>;
   }
 
-  const handleSubmit = async (answers: Record<string, any>) => {
-    setIsSubmitting(true);
+  const handleSave = async (answers: Record<string, number>, color: string) => {
     try {
       const res = await fetch("/api/bottles", {
         method: "POST",
@@ -50,6 +47,7 @@ export default function FillBottlePage() {
         body: JSON.stringify({
           templateId: id,
           answers,
+          color, // Assuming the API accepts color
         }),
       });
 
@@ -57,7 +55,7 @@ export default function FillBottlePage() {
         throw new Error("Failed to submit");
       }
 
-            const supabase = createClient();
+      const supabase = createClient();
       const { data: invites } = await supabase
         .from("invites")
         .select("code")
@@ -73,11 +71,10 @@ export default function FillBottlePage() {
         if (newCode) setInviteCode(newCode);
       }
       setSubmittedAnswers(answers);
+      setSubmittedColor(color);
     } catch (err) {
       console.error(err);
       alert("Error submitting bottle");
-    } finally {
-      setIsSubmitting(false);
     }
   };
 
@@ -89,20 +86,32 @@ export default function FillBottlePage() {
     return <div className="text-center py-20">Template not found.</div>;
   }
 
+  // Ensure sections format is correct (for backward compatibility if old format is present)
+  let sections = template.schema || [];
+  if (sections.length > 0 && !sections[0].labels && sections[0].type === "tags") {
+    // Attempt graceful degrade from the wrong BottleFieldSchema we had before
+    sections = sections.map((sec: any) => ({
+      section_name: sec.label,
+      labels: sec.options || [],
+    }));
+  }
+
   if (submittedAnswers) {
     return (
       <div className="container max-w-4xl py-8 space-y-8">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-green-500 mb-2">Submitted Successfully!</h1>
-          <p className="text-muted-foreground">Here is your result card. You can download and share it.</p>
+          <p className="text-muted-foreground">Here is your result. You can download and share it.</p>
         </div>
         
-        <BottleResultCard
+        <BottleGrid
           title={template.title}
-          schema={template.schema}
-          answers={submittedAnswers}
+          description={template.description}
+          sections={sections}
+          initialAnswers={submittedAnswers}
+          initialColor={submittedColor}
+          isEditable={false}
           username={user.user_metadata?.username || user.email?.split("@")[0] || "Someone"}
-          inviteCode={inviteCode}
         />
 
         <div className="text-center pt-8">
@@ -115,18 +124,13 @@ export default function FillBottlePage() {
   }
 
   return (
-    <div className="container max-w-4xl py-8">
-      <div className="mb-8 text-center">
-        <h1 className="text-3xl font-bold">{template.title}</h1>
-        {template.description && (
-          <p className="text-zinc-500 mt-2">{template.description}</p>
-        )}
-      </div>
-
-      <BottleRenderer
-        schema={template.schema}
-        onSubmit={handleSubmit}
-        isSubmitting={isSubmitting}
+    <div className="container py-8">
+      <BottleGrid
+        title={template.title}
+        description={template.description}
+        sections={sections}
+        isEditable={true}
+        onSave={handleSave}
       />
     </div>
   );

@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity, Image, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, Alert } from 'react-native';
+import { Image } from 'expo-image';
 import { useState } from 'react';
 import * as LucideIcons from 'lucide-react-native';
 import { Link, useRouter } from 'expo-router';
@@ -92,18 +93,40 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
 
   return (
     <View className={compact ? "p-2 mb-2 bg-card rounded-xl" : "p-4 border-b border-border bg-background"}>
-      <Link href={`/profile/${username}`} asChild>
-        <TouchableOpacity className="flex-row items-center mb-3">
-          <Image 
-            source={{ uri: avatarUrl }} 
-            className="w-10 h-10 rounded-full mr-3 bg-muted"
-          />
-          <View>
-            <Text className="text-base font-bold text-foreground">{username}</Text>
-            <Text className="text-xs text-muted-foreground">{date}</Text>
-          </View>
+      <View className="flex-row justify-between items-center mb-3">
+        <Link href={`/profile/${username}`} asChild>
+          <TouchableOpacity className="flex-row items-center flex-1">
+            <Image 
+              source={{ uri: avatarUrl }} 
+              className="w-10 h-10 rounded-full mr-3 bg-muted"
+            />
+            <View>
+              <Text className="text-base font-bold text-foreground">{username}</Text>
+              <Text className="text-xs text-muted-foreground">{date}</Text>
+            </View>
+          </TouchableOpacity>
+        </Link>
+        <TouchableOpacity 
+          className="p-2"
+          onPress={() => {
+            Alert.alert("More Options", "What would you like to do?", [
+              { text: "Report Post", style: "destructive", onPress: async () => {
+                const { error } = await supabase.from('reports').insert({
+                  reporter_id: currentUserId,
+                  target_type: 'post',
+                  target_id: item.id,
+                  reason: 'Inappropriate Content'
+                });
+                if (!error) Alert.alert("Reported", "The post has been reported.");
+                else Alert.alert("Error", "Could not submit report.");
+              }},
+              { text: "Cancel", style: "cancel" }
+            ]);
+          }}
+        >
+          <LucideIcons.MoreHorizontal size={20} color="#9ca3af" />
         </TouchableOpacity>
-      </Link>
+      </View>
       
       {!compact && item.trail_posts && item.trail_posts.length > 0 && (
         <View className="mb-3">
@@ -175,7 +198,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
           <Image 
             source={{ uri: item.compressed_image_url || item.image_url }} 
             className="w-full h-full"
-            resizeMode="cover"
+            contentFit="cover"
             blurRadius={item.is_nsfw && !revealNsfw ? 20 : 0}
           />
           {item.is_nsfw && !revealNsfw && (
