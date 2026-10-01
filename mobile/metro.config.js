@@ -6,6 +6,7 @@ const Module = require('module');
 const originalRequire = Module.prototype.require;
 const path = require('path');
 Module.prototype.require = function(request) {
+  
   if (request === 'tailwindcss/package.json') {
     return originalRequire.call(this, path.resolve(__dirname, 'node_modules/tailwindcss/package.json'));
   }

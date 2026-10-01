@@ -5,7 +5,7 @@ import { User, LogOut, Settings, Home } from 'lucide-react-native';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { DrawerContentScrollView, DrawerItemList } from '@react-navigation/drawer';
+import { DrawerContentScrollView, DrawerItemList } from 'expo-router/drawer';
 
 function CustomDrawerContent(props: any) {
   const router = useRouter();
