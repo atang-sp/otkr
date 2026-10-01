@@ -1,6 +1,6 @@
 import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
 import { useEffect, useState, useCallback } from 'react';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../../utils/supabase';
 import { Link, useFocusEffect } from 'expo-router';
 
 export default function MessagesScreen() {

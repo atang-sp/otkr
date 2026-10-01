@@ -6,7 +6,8 @@ import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
 
 export default function PostScreen() {
-  const { id } = useLocalSearchParams();
+  const { id: idParam } = useLocalSearchParams();
+  const id = idParam as string;
   const router = useRouter();
   const [post, setPost] = useState<any>(null);
   const [comments, setComments] = useState<any[]>([]);
@@ -30,7 +31,7 @@ export default function PostScreen() {
     const { data: postData } = await supabase
       .from('posts')
       .select('*, profiles:author_id(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id)')
-      .eq('id', id)
+      .eq('id', id as string)
       .single();
 
     if (postData) {
@@ -57,7 +58,7 @@ export default function PostScreen() {
     // Fetch Comments
     const { data: commentsData } = await supabase
       .from('comments')
-      .select('*, profiles:user_id(username, avatar_url)')
+      .select('*, profiles:author_id(username, avatar_url)')
       .eq('post_id', id)
       .order('created_at', { ascending: true });
 
@@ -76,10 +77,10 @@ export default function PostScreen() {
       .from('comments')
       .insert({
         post_id: id,
-        user_id: userId,
+        author_id: userId,
         content: commentText.trim()
       })
-      .select('*, profiles:user_id(username, avatar_url)')
+      .select('*, profiles:author_id(username, avatar_url)')
       .single();
 
     if (data && !error) {

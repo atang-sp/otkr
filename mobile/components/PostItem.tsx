@@ -111,7 +111,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
           onPress={() => {
             Alert.alert("More Options", "What would you like to do?", [
               { text: "Report Post", style: "destructive", onPress: async () => {
-                const { error } = await supabase.from('reports').insert({
+                const { error } = await (supabase as any).from('reports').insert({
                   reporter_id: currentUserId,
                   target_type: 'post',
                   target_id: item.id,

@@ -14,7 +14,7 @@ Notifications.setNotificationHandler({
     shouldShowAlert: true,
     shouldPlaySound: false,
     shouldSetBadge: false,
-  }),
+  } as any),
 });
 
 async function registerPushNotifications(userId: string) {
@@ -35,7 +35,8 @@ async function registerPushNotifications(userId: string) {
   if (finalStatus !== 'granted') return;
   
   const token = (await Notifications.getExpoPushTokenAsync()).data;
-  await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
+  // Push tokens have been removed from the schema
+  // await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
 }
 
 export default function RootLayout() {

@@ -1,8 +1,8 @@
 import React from 'react';
 import { View } from 'react-native';
-import { MasonryFlashList, MasonryFlashListProps } from '@shopify/flash-list';
+import { FlashList, FlashListProps } from '@shopify/flash-list';
 
-interface MasonryListProps<T> extends Omit<MasonryFlashListProps<T>, 'data' | 'renderItem'> {
+interface MasonryListProps<T> extends Omit<FlashListProps<T>, 'data' | 'renderItem'> {
   data: T[];
   renderItem: (info: { item: T; index: number }) => React.ReactElement | null;
   numColumns?: number;
@@ -25,11 +25,10 @@ export function MasonryList<T>({
   }
 
   return (
-    <MasonryFlashList
+    <FlashList
       data={data}
       numColumns={numColumns}
       renderItem={renderItem}
-      estimatedItemSize={250}
       contentContainerStyle={{ paddingHorizontal: 2 }}
       {...props}
     />

@@ -1,6 +1,6 @@
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert, Modal, ScrollView } from 'react-native';
 import { useState, useEffect } from 'react';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 

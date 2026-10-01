@@ -6,7 +6,8 @@ import { supabase } from '../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
 
 export default function ChatScreen() {
-  const { id } = useLocalSearchParams();
+  const { id: idParam } = useLocalSearchParams();
+  const id = idParam as string;
   const [messages, setMessages] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [text, setText] = useState('');
@@ -45,7 +46,7 @@ export default function ChatScreen() {
     const { data: convData } = await supabase
       .from('conversations')
       .select('*, participant1:participant1_id(username), participant2:participant2_id(username)')
-      .eq('id', id)
+      .eq('id', id as string)
       .single();
       
     if (convData) {

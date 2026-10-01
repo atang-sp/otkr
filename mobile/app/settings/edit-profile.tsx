@@ -8,7 +8,7 @@ import type { Database } from '@otkr/types';
 
 export default function EditProfileScreen() {
   const [profile, setProfile] = useState<Database['public']['Tables']['profiles']['Row'] | null>(null);
-  const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
   const [bio, setBio] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
   const [loading, setLoading] = useState(true);
@@ -23,7 +23,7 @@ export default function EditProfileScreen() {
           const data = await getProfile(supabase, user.id);
           if (data) {
             setProfile(data);
-            setDisplayName(data.display_name || '');
+            setUsername(data.username || '');
             setBio(data.bio || '');
             setAvatarUrl(data.avatar_url || '');
           }
@@ -41,7 +41,7 @@ export default function EditProfileScreen() {
     setSaving(true);
     try {
       await updateProfile(supabase, profile.id, {
-        display_name: displayName,
+        username: username,
         bio,
         avatar_url: avatarUrl,
       });
@@ -75,11 +75,11 @@ export default function EditProfileScreen() {
 
       <ScrollView className="p-4">
         <View className="mb-4">
-          <Text className="text-muted-foreground mb-2 font-medium">Display Name</Text>
+          <Text className="text-muted-foreground mb-2 font-medium">Username</Text>
           <TextInput
             className="bg-card text-foreground px-3 py-3 rounded-lg border border-border"
-            value={displayName}
-            onChangeText={setDisplayName}
+            value={username}
+            onChangeText={setUsername}
             placeholderTextColor="#6b7280"
           />
         </View>

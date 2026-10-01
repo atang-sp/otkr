@@ -1,8 +1,8 @@
 import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useEffect, useState, useCallback } from 'react';
-import { supabase } from '../../utils/supabase';
-import PostItem from '../../components/PostItem';
+import { supabase } from '../../../utils/supabase';
+import PostItem from '../../../components/PostItem';
 import { useFocusEffect } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 
@@ -22,8 +22,8 @@ export default function FeedScreen() {
     const currentUserId = userData?.user?.id || null;
     setUserId(currentUserId);
 
-    let mutedTags = [];
-    let blurredTags = [];
+    let mutedTags: string[] = [];
+    let blurredTags: string[] = [];
     if (currentUserId) {
       const { data: tagPrefs } = await supabase
         .from('user_tag_prefs')
@@ -163,7 +163,6 @@ export default function FeedScreen() {
       ) : (
         <FlashList
           data={data}
-          estimatedItemSize={350}
           keyExtractor={(item) => item.id?.toString()}
           renderItem={({ item }) => (
             <PostItem 

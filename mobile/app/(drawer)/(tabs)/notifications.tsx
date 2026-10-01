@@ -1,6 +1,6 @@
 import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
 import { useEffect, useState, useCallback } from 'react';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../../utils/supabase';
 import { Link } from 'expo-router';
 import { useFocusEffect } from 'expo-router';
 
@@ -18,7 +18,7 @@ export default function NotificationsScreen() {
     const { data } = await supabase
       .from('notifications')
       .select('*, actor:actor_id(username, avatar_url), post:post_id(id, caption, image_url)')
-      .eq('user_id', userData.user.id)
+      .eq('recipient_id', userData.user.id)
       .order('created_at', { ascending: false })
       .limit(30);
 
