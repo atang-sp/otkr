@@ -120,7 +120,7 @@ export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: 
   const [schema, setSchema] = useState<BottleBuilderSection[]>(
     initialSchema.map((sec, idx) => ({
       ...sec,
-      id: sec.id || `section_${Date.now()}_${idx}`,
+      id: sec.id || `section_init_${idx}`,
       section_name: sec.section_name || (sec as any).label || `Section ${idx + 1}`,
       labels: sec.labels || (sec as any).options || [],
     }))
