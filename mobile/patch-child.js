@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const file = path.resolve(__dirname, '../../node_modules/nativewind/dist/metro/tailwind/v3/child.js');
+const file = path.resolve(__dirname, '../node_modules/nativewind/dist/metro/tailwind/v3/child.js');
 
 if (!fs.existsSync(file)) {
   console.log('child.js not found, skipping patch');
