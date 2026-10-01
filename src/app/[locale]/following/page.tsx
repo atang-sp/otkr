@@ -4,7 +4,7 @@ import { Link } from "@/i18n/routing";
 import Image from "next/image";
 import { createClient } from "@/lib/supabase/server";
 import { SingleColumnFeed } from "@/components/single-column-feed";
-import type { PostWithAuthor, Profile } from "@/lib/supabase/types";
+import type { PostWithAuthor, Profile } from "@otkr/types";
 import { Users } from "lucide-react";
 
 export const dynamic = "force-dynamic";

@@ -1,4 +1,4 @@
-import type { PostWithAuthor } from "@/lib/supabase/types";
+import type { PostWithAuthor } from "@otkr/types";
 import { Link } from "@/i18n/routing";
 import Image from "next/image";
 

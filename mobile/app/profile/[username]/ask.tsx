@@ -3,6 +3,7 @@ import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useState, useEffect } from 'react';
 import { supabase } from '../../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
+import { getProfileByUsername, createAsk } from '@otkr/api';
 
 export default function AskScreen() {
   const { username } = useLocalSearchParams();
@@ -14,8 +15,12 @@ export default function AskScreen() {
 
   useEffect(() => {
     const fetchUser = async () => {
-      const { data } = await supabase.from('profiles').select('id').eq('username', username).single();
-      if (data) setTargetUserId(data.id);
+      try {
+        const data = await getProfileByUsername(supabase, String(username));
+        if (data) setTargetUserId(data.id);
+      } catch (error) {
+        console.error(error);
+      }
     };
     fetchUser();
   }, [username]);
@@ -38,20 +43,20 @@ export default function AskScreen() {
       return;
     }
 
-    const { error } = await supabase.from('asks').insert({
-      recipient_id: targetUserId,
-      asker_id: currentUserId,
-      content: content.trim(),
-      is_anonymous: isAnonymous,
-    });
+    try {
+      await createAsk(supabase, {
+        recipient_id: targetUserId,
+        asker_id: currentUserId,
+        content: content.trim(),
+        is_anonymous: isAnonymous,
+      });
 
-    setLoading(false);
-
-    if (error) {
-      Alert.alert('Error', error.message);
-    } else {
+      setLoading(false);
       Alert.alert('Success', 'Your ask has been sent!');
       router.back();
+    } catch (error: any) {
+      setLoading(false);
+      Alert.alert('Error', error.message);
     }
   };
 

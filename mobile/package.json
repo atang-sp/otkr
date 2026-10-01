@@ -4,6 +4,8 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
+    "@otkr/api": "*",
+    "@otkr/types": "*",
     "@react-native-async-storage/async-storage": "^3.1.1",
     "@react-navigation/drawer": "^7.14.3",
     "@supabase/supabase-js": "^2.117.2",

@@ -3,6 +3,7 @@ import { useState, useEffect } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
+import { getPost, createPost } from '@otkr/api';
 
 export default function ReblogScreen() {
   const { id } = useLocalSearchParams();
@@ -15,8 +16,12 @@ export default function ReblogScreen() {
 
   useEffect(() => {
     async function fetchParent() {
-      const { data } = await supabase.from('posts').select('*').eq('id', id).single();
-      if (data) setParentPost(data);
+      try {
+        const data = await getPost(supabase, String(id));
+        if (data) setParentPost(data);
+      } catch (error) {
+        console.error(error);
+      }
     }
     if (id) fetchParent();
   }, [id]);
@@ -36,9 +41,8 @@ export default function ReblogScreen() {
     const root_post_id = parentPost.root_post_id || parentPost.id;
     const trail_ids = [...(parentPost.trail_ids || []), parentPost.id];
 
-    const { error } = await supabase
-      .from('posts')
-      .insert({
+    try {
+      await createPost(supabase, {
         author_id: user.id,
         caption: caption || null,
         tags: tagArray || [],
@@ -50,13 +54,12 @@ export default function ReblogScreen() {
         compressed_image_url: parentPost.compressed_image_url,
         width: parentPost.width,
         height: parentPost.height
-      });
-
-    setIsSubmitting(false);
-    if (!error) {
+      } as any);
+      setIsSubmitting(false);
       router.back();
-    } else {
+    } catch (error) {
       console.error(error);
+      setIsSubmitting(false);
     }
   };
 

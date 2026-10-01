@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updateProfile } from "./actions";
-import type { Profile } from "@/lib/supabase/types";
+import type { Profile } from "@otkr/types";
 import { useRouter } from "@/i18n/routing";
 import { prepareImageUpload } from "@/lib/prepare-image-upload";
 import { useTranslations } from "next-intl";

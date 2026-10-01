@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
-import { Database } from "@/lib/supabase/types";
+import { Database } from "@otkr/types";
 
 export default function BottlesDemoPage() {
   const t = useTranslations("Bottle");

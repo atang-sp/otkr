@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
+import { getBlocks, unblockUser } from '@otkr/api';
 
 export default function BlocksScreen() {
   const [blocks, setBlocks] = useState<any[]>([]);
@@ -16,11 +17,12 @@ export default function BlocksScreen() {
   const fetchBlocks = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      const { data } = await supabase
-        .from('blocks')
-        .select('*, blocked:blocked_id(id, username, avatar_url, display_name)')
-        .eq('blocker_id', user.id);
-      if (data) setBlocks(data);
+      try {
+        const data = await getBlocks(supabase, user.id);
+        if (data) setBlocks(data);
+      } catch (error) {
+        console.error(error);
+      }
     }
     setLoading(false);
   };
@@ -28,8 +30,12 @@ export default function BlocksScreen() {
   const handleUnblock = async (blockedId: string) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      await supabase.from('blocks').delete().eq('blocker_id', user.id).eq('blocked_id', blockedId);
-      fetchBlocks();
+      try {
+        await unblockUser(supabase, user.id, blockedId);
+        fetchBlocks();
+      } catch (error) {
+        console.error(error);
+      }
     }
   };
 

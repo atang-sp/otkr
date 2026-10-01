@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Heart, MessageCircle, Share, EyeOff, Plus, Repeat, Lock, Users, UserCheck, BookOpen } from "lucide-react";
 import { useRouter } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
-import type { PostWithAuthor } from "@/lib/supabase/types";
+import type { PostWithAuthor } from "@otkr/types";
 import { toggleLike } from "@/app/actions/like";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 import { getSensitiveTag } from "@/lib/content-warning";

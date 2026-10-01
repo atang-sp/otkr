@@ -10,7 +10,7 @@ import { useRouter } from "@/i18n/routing";
 import { Heart, Sparkles, Plus, Image as ImageIcon, EyeOff, Repeat, Lock, Users, UserCheck, BookOpen } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleLike } from "@/app/actions/like";
-import type { PostWithAuthor } from "@/lib/supabase/types";
+import type { PostWithAuthor } from "@otkr/types";
 import { useNsfwPreference } from "@/lib/nsfw-preference";
 import { getSensitiveTag } from "@/lib/content-warning";
 import { ReblogDialog } from "./reblog-dialog";

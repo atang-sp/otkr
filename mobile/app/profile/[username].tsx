@@ -2,6 +2,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import ProfileView from '../../components/ProfileView';
+import { getProfile } from '@otkr/api';
 
 export default function UserProfileScreen() {
   const { username } = useLocalSearchParams();
@@ -13,9 +14,13 @@ export default function UserProfileScreen() {
       const { data } = await supabase.auth.getUser();
       if (data?.user) {
         setCurrentUserId(data.user.id);
-        const { data: profile } = await supabase.from('profiles').select('username').eq('id', data.user.id).single();
-        if (profile) {
-          setCurrentUserUsername(profile.username);
+        try {
+          const profile = await getProfile(supabase, data.user.id);
+          if (profile) {
+            setCurrentUserUsername(profile.username);
+          }
+        } catch (error) {
+          console.error(error);
         }
       }
     };

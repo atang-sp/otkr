@@ -1,7 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import { SingleColumnFeed } from "@/components/single-column-feed";
 import { createClient } from "@/lib/supabase/server";
-import type { PostWithAuthor } from "@/lib/supabase/types";
+import type { PostWithAuthor } from "@otkr/types";
 import { Link } from "@/i18n/routing";
 import { redirect } from "next/navigation";
 

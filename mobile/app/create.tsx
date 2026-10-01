@@ -4,6 +4,7 @@ import { supabase } from '../utils/supabase';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as LucideIcons from 'lucide-react-native';
+import { createPost } from '@otkr/api';
 
 export default function CreatePostScreen() {
   const [content, setContent] = useState('');
@@ -81,18 +82,14 @@ export default function CreatePostScreen() {
         // The trigger or web uses compressed_image_url but we'll just set image_url
       }
 
-      const { error } = await supabase.from('posts').insert([postData]);
+      await createPost(supabase, postData as any);
 
-      if (error) {
-        throw new Error(error.message);
-      } else {
-        Alert.alert('Success', 'Post created successfully!');
-        setContent('');
-        setTitle('');
-        setTagsText('');
-        setImageUri(null);
-        router.push('/(tabs)/');
-      }
+      Alert.alert('Success', 'Post created successfully!');
+      setContent('');
+      setTitle('');
+      setTagsText('');
+      setImageUri(null);
+      router.push('/(tabs)/');
     } catch (err: any) {
       Alert.alert('Error', err.message);
     } finally {

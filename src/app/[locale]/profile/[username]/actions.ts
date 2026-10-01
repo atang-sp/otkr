@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { Database } from "@/lib/supabase/types";
+import type { Database } from "@otkr/types";
 
 export async function toggleFollow(followingId: string) {
   const supabase = await createClient();

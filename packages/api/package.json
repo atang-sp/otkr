@@ -1,0 +1,13 @@
+{
+  "name": "@otkr/api",
+  "version": "0.1.0",
+  "main": "index.ts",
+  "private": true,
+  "dependencies": {
+    "@otkr/types": "*",
+    "@supabase/supabase-js": "^2.116.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0"
+  }
+}

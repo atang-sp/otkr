@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
-import * as ClipboardExpo from 'expo-clipboard'; // Assuming expo-clipboard or basic copy
+import * as ClipboardExpo from 'expo-clipboard';
+import { getInvites, createInviteCode } from '@otkr/api';
 
 export default function InvitesScreen() {
   const [invites, setInvites] = useState<any[]>([]);
@@ -17,12 +18,12 @@ export default function InvitesScreen() {
   const fetchInvites = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      const { data } = await supabase
-        .from('invite_codes')
-        .select('*')
-        .eq('created_by', user.id)
-        .order('created_at', { ascending: false });
-      if (data) setInvites(data);
+      try {
+        const data = await getInvites(supabase, user.id);
+        if (data) setInvites(data);
+      } catch (error) {
+        console.error(error);
+      }
     }
     setLoading(false);
   };
@@ -31,11 +32,12 @@ export default function InvitesScreen() {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       const code = Math.random().toString(36).substring(2, 10).toUpperCase();
-      await supabase.from('invite_codes').insert({
-        code,
-        created_by: user.id
-      });
-      fetchInvites();
+      try {
+        await createInviteCode(supabase, user.id, code);
+        fetchInvites();
+      } catch (error) {
+        console.error(error);
+      }
     }
   };
 

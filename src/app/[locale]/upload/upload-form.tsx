@@ -27,7 +27,7 @@ import {
   PenTool,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Database } from "@/lib/supabase/types";
+import { Database } from "@otkr/types";
 
 const PRESET_TAGS = ["spanking", "otk", "paddle", "cane", "discipline", "corner", "manual"];
 

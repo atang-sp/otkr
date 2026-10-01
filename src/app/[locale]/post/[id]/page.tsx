@@ -5,7 +5,7 @@ import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 import { PostActions } from "./post-actions";
 import { Comments } from "./comments";
-import type { CommentWithAuthor, PostWithAuthor } from "@/lib/supabase/types";
+import type { CommentWithAuthor, PostWithAuthor } from "@otkr/types";
 import { getTranslations } from "next-intl/server";
 import { SensitivePostImage } from "./sensitive-image";
 import { TrailRenderer } from "@/components/trail-renderer";

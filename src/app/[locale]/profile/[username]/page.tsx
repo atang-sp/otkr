@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { MasonryFeed } from "@/components/masonry-feed";
 import { ProfileHeader } from "./profile-header";
-import type { PostWithAuthor, Database } from "@/lib/supabase/types";
+import type { PostWithAuthor, Database } from "@otkr/types";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Link } from "@/i18n/routing";
 import { getUserBottles } from "@/app/actions/bottles";

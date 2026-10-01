@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { supabase } from '../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
+import { getBottleTemplate, saveUserBottle } from '@otkr/api';
 
 export default function FillBottleScreen() {
   const { id } = useLocalSearchParams();
@@ -15,7 +16,8 @@ export default function FillBottleScreen() {
 
   useEffect(() => {
     async function fetchTemplate() {
-      const { data } = await supabase.from('bottle_templates').select('*').eq('id', id).single();
+      try {
+        const data = await getBottleTemplate(supabase, String(id));
       if (data) {
         setTemplate(data);
         const initAnswers: Record<string, number> = {};
@@ -23,6 +25,9 @@ export default function FillBottleScreen() {
           initAnswers[sec.id || sec.section_name] = 0;
         });
         setAnswers(initAnswers);
+      }
+      } catch (error) {
+        console.error(error);
       }
       setLoading(false);
     }
@@ -38,23 +43,16 @@ export default function FillBottleScreen() {
       return;
     }
 
-    const { error } = await supabase
-      .from('user_bottles')
-      .upsert({
-        user_id: userData.user.id,
-        template_id: id,
-        answers,
-        color_hex: color,
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'user_id, template_id' });
-
-    setSaving(false);
-    if (!error) {
+    try {
+      await saveUserBottle(supabase, userData.user.id, String(id), answers, color);
+      setSaving(false);
       Alert.alert('Success', 'Your bottle has been thrown into the sea!', [
         { text: 'OK', onPress: () => router.back() }
       ]);
-    } else {
+    } catch (error: any) {
+      setSaving(false);
       Alert.alert('Error', 'Failed to throw bottle.');
+      console.error(error);
     }
   };
 

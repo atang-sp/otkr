@@ -3,7 +3,7 @@ import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 import { GenerateInviteButton } from "./generate-invite-button";
-import type { Invite, Profile } from "@/lib/supabase/types";
+import type { Invite, Profile } from "@otkr/types";
 import { Ticket, GitMerge, ShieldAlert } from "lucide-react";
 
 export const dynamic = "force-dynamic";

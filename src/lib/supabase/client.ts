@@ -1,5 +1,5 @@
 import { createBrowserClient } from "@supabase/ssr";
-import type { Database } from "./types";
+import type { Database } from "@otkr/types";
 
 /**
  * 浏览器端 Supabase 客户端

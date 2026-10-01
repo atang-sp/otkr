@@ -2,6 +2,7 @@ import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator } fro
 import { useState } from 'react';
 import { supabase } from '../utils/supabase';
 import { useRouter } from 'expo-router';
+import { checkInviteCode, checkUsernameAvailable } from '@otkr/api';
 
 export default function RegisterScreen() {
   const [step, setStep] = useState<'invite' | 'details'>('invite');
@@ -19,23 +20,20 @@ export default function RegisterScreen() {
       return;
     }
     setLoading(true);
-    const { data, error } = await supabase.rpc('check_invite_code', {
-      code_input: inviteCode.trim().toUpperCase(),
-    });
-    
-    setLoading(false);
-    
-    if (error) {
+    try {
+      const data = await checkInviteCode(supabase, inviteCode.trim().toUpperCase());
+      setLoading(false);
+      
+      if (!data) {
+        Alert.alert('Error', 'Invite code is invalid or has already been used.');
+        return;
+      }
+      
+      setStep('details');
+    } catch (error) {
+      setLoading(false);
       Alert.alert('Error', 'Could not verify invite code.');
-      return;
     }
-    
-    if (!data) {
-      Alert.alert('Error', 'Invite code is invalid or has already been used.');
-      return;
-    }
-    
-    setStep('details');
   }
 
   async function handleRegister() {
@@ -55,14 +53,16 @@ export default function RegisterScreen() {
     setLoading(true);
     
     // Check username availability
-    const { data: usernameAvailable, error: usernameError } = await supabase.rpc(
-      'is_username_available',
-      { candidate: username.trim() }
-    );
-    
-    if (usernameError || !usernameAvailable) {
+    try {
+      const usernameAvailable = await checkUsernameAvailable(supabase, username.trim());
+      if (!usernameAvailable) {
+        setLoading(false);
+        Alert.alert('Error', 'Username is already taken or unavailable.');
+        return;
+      }
+    } catch (error) {
       setLoading(false);
-      Alert.alert('Error', 'Username is already taken or unavailable.');
+      Alert.alert('Error', 'Could not verify username.');
       return;
     }
 

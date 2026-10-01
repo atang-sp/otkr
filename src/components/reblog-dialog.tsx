@@ -9,7 +9,7 @@ import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { createReblog } from "@/app/actions/reblog";
 import { toggleRepost } from "@/app/actions/repost";
-import type { PostWithAuthor } from "@/lib/supabase/types";
+import type { PostWithAuthor } from "@otkr/types";
 import { Loader2 } from "lucide-react";
 
 interface ReblogDialogProps {

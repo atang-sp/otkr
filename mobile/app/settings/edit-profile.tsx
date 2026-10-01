@@ -3,9 +3,11 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
+import { getProfile, updateProfile } from '@otkr/api';
+import type { Database } from '@otkr/types';
 
 export default function EditProfileScreen() {
-  const [profile, setProfile] = useState<any>(null);
+  const [profile, setProfile] = useState<Database['public']['Tables']['profiles']['Row'] | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [bio, setBio] = useState('');
   const [avatarUrl, setAvatarUrl] = useState('');
@@ -17,12 +19,16 @@ export default function EditProfileScreen() {
     async function fetchProfile() {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        const { data } = await supabase.from('profiles').select('*').eq('id', user.id).single();
-        if (data) {
-          setProfile(data);
-          setDisplayName(data.display_name || '');
-          setBio(data.bio || '');
-          setAvatarUrl(data.avatar_url || '');
+        try {
+          const data = await getProfile(supabase, user.id);
+          if (data) {
+            setProfile(data);
+            setDisplayName(data.display_name || '');
+            setBio(data.bio || '');
+            setAvatarUrl(data.avatar_url || '');
+          }
+        } catch (error) {
+          console.error("Error fetching profile", error);
         }
       }
       setLoading(false);
@@ -31,22 +37,19 @@ export default function EditProfileScreen() {
   }, []);
 
   const handleSave = async () => {
+    if (!profile) return;
     setSaving(true);
-    const { error } = await supabase
-      .from('profiles')
-      .update({
+    try {
+      await updateProfile(supabase, profile.id, {
         display_name: displayName,
         bio,
         avatar_url: avatarUrl,
-        updated_at: new Date().toISOString()
-      })
-      .eq('id', profile.id);
-
-    setSaving(false);
-    if (error) {
-      Alert.alert('Error', error.message);
-    } else {
+      });
+      setSaving(false);
       Alert.alert('Success', 'Profile updated!');
+    } catch (error: any) {
+      setSaving(false);
+      Alert.alert('Error', error.message);
     }
   };
 

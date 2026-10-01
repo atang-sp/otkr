@@ -6,7 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { EditProfileDialog } from "./edit-profile-dialog";
 import { useTranslations } from "next-intl";
 import { toggleFollow, toggleBlock } from "./actions";
-import type { Profile } from "@/lib/supabase/types";
+import type { Profile } from "@otkr/types";
 import { useRouter, Link } from "@/i18n/routing";
 import { CalendarDays, Ban, Sparkles, Settings, MessageSquare, Link as LinkIcon } from "lucide-react";
 

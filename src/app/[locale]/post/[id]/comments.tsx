@@ -8,7 +8,7 @@ import { Link } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
 import { addComment, deleteComment } from "./comment-actions";
 import { Trash2 } from "lucide-react";
-import type { CommentWithAuthor } from "@/lib/supabase/types";
+import type { CommentWithAuthor } from "@otkr/types";
 
 export function Comments({
   postId,

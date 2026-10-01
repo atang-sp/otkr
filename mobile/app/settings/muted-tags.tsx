@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
+import { getMutedTags, muteTag, unmuteTag } from '@otkr/api';
 
 export default function MutedTagsScreen() {
   const [tags, setTags] = useState<any[]>([]);
@@ -17,11 +18,12 @@ export default function MutedTagsScreen() {
   const fetchTags = async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      const { data } = await supabase
-        .from('user_tag_prefs')
-        .select('*')
-        .eq('user_id', user.id);
-      if (data) setTags(data);
+      try {
+        const data = await getMutedTags(supabase, user.id);
+        if (data) setTags(data);
+      } catch (error) {
+        console.error(error);
+      }
     }
     setLoading(false);
   };
@@ -32,22 +34,25 @@ export default function MutedTagsScreen() {
     
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      await supabase.from('user_tag_prefs').upsert({
-        user_id: user.id,
-        tag: trimmed,
-        action: 'mute',
-        updated_at: new Date().toISOString()
-      }, { onConflict: 'user_id, tag' });
-      setNewTag('');
-      fetchTags();
+      try {
+        await muteTag(supabase, user.id, trimmed);
+        setNewTag('');
+        fetchTags();
+      } catch (error) {
+        console.error(error);
+      }
     }
   };
 
   const handleRemove = async (tag: string) => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
-      await supabase.from('user_tag_prefs').delete().eq('user_id', user.id).eq('tag', tag);
-      fetchTags();
+      try {
+        await unmuteTag(supabase, user.id, tag);
+        fetchTags();
+      } catch (error) {
+        console.error(error);
+      }
     }
   };
 

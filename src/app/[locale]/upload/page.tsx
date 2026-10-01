@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { UploadForm } from "./upload-form";
 import { Link } from "@/i18n/routing";
 import { ArrowLeft } from "lucide-react";
-import { Database } from "@/lib/supabase/types";
+import { Database } from "@otkr/types";
 
 export const metadata = {
   title: "New Post · OTKr",

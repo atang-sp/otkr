@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
-import type { CommentWithAuthor } from "@/lib/supabase/types";
+import type { CommentWithAuthor } from "@otkr/types";
 
 export async function addComment(postId: string, content: string) {
   const supabase = await createClient();
