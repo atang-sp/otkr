@@ -46,12 +46,12 @@ export default function FillBottleScreen() {
     try {
       await saveUserBottle(supabase, userData.user.id, String(id), answers, color);
       setSaving(false);
-      Alert.alert('Success', 'Your bottle has been thrown into the sea!', [
+      Alert.alert('Success', 'Preference bottle saved successfully!', [
         { text: 'OK', onPress: () => router.back() }
       ]);
     } catch (error: any) {
       setSaving(false);
-      Alert.alert('Error', 'Failed to throw bottle.');
+      Alert.alert('Error', 'Failed to save preference bottle.');
       console.error(error);
     }
   };
