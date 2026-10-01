@@ -30,9 +30,9 @@ export async function processAndUploadImage(
   let image = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
 
   if (username) {
-    // Use a square SVG of size Math.min(width, height) to guarantee it's never larger than the base image,
-    // regardless of whether EXIF orientation swap was applied by Sharp automatically or not.
-    const S = Math.min(rawMetadata.width, rawMetadata.height);
+    // Use the post-rotation dimensions (width/height already account for EXIF orientation swap)
+    // so the watermark SVG is never larger than the rotated base image.
+    const S = Math.min(width, height);
     const fontSize = Math.max(16, Math.floor(S * 0.03));
     const svgWatermark = `
       <svg width="${S}" height="${S}">
