@@ -2,7 +2,7 @@ import { Tabs, useRouter } from 'expo-router';
 import { Home, Plus, Bell, MessageCircle, Sparkles, User, Settings } from 'lucide-react-native';
 import { View, TouchableOpacity, Platform } from 'react-native';
 import { useColorScheme } from 'nativewind';
-import { DrawerActions } from '@react-navigation/native';
+import { DrawerActions } from 'expo-router/drawer';
 import { useNavigation } from 'expo-router';
 
 export default function TabLayout() {
