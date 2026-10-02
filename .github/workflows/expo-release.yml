@@ -13,6 +13,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Verify release comes from master
         run: |
@@ -47,3 +49,33 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: bunx eas-cli build --platform android --profile production --non-interactive
+
+      - name: Export matching APK for download
+        working-directory: ./mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          bunx eas-cli build:list --platform android --build-profile preview --status finished --limit 10 --json --non-interactive > /tmp/otkr-preview-builds.json
+          mkdir -p ../release-artifacts
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+          const builds = JSON.parse(fs.readFileSync('/tmp/otkr-preview-builds.json', 'utf8'));
+          const sourceCommit = execFileSync('git', ['log', '-1', '--format=%H', '--', 'mobile', 'packages', 'package.json', 'bun.lock'], { cwd: '..', encoding: 'utf8' }).trim();
+          const build = builds.find(item => item.gitCommitHash === sourceCommit);
+          if (!build) throw new Error('No finished APK matches this mobile source commit');
+          const url = build.artifacts?.applicationArchiveUrl || build.artifacts?.buildUrl;
+          if (!url) throw new Error('Matching build has no APK download URL');
+          (async () => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`APK download failed: ${response.status}`);
+            fs.writeFileSync(`../release-artifacts/OTKr-${JSON.parse(fs.readFileSync('app.json', 'utf8')).expo.version}.apk`, Buffer.from(await response.arrayBuffer()));
+            fs.writeFileSync('../release-artifacts/build-info.json', JSON.stringify({ id: build.id, sourceCommit, appVersion: build.appVersion, appBuildVersion: build.appBuildVersion }, null, 2));
+          })().catch(error => { console.error(error); process.exit(1); });
+          NODE
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-apk
+          path: release-artifacts/
