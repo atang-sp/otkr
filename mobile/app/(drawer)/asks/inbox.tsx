@@ -1,7 +1,7 @@
-import { View, Text, FlatList, ActivityIndicator, TouchableOpacity, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
-import { useEffect, useState, useCallback } from 'react';
-import { supabase } from '../../utils/supabase';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { View, Text, FlatList, ActivityIndicator, TouchableOpacity, TextInput } from 'react-native';
+import { useState, useCallback } from 'react';
+import { supabase } from '../../../utils/supabase';
+import { useFocusEffect } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
 
 export default function AsksInboxScreen() {
@@ -10,7 +10,6 @@ export default function AsksInboxScreen() {
   const [userId, setUserId] = useState<string | null>(null);
   const [answeringId, setAnsweringId] = useState<string | null>(null);
   const [answerText, setAnswerText] = useState('');
-  const router = useRouter();
 
   const fetchAsks = async () => {
     const { data: userData } = await supabase.auth.getUser();
@@ -82,12 +81,6 @@ export default function AsksInboxScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <View className="flex-row items-center p-4 border-b border-border pt-12">
-        <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
-        </TouchableOpacity>
-        <Text className="text-foreground text-xl font-bold">Asks Inbox</Text>
-      </View>
 
       <FlatList
         data={asks}

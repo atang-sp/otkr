@@ -1,8 +1,8 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { useState, useEffect } from 'react';
-import { supabase } from '../../utils/supabase';
-import { useRouter } from 'expo-router';
-import * as LucideIcons from 'lucide-react-native';
+import { supabase } from '../../../utils/supabase';
+import { Stack } from 'expo-router';
 import { getProfile, updateProfile } from '@otkr/api';
 import type { Database } from '@otkr/types';
 
@@ -13,7 +13,7 @@ export default function EditProfileScreen() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const router = useRouter();
+  const headerHeight = useHeaderHeight();
 
   useEffect(() => {
     async function fetchProfile() {
@@ -62,18 +62,10 @@ export default function EditProfileScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
-      <View className="flex-row items-center p-4 border-b border-border pt-12">
-        <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
-        </TouchableOpacity>
-        <Text className="text-foreground text-xl font-bold flex-1">Edit Profile</Text>
-        <TouchableOpacity onPress={handleSave} disabled={saving}>
-          {saving ? <ActivityIndicator color="#f43f5e" /> : <Text className="text-rose-500 font-bold text-base">Save</Text>}
-        </TouchableOpacity>
-      </View>
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
+      <Stack.Screen options={{ headerRight: () => (<TouchableOpacity onPress={handleSave} disabled={saving} accessibilityRole="button" accessibilityLabel="保存个人资料" style={{ minWidth: 48, minHeight: 48, justifyContent: 'center', alignItems: 'center' }}>{saving ? <ActivityIndicator color="#f43f5e" /> : <Text className="text-rose-500 font-bold">保存</Text>}</TouchableOpacity>) }} />
 
-      <ScrollView className="p-4">
+      <ScrollView keyboardShouldPersistTaps="handled" className="p-4">
         <View className="mb-4">
           <Text className="text-muted-foreground mb-2 font-medium">Username</Text>
           <TextInput

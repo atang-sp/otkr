@@ -1,13 +1,15 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 /* eslint-disable */
 import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { supabase } from '../../utils/supabase';
-import PostItem from '../../components/PostItem';
+import { supabase } from '../../../utils/supabase';
+import PostItem from '../../../components/PostItem';
 
 export default function PostScreen() {
   const { id: idParam } = useLocalSearchParams();
   const id = idParam as string;
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
   const [post, setPost] = useState<any>(null);
   const [comments, setComments] = useState<any[]>([]);
@@ -110,7 +112,7 @@ export default function PostScreen() {
     <KeyboardAvoidingView 
       className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen options={{ title: 'Post', headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
       <FlatList

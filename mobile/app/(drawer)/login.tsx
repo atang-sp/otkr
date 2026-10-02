@@ -1,12 +1,14 @@
-import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useState } from 'react';
-import { supabase } from '../utils/supabase';
+import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
 
   async function signInWithEmail() {
@@ -16,12 +18,13 @@ export default function LoginScreen() {
       password: password,
     });
     if (error) Alert.alert('Error', error.message);
-    else router.replace('/(tabs)');
+    else router.replace('/(drawer)/(tabs)');
     setLoading(false);
   }
 
   return (
-    <View className="flex-1 bg-background justify-center px-6">
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 24 }}>
       <View className="mb-10">
         <Text className="text-3xl font-bold text-foreground text-center mb-2">Welcome Back</Text>
         <Text className="text-base text-muted-foreground text-center">Sign in to your account</Text>
@@ -78,6 +81,7 @@ export default function LoginScreen() {
           <Text className="text-muted-foreground text-sm font-medium">Forgot Password?</Text>
         </TouchableOpacity>
       </View>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }

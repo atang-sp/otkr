@@ -1,6 +1,7 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
 import { useState } from 'react';
-import { supabase } from '../utils/supabase';
+import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as LucideIcons from 'lucide-react-native';
@@ -12,6 +13,7 @@ export default function CreatePostScreen() {
   const [tagsText, setTagsText] = useState('');
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
 
   const pickImage = async () => {
@@ -89,7 +91,7 @@ export default function CreatePostScreen() {
       setTitle('');
       setTagsText('');
       setImageUri(null);
-      router.push('/(tabs)/');
+      router.dismissTo('/(drawer)/(tabs)');
     } catch (err: any) {
       Alert.alert('Error', err.message);
     } finally {
@@ -98,11 +100,11 @@ export default function CreatePostScreen() {
   };
 
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} 
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       className="flex-1 bg-background"
     >
-      <ScrollView className="flex-1 px-4 py-6">
+      <ScrollView keyboardShouldPersistTaps="handled" className="flex-1 px-4 py-6">
         <Text className="text-2xl font-bold text-foreground mb-6">Create New Post</Text>
         
         <View className="mb-4">

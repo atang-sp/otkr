@@ -1,12 +1,13 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
 import { useState } from 'react';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../../utils/supabase';
 import { useRouter } from 'expo-router';
-import * as LucideIcons from 'lucide-react-native';
 
 export default function ResetPasswordScreen() {
   const [password, setPassword] = useState('');
   const [saving, setSaving] = useState(false);
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
 
   const handleUpdatePassword = async () => {
@@ -28,13 +29,7 @@ export default function ResetPasswordScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
-      <View className="flex-row items-center p-4 border-b border-border pt-12">
-        <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
-        </TouchableOpacity>
-        <Text className="text-foreground text-xl font-bold flex-1">Reset Password</Text>
-      </View>
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
 
       <View className="p-4">
         <Text className="text-muted-foreground mb-4 text-center">

@@ -1,7 +1,7 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { supabase } from '../../utils/supabase';
-import ProfileView from '../../components/ProfileView';
+import { supabase } from '../../../utils/supabase';
+import ProfileView from '../../../components/ProfileView';
 import { getProfile } from '@otkr/api';
 
 export default function UserProfileScreen() {

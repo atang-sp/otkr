@@ -1,7 +1,8 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
-import { useEffect, useState } from 'react';
-import { supabase } from '../../utils/supabase';
-import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { supabase } from '../../../utils/supabase';
+import { useFocusEffect } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
 import { getMutedTags, muteTag, unmuteTag } from '@otkr/api';
 
@@ -9,13 +10,9 @@ export default function MutedTagsScreen() {
   const [tags, setTags] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [newTag, setNewTag] = useState('');
-  const router = useRouter();
+  const headerHeight = useHeaderHeight();
 
-  useEffect(() => {
-    fetchTags();
-  }, []);
-
-  const fetchTags = async () => {
+  const fetchTags = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       try {
@@ -26,7 +23,12 @@ export default function MutedTagsScreen() {
       }
     }
     setLoading(false);
-  };
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void fetchTags();
+  }, [fetchTags]));
+
 
   const handleAddTag = async () => {
     const trimmed = newTag.trim().toLowerCase();
@@ -65,13 +67,7 @@ export default function MutedTagsScreen() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
-      <View className="flex-row items-center p-4 border-b border-border pt-12">
-        <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
-        </TouchableOpacity>
-        <Text className="text-foreground text-xl font-bold">Muted Tags</Text>
-      </View>
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
 
       <View className="p-4 flex-row border-b border-border">
         <TextInput

@@ -1,7 +1,7 @@
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Alert, Clipboard } from 'react-native';
-import { useEffect, useState } from 'react';
-import { supabase } from '../../utils/supabase';
-import { useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { supabase } from '../../../utils/supabase';
+import { Stack, useFocusEffect } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
 import * as ClipboardExpo from 'expo-clipboard';
 import { getInvites, createInviteCode } from '@otkr/api';
@@ -9,13 +9,8 @@ import { getInvites, createInviteCode } from '@otkr/api';
 export default function InvitesScreen() {
   const [invites, setInvites] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
 
-  useEffect(() => {
-    fetchInvites();
-  }, []);
-
-  const fetchInvites = async () => {
+  const fetchInvites = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       try {
@@ -26,7 +21,12 @@ export default function InvitesScreen() {
       }
     }
     setLoading(false);
-  };
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void fetchInvites();
+  }, [fetchInvites]));
+
 
   const generateInvite = async () => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -65,15 +65,8 @@ export default function InvitesScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <View className="flex-row items-center p-4 border-b border-border pt-12">
-        <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
-        </TouchableOpacity>
-        <Text className="text-foreground text-xl font-bold flex-1">Invites</Text>
-        <TouchableOpacity onPress={generateInvite}>
-          <Text className="text-rose-500 font-bold text-base">Generate</Text>
-        </TouchableOpacity>
-      </View>
+      <Stack.Screen options={{ headerRight: () => (<TouchableOpacity onPress={generateInvite} accessibilityRole="button" style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}><Text className="text-rose-500 font-bold">生成</Text></TouchableOpacity>) }} />
+
 
       <FlatList
         data={invites}
@@ -104,7 +97,7 @@ export default function InvitesScreen() {
         )}
         ListEmptyComponent={
           <View className="py-20 items-center">
-            <Text className="text-muted-foreground">You haven't generated any invites yet.</Text>
+            <Text className="text-muted-foreground">You haven&apos;t generated any invites yet.</Text>
           </View>
         }
       />

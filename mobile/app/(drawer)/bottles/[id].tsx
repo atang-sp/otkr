@@ -1,11 +1,11 @@
 import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
 import { useEffect, useState } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { Database } from '@otkr/types';
 import { getBottleTemplate, saveUserBottle } from '@otkr/api';
-import { supabase } from '../../utils/supabase';
-import PreferenceBottleGrid from '../../components/PreferenceBottleGrid';
-import { bottleAnswers, bottleSections } from '../../utils/preference-bottles';
+import { supabase } from '../../../utils/supabase';
+import PreferenceBottleGrid from '../../../components/PreferenceBottleGrid';
+import { bottleAnswers, bottleSections } from '../../../utils/preference-bottles';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
 const COLORS = ['#9370DB', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
@@ -75,15 +75,7 @@ export default function FillBottleScreen() {
   };
 
   return <View className="flex-1 bg-background">
-    <View className="flex-row items-center justify-between p-4 border-b border-border pt-12">
-      <TouchableOpacity onPress={() => router.back()} accessibilityRole="button" className="py-2 pr-4">
-        <Text className="text-purple-400">返回</Text>
-      </TouchableOpacity>
-      <Text className="text-foreground text-lg font-bold flex-1 text-center" numberOfLines={1}>SP 喜好瓶子</Text>
-      <TouchableOpacity onPress={handleSave} disabled={saving || loading || !template} accessibilityRole="button" className="py-2 pl-4">
-        {saving ? <ActivityIndicator color="#9370DB" /> : <Text className="text-purple-400 font-bold">保存</Text>}
-      </TouchableOpacity>
-    </View>
+    <Stack.Screen options={{ headerRight: () => (<TouchableOpacity onPress={handleSave} disabled={saving || loading || !template} accessibilityRole="button" style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}>{saving ? <ActivityIndicator color="#9370DB" /> : <Text className="text-purple-400 font-bold">保存</Text>}</TouchableOpacity>) }} />
     {loading ? <ActivityIndicator size="large" color="#9370DB" style={{ marginTop: 40 }} /> : error ? (
       <View className="items-center p-8">
         <Text className="text-muted-foreground mb-4">{error}</Text>

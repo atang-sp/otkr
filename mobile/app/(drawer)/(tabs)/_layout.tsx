@@ -1,108 +1,30 @@
 import { Tabs, useRouter, usePathname } from 'expo-router';
-import { Home, Plus, Bell, MessageCircle, Sparkles, User, Settings } from 'lucide-react-native';
-import { View, TouchableOpacity, Platform } from 'react-native';
-import { useColorScheme } from 'nativewind';
-import { DrawerActions } from 'expo-router/react-navigation';
-import { useNavigation } from 'expo-router';
+import { Home, Plus, Bell, MessageCircle, Sparkles } from 'lucide-react-native';
+import { View, TouchableOpacity } from 'react-native';
 
 export default function TabLayout() {
-  const { colorScheme } = useColorScheme();
   const router = useRouter();
   const pathname = usePathname();
-  const navigation = useNavigation();
-  
-  return (
-    <View style={{ flex: 1, backgroundColor: colorScheme === 'dark' ? '#000000' : '#ffffff' }}>
-      <Tabs 
-        screenOptions={{ 
-          tabBarActiveTintColor: colorScheme === 'dark' ? '#ffffff' : '#000000', 
-          tabBarInactiveTintColor: colorScheme === 'dark' ? '#666666' : '#999999',
-          headerShown: true,
-          headerStyle: {
-            backgroundColor: colorScheme === 'dark' ? '#000000' : '#ffffff',
-          },
-          headerTintColor: colorScheme === 'dark' ? '#ffffff' : '#000000',
-          tabBarStyle: {
-            backgroundColor: colorScheme === 'dark' ? '#000000' : '#ffffff',
-            borderTopColor: colorScheme === 'dark' ? '#333333' : '#e5e5e5',
-            paddingTop: 5,
-            paddingBottom: Platform.OS === 'ios' ? 20 : 10,
-            height: Platform.OS === 'ios' ? 85 : 65,
-          },
-          tabBarShowLabel: false, // Make it look more like Twitter (icons only or minimal labels)
-          headerLeft: () => (
-            <TouchableOpacity 
-              onPress={() => navigation.dispatch(DrawerActions.toggleDrawer())}
-              style={{ marginLeft: 16 }}
-            >
-              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: '#f43f5e', alignItems: 'center', justifyContent: 'center' }}>
-                <User size={20} color="#fff" />
-              </View>
-            </TouchableOpacity>
-          ),
-          headerRight: () => (
-            <TouchableOpacity 
-              onPress={() => router.push('/settings')}
-              style={{ marginRight: 16 }}
-            >
-              <Settings size={24} color={colorScheme === 'dark' ? '#ffffff' : '#000000'} />
-            </TouchableOpacity>
-          )
-        }}
-      >
-        <Tabs.Screen
-          name="index"
-          options={{
-            title: 'OTKr',
-            tabBarIcon: ({ color, focused }) => <Home size={28} color={color} strokeWidth={focused ? 2.5 : 2} />,
-          }}
-        />
-        <Tabs.Screen
-          name="bottles"
-          options={{
-            title: 'SP 喜好瓶子',
-            tabBarIcon: ({ color, focused }) => <Sparkles size={28} color={focused ? '#c084fc' : color} strokeWidth={focused ? 2.5 : 2} />,
-          }}
-        />
-        <Tabs.Screen
-          name="notifications"
-          options={{
-            title: 'Activity',
-            tabBarIcon: ({ color, focused }) => <Bell size={28} color={color} strokeWidth={focused ? 2.5 : 2} />,
-          }}
-        />
-        <Tabs.Screen
-          name="messages"
-          options={{
-            title: 'Messages',
-            tabBarIcon: ({ color, focused }) => <MessageCircle size={28} color={color} strokeWidth={focused ? 2.5 : 2} />,
-          }}
-        />
-      </Tabs>
-
-      {/* Floating Action Button (FAB) for Create Post */}
-      <TouchableOpacity
-        onPress={() => router.push(pathname === '/bottles' ? '/bottles/templates' : '/create')}
-        accessibilityLabel={pathname === '/bottles' ? '填写 SP 喜好瓶子' : '发布动态'}
-        style={{
-          position: 'absolute',
-          bottom: Platform.OS === 'ios' ? 100 : 80,
-          right: 20,
-          width: 56,
-          height: 56,
-          borderRadius: 28,
-          backgroundColor: '#f43f5e', // rose-500
-          alignItems: 'center',
-          justifyContent: 'center',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.3,
-          shadowRadius: 4.65,
-          elevation: 8,
-        }}
-      >
-        <Plus size={30} color="#ffffff" strokeWidth={3} />
-      </TouchableOpacity>
-    </View>
-  );
+  const isBottles = pathname === '/bottles';
+  const showCompose = pathname === '/' || isBottles;
+  return <View style={{ flex: 1, backgroundColor: '#09090b' }}>
+    <Tabs backBehavior="history" safeAreaInsets={{ bottom: 0 }} screenOptions={{
+      headerShown: false,
+      tabBarActiveTintColor: '#fafafa',
+      tabBarInactiveTintColor: '#71717a',
+      tabBarShowLabel: false,
+      tabBarHideOnKeyboard: true,
+      tabBarStyle: { backgroundColor: '#09090b', borderTopColor: '#2f3336', height: 56, paddingTop: 4, paddingBottom: 4 },
+    }}>
+      <Tabs.Screen name="index" options={{ title: '首页', tabBarAccessibilityLabel: '首页', tabBarIcon: ({ color, focused }) => <Home size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
+      <Tabs.Screen name="bottles" options={{ title: 'SP 喜好瓶子', tabBarAccessibilityLabel: 'SP 喜好瓶子', tabBarIcon: ({ color, focused }) => <Sparkles size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
+      <Tabs.Screen name="notifications" options={{ title: '通知', tabBarAccessibilityLabel: '通知', tabBarIcon: ({ color, focused }) => <Bell size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
+      <Tabs.Screen name="messages" options={{ title: '私信', tabBarAccessibilityLabel: '私信', tabBarIcon: ({ color, focused }) => <MessageCircle size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
+    </Tabs>
+    {showCompose && <TouchableOpacity onPress={() => router.push(isBottles ? '/bottles/templates' : '/create')}
+      accessibilityRole="button" accessibilityLabel={isBottles ? '填写 SP 喜好瓶子' : '发布动态'}
+      style={{ position: 'absolute', bottom: 72, right: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: '#f43f5e', alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 4 }}>
+      <Plus size={28} color="#fff" />
+    </TouchableOpacity>}
+  </View>;
 }

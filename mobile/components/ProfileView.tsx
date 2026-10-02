@@ -175,41 +175,48 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
       <MasonryList
         key={activeTab}
         data={posts}
-        numColumns={activeTab === 'bottles' ? 1 : 2}
+        numColumns={1}
         ListHeaderComponent={
 
           <View className="p-4 border-b border-border">
-            <View className="flex-row items-center justify-between mb-4">
-              <Image 
-                source={{ uri: profile.avatar_url || 'https://via.placeholder.com/150' }}
-                className="w-20 h-20 rounded-full bg-card"
-              />
+            <View className="flex-row items-center justify-between flex-wrap gap-3 mb-4">
+              {profile.avatar_url ? <Image
+                source={{ uri: profile.avatar_url }}
+                style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#18181b' }}
+              /> : <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#f43f5e', alignItems: 'center', justifyContent: 'center' }}>
+                <Text style={{ color: '#fff', fontSize: 32, fontWeight: '700' }}>{(profile.username || 'U')[0].toUpperCase()}</Text>
+              </View>}
+              {isCurrentUser && <Link href="/settings/edit-profile" asChild>
+                <TouchableOpacity accessibilityRole="button" className="border border-border rounded-full px-5 min-h-12 justify-center">
+                  <Text className="text-foreground font-bold">编辑个人资料</Text>
+                </TouchableOpacity>
+              </Link>}
               {!isCurrentUser && currentUserId && (
-                <View className="flex-row space-x-2">
+                <View className="flex-row items-center flex-wrap gap-2 flex-shrink">
                   <Link href={`/profile/${username}/ask`} asChild>
-                    <TouchableOpacity className="px-4 py-2 rounded-full bg-muted">
+                    <TouchableOpacity className="px-4 min-h-12 justify-center rounded-full bg-muted">
                       <Text className="font-bold text-foreground">Ask</Text>
                     </TouchableOpacity>
                   </Link>
                   <TouchableOpacity 
-                    className="px-4 py-2 rounded-full bg-muted"
+                    className="px-4 min-h-12 justify-center rounded-full bg-muted"
                     onPress={handleMessage}
                   >
                     <Text className="font-bold text-foreground">Message</Text>
                   </TouchableOpacity>
                   <TouchableOpacity 
-                    className={`px-4 py-2 rounded-full ${isFollowing ? 'bg-muted' : 'bg-white'}`}
+                    className={`px-4 min-h-12 justify-center rounded-full ${isFollowing ? 'bg-muted' : 'bg-white'}`}
                     onPress={handleFollowToggle}
                   >
                     <Text className={`font-bold ${isFollowing ? 'text-foreground' : 'text-black'}`}>
                       {isFollowing ? 'Following' : 'Follow'}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity 
-                    className={`px-3 py-2 rounded-full bg-muted`}
+                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={isBlocked ? '取消屏蔽用户' : '屏蔽用户'}
+                    className="w-12 h-12 items-center justify-center rounded-full bg-muted"
                     onPress={handleBlockToggle}
                   >
-                    <LucideIcons.HelpCircle size={18} color={isBlocked ? '#ef4444' : '#9ca3af'} />
+                    <LucideIcons.MoreHorizontal size={18} color={isBlocked ? '#ef4444' : '#9ca3af'} />
                   </TouchableOpacity>
                 </View>
               )}
@@ -248,10 +255,12 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
 
                 <TouchableOpacity 
                   key={tab}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: activeTab === tab }}
                   className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
                   onPress={() => setActiveTab(tab)}
                 >
-                  <Text className={`font-bold capitalize ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{tab === 'bottles' ? 'SP 喜好瓶子' : tab}</Text>
+                  <Text numberOfLines={1} className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{({ posts: '动态', reposts: '转发', likes: '喜欢', bottles: '喜好瓶子' })[tab]}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -278,7 +287,7 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
               currentUserId={currentUserId || ''} 
               initialLiked={false} 
               initialReposted={false} 
-              compact={true}
+              compact={false}
             />
           );
         }}

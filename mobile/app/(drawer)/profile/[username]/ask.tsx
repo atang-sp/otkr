@@ -1,12 +1,14 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useState, useEffect } from 'react';
-import { supabase } from '../../../utils/supabase';
+import { supabase } from '../../../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
 import { getProfileByUsername, createAsk } from '@otkr/api';
 
 export default function AskScreen() {
   const { username } = useLocalSearchParams();
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
   const [content, setContent] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
@@ -64,7 +66,7 @@ export default function AskScreen() {
     <KeyboardAvoidingView 
       className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen options={{ title: `Ask @${username}`, headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
       

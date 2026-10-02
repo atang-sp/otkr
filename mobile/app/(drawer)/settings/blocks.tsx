@@ -1,20 +1,14 @@
 import { View, Text, FlatList, TouchableOpacity, ActivityIndicator, Image } from 'react-native';
-import { useEffect, useState } from 'react';
-import { supabase } from '../../utils/supabase';
-import { useRouter } from 'expo-router';
-import * as LucideIcons from 'lucide-react-native';
+import { useCallback, useState } from 'react';
+import { supabase } from '../../../utils/supabase';
+import { useFocusEffect } from 'expo-router';
 import { getBlocks, unblockUser } from '@otkr/api';
 
 export default function BlocksScreen() {
   const [blocks, setBlocks] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
 
-  useEffect(() => {
-    fetchBlocks();
-  }, []);
-
-  const fetchBlocks = async () => {
+  const fetchBlocks = useCallback(async () => {
     const { data: { user } } = await supabase.auth.getUser();
     if (user) {
       try {
@@ -25,7 +19,12 @@ export default function BlocksScreen() {
       }
     }
     setLoading(false);
-  };
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void fetchBlocks();
+  }, [fetchBlocks]));
+
 
   const handleUnblock = async (blockedId: string) => {
     const { data: { user } } = await supabase.auth.getUser();
@@ -49,12 +48,6 @@ export default function BlocksScreen() {
 
   return (
     <View className="flex-1 bg-background">
-      <View className="flex-row items-center p-4 border-b border-border pt-12">
-        <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <LucideIcons.ArrowLeft size={24} color="#ffffff" />
-        </TouchableOpacity>
-        <Text className="text-foreground text-xl font-bold">Blocked Users</Text>
-      </View>
 
       <FlatList
         data={blocks}

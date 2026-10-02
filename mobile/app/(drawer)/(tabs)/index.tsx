@@ -1,6 +1,6 @@
-import { View, Text, FlatList, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, Text, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
-import { useEffect, useState, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import { supabase } from '../../../utils/supabase';
 import PostItem from '../../../components/PostItem';
 import { useFocusEffect } from 'expo-router';
@@ -142,14 +142,16 @@ export default function FeedScreen() {
       <View className="flex-row w-full h-12 border-b border-border relative z-10">
         <TouchableOpacity 
           className="flex-1 justify-center items-center relative h-full"
-          onPress={() => { setLoading(true); setActiveTab('forYou'); }}
+          accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'forYou' }}
+          onPress={() => { if (activeTab !== 'forYou') { setLoading(true); setActiveTab('forYou'); } }}
         >
           <Text className={`text-base ${activeTab === 'forYou' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>For You</Text>
           {activeTab === 'forYou' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
         </TouchableOpacity>
         <TouchableOpacity 
           className="flex-1 justify-center items-center relative h-full"
-          onPress={() => { setLoading(true); setActiveTab('following'); }}
+          accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'following' }}
+          onPress={() => { if (activeTab !== 'following') { setLoading(true); setActiveTab('following'); } }}
         >
           <Text className={`text-base ${activeTab === 'following' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>Following</Text>
           {activeTab === 'following' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
@@ -184,7 +186,7 @@ export default function FeedScreen() {
               <Text className="text-muted-foreground">{activeTab === 'following' ? "You aren't following anyone yet or they haven't posted." : "No posts found."}</Text>
             </View>
           }
-          contentContainerStyle={{ paddingBottom: 20 }}
+          contentContainerStyle={{ paddingBottom: 88 }}
         />
       )}
     </View>

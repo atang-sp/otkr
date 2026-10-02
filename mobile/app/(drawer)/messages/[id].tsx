@@ -1,11 +1,13 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 /* eslint-disable */
 import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Keyboard } from 'react-native';
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useEffect, useState, useRef } from 'react';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
 
 export default function ChatScreen() {
+  const headerHeight = useHeaderHeight();
   const { id: idParam } = useLocalSearchParams();
   const id = idParam as string;
   const [messages, setMessages] = useState<any[]>([]);
@@ -87,7 +89,7 @@ export default function ChatScreen() {
     <KeyboardAvoidingView 
       className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+      keyboardVerticalOffset={headerHeight}
     >
       <Stack.Screen options={{ title: otherUser?.username || 'Chat', headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
       

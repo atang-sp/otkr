@@ -1,21 +1,11 @@
 import { View, Text, TouchableOpacity, ScrollView, Alert } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
-import { supabase } from '../../utils/supabase';
+import { supabase } from '../../../utils/supabase';
 
-export default function SettingsScreen() {
+function SettingItem ({ IconComponent, title, route }: { IconComponent: typeof LucideIcons.User, title: string, route: Href }) {
   const router = useRouter();
-
-  const handleSignOut = async () => {
-    const { error } = await supabase.auth.signOut();
-    if (error) {
-      Alert.alert('Error', error.message);
-    } else {
-      router.replace('/login');
-    }
-  };
-
-  const SettingItem = ({ IconComponent, title, route }: { IconComponent: any, title: string, route?: any }) => (
+  return (
     <TouchableOpacity 
       className="flex-row items-center p-4 border-b border-border bg-background"
       onPress={() => route ? router.push(route) : null}
@@ -27,15 +17,23 @@ export default function SettingsScreen() {
       <LucideIcons.ChevronRight size={20} color="#4b5563" />
     </TouchableOpacity>
   );
+}
+
+export default function SettingsScreen() {
+  const router = useRouter();
+  const handleSignOut = async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      Alert.alert('Error', error.message);
+    } else {
+      router.replace('/login');
+    }
+  };
+
+
 
   return (
     <View className="flex-1 bg-background">
-      <View className="flex-row items-center p-4 border-b border-border pt-12 bg-background">
-        <TouchableOpacity onPress={() => router.back()} className="mr-4">
-          <LucideIcons.ArrowLeft size={24} color="#fafafa" />
-        </TouchableOpacity>
-        <Text className="text-foreground text-xl font-bold">Settings</Text>
-      </View>
 
       <ScrollView className="flex-1">
         <View className="mt-4 border-t border-border">

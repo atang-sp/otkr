@@ -1,5 +1,4 @@
 import React from 'react';
-import { View } from 'react-native';
 import { FlashList, FlashListProps } from '@shopify/flash-list';
 
 interface MasonryListProps<T> extends Omit<FlashListProps<T>, 'data' | 'renderItem'> {
@@ -15,21 +14,13 @@ export function MasonryList<T>({
   ...props 
 }: MasonryListProps<T>) {
   
-  if (!data || data.length === 0) {
-    return (
-      <View style={{ flex: 1 }}>
-        {props.ListHeaderComponent as React.ReactNode}
-        {props.ListEmptyComponent as React.ReactNode}
-      </View>
-    );
-  }
-
   return (
     <FlashList
       data={data}
       numColumns={numColumns}
       renderItem={renderItem}
-      contentContainerStyle={{ paddingHorizontal: 2 }}
+      keyExtractor={(item, index) => String((item as { id?: string }).id ?? index)}
+      contentContainerStyle={{ paddingBottom: 88 }}
       {...props}
     />
   );

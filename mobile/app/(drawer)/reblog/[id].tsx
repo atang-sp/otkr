@@ -1,12 +1,13 @@
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useState, useEffect } from 'react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { supabase } from '../../utils/supabase';
-import * as LucideIcons from 'lucide-react-native';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { supabase } from '../../../utils/supabase';
 import { getPost, createPost } from '@otkr/api';
 
 export default function ReblogScreen() {
   const { id } = useLocalSearchParams();
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
   
   const [caption, setCaption] = useState('');
@@ -64,18 +65,10 @@ export default function ReblogScreen() {
   };
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-card">
-      <View className="flex-row justify-between items-center px-4 py-3 border-b border-border bg-background pt-12">
-        <TouchableOpacity onPress={() => router.back()}>
-          <Text className="text-muted-foreground text-base">Cancel</Text>
-        </TouchableOpacity>
-        <Text className="text-foreground font-bold text-lg">Reblog</Text>
-        <TouchableOpacity onPress={handleReblog} disabled={isSubmitting}>
-          <Text className={`font-bold text-base ${isSubmitting ? 'text-rose-500/50' : 'text-rose-500'}`}>Post</Text>
-        </TouchableOpacity>
-      </View>
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-card">
+      <Stack.Screen options={{ headerRight: () => (<TouchableOpacity onPress={handleReblog} disabled={isSubmitting} accessibilityRole="button" style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}><Text className="text-rose-500 font-bold">{isSubmitting ? '发布中…' : '发布'}</Text></TouchableOpacity>) }} />
 
-      <ScrollView className="flex-1 p-4">
+      <ScrollView keyboardShouldPersistTaps="handled" className="flex-1 p-4">
         <TextInput
           className="text-foreground text-lg mb-4"
           placeholder="Add a comment..."

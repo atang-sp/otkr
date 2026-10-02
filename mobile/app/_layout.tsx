@@ -1,12 +1,13 @@
-import 'react-native-gesture-handler';
-import { Stack, useRouter, useSegments } from 'expo-router';
+import { Drawer } from 'expo-router/drawer';
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Platform, View, ActivityIndicator } from 'react-native';
 import { useEffect, useState } from 'react';
 import { supabase } from '../utils/supabase';
 import { Session } from '@supabase/supabase-js';
-import { View, ActivityIndicator } from 'react-native';
-import { useColorScheme } from 'nativewind';
+import { colorScheme } from 'nativewind';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { StatusBar } from 'expo-status-bar';
+import { AccountDrawerContent, AccountNavigationProvider } from '../components/AccountNavigation';
 import "../global.css";
 
 Notifications.setNotificationHandler({
@@ -42,24 +43,25 @@ async function registerPushNotifications(userId: string) {
 export default function RootLayout() {
   const [session, setSession] = useState<Session | null>(null);
   const [initialized, setInitialized] = useState(false);
-  const segments = useSegments();
-  const router = useRouter();
-  const { setColorScheme } = useColorScheme();
 
   useEffect(() => {
-    setColorScheme('dark');
+    colorScheme.set('dark');
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setInitialized(true);
-      if (session?.user) registerPushNotifications(session.user.id);
+      if (session?.user && Platform.OS !== 'web') {
+        void registerPushNotifications(session.user.id).catch((error) => console.warn('Push registration unavailable', error));
+      }
     });
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         setSession(session);
         setInitialized(true);
-        if (session?.user) registerPushNotifications(session.user.id);
+        if (session?.user && Platform.OS !== 'web') {
+          void registerPushNotifications(session.user.id).catch((error) => console.warn('Push registration unavailable', error));
+        }
       }
     );
 
@@ -67,21 +69,6 @@ export default function RootLayout() {
       authListener.subscription.unsubscribe();
     };
   }, []);
-
-  useEffect(() => {
-    if (!initialized) return;
-
-    // Check if the current route is within the main app group
-    const inMainGroup = segments[0] === '(drawer)';
-
-    if (!session && inMainGroup) {
-      // Redirect to the login page
-      router.replace('/login');
-    } else if (session && ['login', 'register', 'forgot-password'].includes(segments[0])) {
-      // Redirect to drawer index if logged in and not in main group
-      router.replace('/(drawer)/(tabs)');
-    }
-  }, [session, initialized, segments]);
 
   if (!initialized) {
     return (
@@ -92,12 +79,15 @@ export default function RootLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(drawer)" />
-      <Stack.Screen name="login" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="register" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="forgot-password" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="reblog/[id]" options={{ presentation: 'modal' }} />
-    </Stack>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <StatusBar style="light" />
+      <AccountNavigationProvider session={session}>
+        <Drawer initialRouteName="(drawer)" drawerContent={(props) => <AccountDrawerContent {...props} />}
+          screenOptions={{ headerShown: false, drawerType: 'front', drawerStyle: { backgroundColor: '#09090b', width: '85%', maxWidth: 360 } }}>
+          <Drawer.Screen name="(drawer)" />
+          <Drawer.Screen name="index" options={{ drawerItemStyle: { display: 'none' } }} />
+        </Drawer>
+      </AccountNavigationProvider>
+    </GestureHandlerRootView>
   );
 }

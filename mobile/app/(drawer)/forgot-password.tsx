@@ -1,11 +1,13 @@
-import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { useHeaderHeight } from 'expo-router/react-navigation';
+import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useState } from 'react';
-import { supabase } from '../utils/supabase';
+import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';
 
 export default function ForgotPasswordScreen() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
+  const headerHeight = useHeaderHeight();
   const router = useRouter();
 
   async function handleResetPassword() {
@@ -33,7 +35,8 @@ export default function ForgotPasswordScreen() {
   }
 
   return (
-    <View className="flex-1 bg-background justify-center px-6">
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 24 }}>
       <View className="mb-10">
         <Text className="text-3xl font-bold text-foreground text-center mb-2">Reset Password</Text>
         <Text className="text-base text-muted-foreground text-center">Enter your email to receive a reset link</Text>
@@ -66,6 +69,7 @@ export default function ForgotPasswordScreen() {
       >
         <Text className="text-muted-foreground text-sm font-medium">Back to Sign In</Text>
       </TouchableOpacity>
-    </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
