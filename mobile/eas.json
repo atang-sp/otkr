@@ -5,10 +5,12 @@
   },
   "build": {
     "development": {
+      "bun": "1.3.14",
       "developmentClient": true,
       "distribution": "internal"
     },
     "preview": {
+      "bun": "1.3.14",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
@@ -19,6 +21,7 @@
       }
     },
     "production": {
+      "bun": "1.3.14",
       "android": {
         "buildType": "app-bundle"
       },
