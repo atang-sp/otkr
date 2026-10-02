@@ -1,4 +1,4 @@
-import { Tabs, useRouter } from 'expo-router';
+import { Tabs, useRouter, usePathname } from 'expo-router';
 import { Home, Plus, Bell, MessageCircle, Sparkles, User, Settings } from 'lucide-react-native';
 import { View, TouchableOpacity, Platform } from 'react-native';
 import { useColorScheme } from 'nativewind';
@@ -8,6 +8,7 @@ import { useNavigation } from 'expo-router';
 export default function TabLayout() {
   const { colorScheme } = useColorScheme();
   const router = useRouter();
+  const pathname = usePathname();
   const navigation = useNavigation();
   
   return (
@@ -59,7 +60,7 @@ export default function TabLayout() {
         <Tabs.Screen
           name="bottles"
           options={{
-            title: 'Bottles',
+            title: 'SP 喜好瓶子',
             tabBarIcon: ({ color, focused }) => <Sparkles size={28} color={focused ? '#c084fc' : color} strokeWidth={focused ? 2.5 : 2} />,
           }}
         />
@@ -81,7 +82,8 @@ export default function TabLayout() {
 
       {/* Floating Action Button (FAB) for Create Post */}
       <TouchableOpacity
-        onPress={() => router.push('/create')}
+        onPress={() => router.push(pathname === '/bottles' ? '/bottles/templates' : '/create')}
+        accessibilityLabel={pathname === '/bottles' ? '填写 SP 喜好瓶子' : '发布动态'}
         style={{
           position: 'absolute',
           bottom: Platform.OS === 'ios' ? 100 : 80,

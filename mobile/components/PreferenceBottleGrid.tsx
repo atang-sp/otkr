@@ -1,0 +1,69 @@
+import { useId } from 'react';
+import { View, Text, TouchableOpacity } from 'react-native';
+import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
+import { bottleLevel, type BottleSection } from '../utils/preference-bottles';
+
+const SHAPE = 'M35 10 C35 5 40 0 50 0 C60 0 65 5 65 10 V40 C65 45 70 50 80 60 C95 75 100 90 100 110 C100 135 80 150 50 150 C20 150 0 135 0 110 C0 90 5 75 20 60 C30 50 35 45 35 40 V10 Z';
+
+function PreferenceBottle({ label, level, color, onChange }: {
+  label: string; level: number; color: string; onChange?: (level: number) => void;
+}) {
+  const maskId = `bottle-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  return (
+    <View style={{ width: 96, alignItems: 'center', marginBottom: 20 }}>
+      <TouchableOpacity
+        disabled={!onChange}
+        onPress={() => onChange?.(level >= 100 ? 0 : Math.min(100, (Math.floor(level / 25) + 1) * 25))}
+        accessibilityRole={onChange ? 'adjustable' : 'image'}
+        accessibilityLabel={label}
+        accessibilityValue={{ min: 0, max: 100, now: level, text: `${level}%` }}
+        accessibilityHint={onChange ? '点击增加喜好程度，满瓶后再次点击清空' : undefined}
+        accessibilityActions={onChange ? [{ name: 'increment' }, { name: 'decrement' }] : undefined}
+        onAccessibilityAction={(event) => onChange?.(bottleLevel(level + (event.nativeEvent.actionName === 'increment' ? 5 : -5)))}
+      >
+        <Svg width={72} height={108} viewBox="-3 -3 106 156">
+          <Defs><ClipPath id={maskId}><Path d={SHAPE} /></ClipPath></Defs>
+          <Path d={SHAPE} fill="#a1a1aa" fillOpacity={0.1} />
+          <G clipPath={`url(#${maskId})`}>
+            <Rect x={0} y={150 - level * 1.5} width={100} height={level * 1.5} fill={color} fillOpacity={0.9} />
+          </G>
+          <Path d={SHAPE} stroke="#a1a1aa" strokeWidth={3} fill="none" />
+          <Path d="M15 110 C15 95 25 80 35 65" stroke="white" strokeOpacity={0.5} strokeWidth={4} strokeLinecap="round" fill="none" />
+        </Svg>
+      </TouchableOpacity>
+      <Text className="text-foreground text-sm text-center mt-2">{label}</Text>
+      <Text className="text-muted-foreground text-xs mt-1">{level}%</Text>
+      {onChange && (
+        <View className="flex-row mt-1">
+          {([-5, 5] as const).map((delta) => (
+            <TouchableOpacity key={delta} onPress={() => onChange(bottleLevel(level + delta))}
+              accessibilityRole="button" accessibilityLabel={`${label}${delta > 0 ? '增加' : '减少'}5%`}
+              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              <Text className="text-foreground text-lg">{delta > 0 ? '+' : '−'}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+export default function PreferenceBottleGrid({ sections, answers, color, onChange }: {
+  sections: BottleSection[];
+  answers: Record<string, number>;
+  color: string;
+  onChange?: (label: string, level: number) => void;
+}) {
+  return <View>
+    {sections.map((section, index) => (
+      <View key={index} className="mb-6">
+        <Text className="text-foreground text-lg font-bold mb-4">{section.section_name}</Text>
+        <View className="flex-row flex-wrap justify-center">
+          {section.labels.map((label) => <PreferenceBottle key={label} label={label}
+            level={bottleLevel(answers[label])} color={color}
+            onChange={onChange ? (level) => onChange(label, level) : undefined} />)}
+        </View>
+      </View>
+    ))}
+  </View>;
+}

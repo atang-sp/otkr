@@ -3,21 +3,31 @@ name: EAS Production Release Build
 on:
   push:
     tags:
-      - 'v*' # Triggers when a tag like v1.0.0 is pushed
+      - 'v*'
   workflow_dispatch:
 
 jobs:
   build:
-    name: Build Production App via EAS
+    name: Build Production Android App via EAS
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
+      - name: Verify release comes from master
+        run: |
+          git fetch origin master
+          git merge-base --is-ancestor HEAD origin/master
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
 
       - name: Setup Expo and EAS
         uses: expo/expo-github-action@v8
@@ -26,10 +36,14 @@ jobs:
           token: ${{ secrets.EXPO_TOKEN }}
 
       - name: Install dependencies
-        working-directory: ./mobile
-        run: npm install --legacy-peer-deps
+        run: bun install --frozen-lockfile
 
-      - name: Build Android & iOS
+      - name: Typecheck mobile app
         working-directory: ./mobile
-        # You can specify --platform all, or separate it. Here we use all.
-        run: eas build --platform all --profile production --non-interactive
+        run: bunx tsc --noEmit
+
+      - name: Build Android app bundle
+        working-directory: ./mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: bunx eas-cli build --platform android --profile production --non-interactive

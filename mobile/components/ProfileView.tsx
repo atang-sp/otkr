@@ -3,6 +3,8 @@ import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity, Alert
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '../utils/supabase';
 import PostItem from './PostItem';
+import PreferenceBottleGrid from './PreferenceBottleGrid';
+import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
 import * as LucideIcons from 'lucide-react-native';
 import { MasonryList } from './MasonryList';
 import { useRouter, Link } from 'expo-router';
@@ -249,7 +251,7 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                   className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
                   onPress={() => setActiveTab(tab)}
                 >
-                  <Text className={`font-bold capitalize ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{tab}</Text>
+                  <Text className={`font-bold capitalize ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{tab === 'bottles' ? 'SP 喜好瓶子' : tab}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -265,30 +267,8 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                 <Text className="text-xl font-bold text-foreground mb-2">{template.title}</Text>
                 {!!template.description && <Text className="text-muted-foreground mb-4">{template.description}</Text>}
                 
-                <View className="bg-card rounded-xl p-4 border border-border">
-                  {(template.schema || []).map((sec: any, i: number) => {
-                    const key = sec.id || sec.section_name;
-                    const options = sec.options || sec.labels || ['Low', 'High'];
-                    const currentVal = item.answers?.[key] || 0;
-                    return (
-                      <View key={i} className="mb-4 last:mb-0">
-                        <View className="flex-row justify-between mb-1">
-                          <Text className="text-foreground font-medium text-sm">{sec.label || sec.section_name}</Text>
-                          <Text style={{ color: item.color_hex || '#9370DB' }} className="text-sm font-bold">{options[currentVal]}</Text>
-                        </View>
-                        <View className="flex-row justify-between h-2 items-center">
-                          {options.map((_: any, idx: number) => (
-                            <View 
-                              key={idx}
-                              className={`flex-1 h-full mx-0.5 rounded-full ${idx <= currentVal ? '' : 'bg-muted'}`}
-                              style={idx <= currentVal ? { backgroundColor: item.color_hex || '#9370DB' } : {}}
-                            />
-                          ))}
-                        </View>
-                      </View>
-                    );
-                  })}
-                </View>
+                <PreferenceBottleGrid sections={bottleSections(template.schema)}
+                  answers={bottleAnswers(item.answers)} color={item.color_hex || '#9370DB'} />
               </View>
             );
           }

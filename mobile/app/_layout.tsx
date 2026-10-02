@@ -77,7 +77,7 @@ export default function RootLayout() {
     if (!session && inMainGroup) {
       // Redirect to the login page
       router.replace('/login');
-    } else if (session && !inMainGroup) {
+    } else if (session && ['login', 'register', 'forgot-password'].includes(segments[0])) {
       // Redirect to drawer index if logged in and not in main group
       router.replace('/(drawer)/(tabs)');
     }
