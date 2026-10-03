@@ -91,7 +91,7 @@ export default function PreferenceBottlesScreen() {
           if (!template) return null;
           return <View key={bottle.id} className="bg-card border border-border rounded-2xl p-4 mb-4">
             <Text className="text-foreground text-xl font-bold mb-4">{template.creator_id ? template.title : t(template.title)}</Text>
-            <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id} sections={bottleSections(template.schema)} answers={bottleAnswers(bottle.answers, template.schema)} color={bottle.color_hex || '#9370DB'} />
+            <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'} sections={bottleSections(template.schema)} answers={bottleAnswers(bottle.answers, template.schema)} color={bottle.color_hex || '#9370DB'} />
             <TouchableOpacity onPress={() => router.push(`/bottles/${template.id}`)} accessibilityRole="button" className="py-3">
               <Text className="text-purple-400 text-center font-bold">{t("编辑喜好")}</Text>
             </TouchableOpacity>

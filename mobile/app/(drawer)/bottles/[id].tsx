@@ -94,7 +94,7 @@ export default function FillBottleScreen() {
           style={{ backgroundColor: value, margin: 4 }}
           className={`w-10 h-10 rounded-full ${color === value ? 'border-4 border-white' : ''}`} />)}
       </View>
-      <PreferenceBottleGrid sections={bottleSections(template.schema)} answers={answers} color={color} localizeLabels={!template.creator_id}
+      <PreferenceBottleGrid sections={bottleSections(template.schema)} answers={answers} color={color} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'}
         onChange={saving ? undefined : (label, level) => setAnswers((previous) => ({ ...previous, [label]: level }))} />
       <TouchableOpacity onPress={handleSave} disabled={saving} accessibilityRole="button" className="bg-purple-600 rounded-xl py-4 items-center">
         <Text className="text-white font-bold">{saving ? t("保存中…") : t("保存我的喜好")}</Text>

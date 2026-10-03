@@ -25,6 +25,7 @@ import {
   Sparkles,
   User,
   X,
+  Info,
 } from "lucide-react-native";
 import type { Session } from "@supabase/supabase-js";
 import type { Database } from "@otkr/types";
@@ -131,6 +132,7 @@ const titles: Record<string, string> = {
   "/asks/inbox": "提问箱",
   "/create": "发布动态",
   "/bottles/templates": "选择喜好模板",
+  "/about": "关于",
   "/login": "登录",
   "/register": "注册",
   "/forgot-password": "找回密码",
@@ -242,6 +244,7 @@ const menuItems = [
   { href: "/messages", label: "私信", Icon: MessageCircle, path: "/messages" },
   { href: "/asks/inbox", label: "提问箱", Icon: Mail, path: "/asks/inbox" },
   { href: "/settings", label: "设置", Icon: Settings, path: "/settings" },
+  { href: "/about", label: "关于", Icon: Info, path: "/about" },
 ] as const;
 
 export function AccountDrawerContent(props: DrawerContentComponentProps) {

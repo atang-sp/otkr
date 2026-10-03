@@ -272,7 +272,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
                 <Text className="text-xl font-bold text-foreground mb-2">{template.creator_id ? template.title : t(template.title)}</Text>
                 {!!template.description && <Text className="text-muted-foreground mb-4">{template.creator_id ? template.description : t(template.description)}</Text>}
 
-                <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id} username={username} viewerAnswers={!isCurrentUser ? bottleAnswers(viewerBottles.find(bottle => bottle.template_id === item.template_id)?.answers, template.schema) : undefined} sections={bottleSections(template.schema)}
+                <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'} username={username} viewerAnswers={!isCurrentUser ? bottleAnswers(viewerBottles.find(bottle => bottle.template_id === item.template_id)?.answers, template.schema) : undefined} sections={bottleSections(template.schema)}
                   answers={bottleAnswers(item.answers, template.schema)} color={item.color_hex || '#9370DB'} />
               </View>
             );
