@@ -1,8 +1,12 @@
+
+import { getInterfaceText } from "@/i18n/interface-text";
+import { bottleSections, bottleAnswers, loadPostPage, loadProfileActivityPage } from "@otkr/api";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { MasonryFeed } from "@/components/masonry-feed";
+import { PostTimeline } from "@/components/post-timeline";
+import { DataLoadError } from "@/components/data-load-error";
 import { ProfileHeader } from "./profile-header";
 import type { PostWithAuthor, Database } from "@otkr/types";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,6 +28,8 @@ export default async function ProfilePage({
   params,
   searchParams,
 }: ProfilePageProps) {
+  const ui = await getInterfaceText();
+
   const { username } = await params;
   const { tab = "posts" } = await searchParams;
   const t = await getTranslations("Profile");
@@ -90,148 +96,41 @@ export default async function ProfilePage({
   }
 
   const isOwner = currentUser?.id === profile.id;
+  const postCount = await supabase.from('posts').select('id', { count: 'exact', head: true }).eq('author_id', profile.id);
 
-  const { data: tagPrefs } = await supabase
-    .from("user_tag_prefs")
-    .select("tag, action")
-    .eq("user_id", currentUser.id);
-  const mutedTags = tagPrefs?.filter((p) => p.action === "mute").map((p) => p.tag) || [];
-  const blurredTags = tagPrefs?.filter((p) => p.action === "blur").map((p) => p.tag) || [];
-
-  // Fetch posts based on tab
-  let posts: (PostWithAuthor & { is_reposted?: boolean; reposts_count?: number })[] = [];
-
-  if (tab === "collections") {
-    // 获取该用户收录 (repost) 的帖子，按收录时间排序
-    const { data: userReposts } = await supabase
-      .from("reposts")
-      .select("post_id")
-      .eq("user_id", profile.id)
-      .order("created_at", { ascending: false });
-
-    if (userReposts && userReposts.length > 0) {
-      const postIds = userReposts.map((r) => r.post_id);
-      let query = supabase
-        .from("posts")
-        .select(`*, profiles:author_id (username, avatar_url), answered_asks (id, content, is_anonymous, asker_id)`)
-        .in("id", postIds);
-        
-      if (mutedTags.length > 0) {
-        query = query.not("tags", "ov", `{${mutedTags.join(",")}}`);
-      }
-        
-      const { data: rawPosts } = await query;
-        
-      if (rawPosts) {
-        // Map raw posts to dict for easy access
-        const postMap = new Map(rawPosts.map((p) => [p.id, p as unknown as PostWithAuthor]));
-        
-        // Ensure posts are sorted by repost created_at order
-        posts = postIds
-          .map((id) => postMap.get(id))
-          .filter(Boolean)
-          .map((post) => ({
-            ...post!,
-            image_url: post!.compressed_image_url || post!.image_url,
-          }));
-      }
-    }
-  } else {
-    // 默认: Originals (获取用户发布的原创帖子)
-    let query = supabase
-      .from("posts")
-      .select(
-        `
-        *,
-        profiles:author_id (username, avatar_url),
-        answered_asks (id, content, is_anonymous, asker_id)
-      `
-      )
-      .eq("author_id", profile.id)
-      .order("created_at", { ascending: false });
-      
-    if (mutedTags.length > 0) {
-      query = query.not("tags", "ov", `{${mutedTags.join(",")}}`);
-    }
-      
-    const { data: rawPosts } = await query;
-    if (rawPosts) {
-      posts = (rawPosts as unknown as PostWithAuthor[]).map((post) => ({
-        ...post,
-        image_url: post.compressed_image_url || post.image_url,
-      }));
-    }
+  let page = { posts: [] as PostWithAuthor[], hasMore: false, cursor: null as { id: string; created_at: string } | null };
+  let loadError = false;
+  if (tab !== 'bottles' && tab !== 'templates') {
+    try {
+      page = tab === 'collections'
+        ? await loadProfileActivityPage(supabase, { viewerId: currentUser.id, profileId: profile.id, kind: 'reposts' })
+        : await loadPostPage(supabase, { viewerId: currentUser.id, authorId: profile.id });
+    } catch { loadError = true; }
   }
-
-
-  // Fetch trail posts for reblog chains
-  const allTrailIds = new Set<string>();
-  posts.forEach(p => {
-    if (p.trail_ids && p.trail_ids.length > 0) {
-      p.trail_ids.forEach(id => allTrailIds.add(id));
-    }
-  });
-
-  const trailPostsMap = new Map();
-  if (allTrailIds.size > 0) {
-    const { data: trails } = await supabase
-      .from("posts")
-      .select("*, profiles:author_id (username, avatar_url)")
-      .in("id", Array.from(allTrailIds));
-      
-    if (trails) trails.forEach(t => trailPostsMap.set(t.id, t));
-  }
-  
-  posts = posts.map(p => ({
-    ...p,
-    trail_posts: p.trail_ids?.map(id => trailPostsMap.get(id)).filter(Boolean) || []
-  }));
-
-  // Fetch current user liked and reposted post IDs for Feed
-  let currentUserLikedPostIds: string[] = [];
-  let currentUserRepostedPostIds: string[] = [];
   let userBottles: (Database['public']['Tables']['user_bottles']['Row'] & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] })[] = [];
   let currentUserBottles: (Database['public']['Tables']['user_bottles']['Row'] & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] })[] = [];
-  let userTemplates: any[] = [];
+  let userTemplates: Database['public']['Tables']['bottle_templates']['Row'][] = [];
 
   if (tab === "bottles") {
-    userBottles = await getUserBottles(profile.id) as any;
+    userBottles = await getUserBottles(profile.id);
     if (currentUser && !isOwner) {
-      currentUserBottles = await getUserBottles(currentUser.id) as any;
+      currentUserBottles = await getUserBottles(currentUser.id);
     }
   } else if (tab === "templates" && isOwner) {
     const { data } = await supabase
       .from("bottle_templates")
       .select("*")
+      .is("archived_at", null)
       .eq("creator_id", profile.id)
       .order("created_at", { ascending: false });
     if (data) userTemplates = data;
-  } else if (currentUser && posts.length > 0) {
-    const { data: userLikes } = await supabase
-      .from("likes")
-      .select("post_id")
-      .eq("user_id", currentUser.id);
-
-    if (userLikes) {
-      currentUserLikedPostIds = userLikes.map((l) => l.post_id);
-    }
-
-    const { data: userReposts } = await supabase
-      .from("reposts")
-      .select("post_id")
-      .eq("user_id", currentUser.id);
-
-    if (userReposts) {
-      currentUserRepostedPostIds = userReposts.map((r) => r.post_id);
-    }
   }
-
   return (
     <div className="w-full relative">
       <div className="sticky top-0 z-20 bg-background/80 backdrop-blur-md border-b border-border/50 px-4 py-3 flex items-center gap-6">
         <div className="flex flex-col">
           <h1 className="text-xl font-bold text-foreground leading-tight">{profile.username}</h1>
-          <span className="text-[13px] text-muted-foreground leading-tight">{posts.length} posts</span>
+          {!postCount.error && <span className="text-[13px] text-muted-foreground leading-tight">{postCount.count ?? 0} {ui("Profile.postsTab")}</span>}
         </div>
       </div>
       
@@ -276,7 +175,7 @@ export default async function ProfilePage({
               className="flex-1 rounded-none data-[state=active]:bg-muted/50 data-[state=active]:shadow-none data-[state=active]:border-b-2 data-[state=active]:border-rose-500 hover:bg-muted/30 transition h-full font-bold text-[15px] flex items-center justify-center gap-1.5"
             >
               <LayoutTemplate className="w-4 h-4 text-blue-400 shrink-0" />
-              <span>Created Templates</span>
+              <span>{ui("Parity.allTemplates")}</span>
             </TabsTrigger>
           )}
         </TabsList>
@@ -292,18 +191,15 @@ export default async function ProfilePage({
                   return (
                   <BottleGrid
                     key={bottle.id}
-                    title={bottle.bottle_templates.title}
-                    description={bottle.bottle_templates.description as any}
-                    sections={(bottle.bottle_templates.schema as any).map((sec: any) => ({
-                      ...sec,
-                      section_name: sec.label || sec.section_name,
-                      labels: sec.options || sec.labels || []
-                    }))}
-                    initialAnswers={bottle.answers as any}
+                    title={bottle.bottle_templates.creator_id ? bottle.bottle_templates.title : ui(bottle.bottle_templates.title)}
+                    description={bottle.bottle_templates.description ? bottle.bottle_templates.creator_id ? bottle.bottle_templates.description : ui(bottle.bottle_templates.description) : undefined}
+                    sections={bottleSections(bottle.bottle_templates.schema)}
+                    initialAnswers={bottleAnswers(bottle.answers, bottle.bottle_templates.schema)}
                     initialColor={bottle.color_hex}
                     isEditable={false}
                     username={profile.username}
-                    viewerAnswers={viewerBottle?.answers as any}
+                    viewerAnswers={bottleAnswers(viewerBottle?.answers, bottle.bottle_templates.schema)}
+                    localizeLabels={!bottle.bottle_templates.creator_id}
                   />
                 )})}
               </div>
@@ -313,12 +209,10 @@ export default async function ProfilePage({
                   <Sparkles className="w-6 h-6" />
                 </div>
                 <p className="text-base font-semibold text-foreground">
-                  {isOwner ? "你尚未制作属性瓶子" : "该用户尚未制作属性瓶子"}
+                  {ui(isOwner ? 'Parity.ownBottleEmpty' : 'Parity.otherBottleEmpty')}
                 </p>
                 <p className="text-sm text-muted-foreground mt-1 max-w-sm mx-auto mb-5">
-                  {isOwner
-                    ? "滑动或点击瓶子调整水位，生成你的专属属性图鉴并展示在个人主页。"
-                    : "当TA完成属性测试后，图鉴将在这里公开展示。"}
+                  {isOwner ? ui('Bottle.page_desc') : ui('Parity.otherBottleEmpty')}
                 </p>
                 {isOwner && (
                   <Link
@@ -326,27 +220,14 @@ export default async function ProfilePage({
                     className={buttonVariants() + " bg-rose-500 hover:bg-rose-600 text-white font-medium inline-flex items-center"}
                   >
                     <Sparkles className="w-4 h-4 mr-2" />
-                    去创建我的属性瓶子
-                  </Link>
+                    {ui("Mobile.p34")}</Link>
                 )}
               </div>
             )
-          ) : posts.length > 0 ? (
-            <MasonryFeed
-              initialPosts={posts}
-              initialLikedPostIds={currentUserLikedPostIds}
-              initialRepostedPostIds={currentUserRepostedPostIds}
-              currentUserId={currentUser?.id ?? null}
-              currentUserMutedTags={blurredTags}
-            />
           ) : (
-            <div className="text-center py-20 px-4 text-muted-foreground">
-              <p className="text-[15px]">
-                {tab === "collections"
-                  ? "This user hasn't collected any posts yet."
-                  : "This user hasn't published any posts yet."}
-              </p>
-            </div>
+            <>{loadError && <DataLoadError />}<PostTimeline key={profile.id + ':' + tab} viewerId={currentUser.id}
+              scope={tab === 'collections' ? { kind: 'reposts', profileId: profile.id } : { kind: 'feed', authorId: profile.id }}
+              initialPage={page} masonry /></>
           )}
         </div>
       </Tabs>

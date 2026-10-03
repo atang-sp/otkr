@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-require-imports */
 const { getDefaultConfig } = require("expo/metro-config");
 
 // --- MONOREPO HACK: Force NativeWind to use local tailwindcss v3 ---

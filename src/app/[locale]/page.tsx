@@ -1,5 +1,7 @@
+import { loadPostPage } from "@otkr/api";
+import { DataLoadError } from "@/components/data-load-error";
 import { getTranslations } from "next-intl/server";
-import { SingleColumnFeed } from "@/components/single-column-feed";
+import { PostTimeline } from "@/components/post-timeline";
 import { createClient } from "@/lib/supabase/server";
 import type { PostWithAuthor } from "@otkr/types";
 import { Link } from "@/i18n/routing";
@@ -25,90 +27,10 @@ export default async function HomePage({
     redirect("/login");
   }
 
-  const { data: tagPrefs } = await supabase
-    .from("user_tag_prefs")
-    .select("tag, action")
-    .eq("user_id", user.id);
-  
-  const mutedTags = tagPrefs?.filter(p => p.action === "mute").map(p => p.tag) || [];
-  const blurredTags = tagPrefs?.filter(p => p.action === "blur").map(p => p.tag) || [];
-
-  // 从 posts 表获取真实数据，关联 profiles 查询作者信息
-  let query = supabase
-    .from("posts")
-    .select(`
-      *,
-      profiles:author_id (
-        username,
-        avatar_url
-      ),
-      answered_asks (
-        id,
-        content,
-        is_anonymous,
-        asker_id
-      )
-    `)
-    .order("created_at", { ascending: false });
-    
-  if (mutedTags.length > 0) {
-    query = query.not("tags", "ov", `{${mutedTags.join(",")}}`);
-  }
-    
-  const { data: rawPosts, error: postsError } = await query;
-
-  if (postsError) {
-    console.error("[HomePage] Error fetching posts:", postsError.message);
-  }
-
-  // Collect all trail_ids for batch fetching
-  const allTrailIds = new Set<string>();
-  rawPosts?.forEach(p => {
-    if (p.trail_ids && p.trail_ids.length > 0) {
-      p.trail_ids.forEach(id => allTrailIds.add(id));
-    }
-  });
-
-  const trailPostsMap = new Map();
-  if (allTrailIds.size > 0) {
-    const { data: trails } = await supabase
-      .from("posts")
-      .select("*, profiles:author_id (username, avatar_url)")
-      .in("id", Array.from(allTrailIds));
-      
-    if (trails) {
-       trails.forEach(t => trailPostsMap.set(t.id, t));
-    }
-  }
-
-  const posts = ((rawPosts as unknown as PostWithAuthor[]) || []).map((post) => ({
-    ...post,
-    image_url: post.compressed_image_url || post.image_url,
-    trail_posts: post.trail_ids?.map(id => trailPostsMap.get(id)).filter(Boolean) || []
-  }));
-
-  // 获取当前登录用户已点赞和已收录的帖子 ID 列表
-  let likedPostIds: string[] = [];
-  let repostedPostIds: string[] = [];
-  if (posts.length > 0) {
-    const { data: userLikes } = await supabase
-      .from("likes")
-      .select("post_id")
-      .eq("user_id", user.id);
-
-    if (userLikes) {
-      likedPostIds = userLikes.map((l) => l.post_id);
-    }
-
-    const { data: userReposts } = await supabase
-      .from("reposts")
-      .select("post_id")
-      .eq("user_id", user.id);
-      
-    if (userReposts) {
-      repostedPostIds = userReposts.map((r) => r.post_id);
-    }
-  }
+  let page = { posts: [] as PostWithAuthor[], hasMore: false, cursor: null as { id: string; created_at: string } | null };
+  let loadError = false;
+  try { page = await loadPostPage(supabase, { viewerId: user.id, tag: initialActiveTag }); }
+  catch { loadError = true; }
 
   const t = await getTranslations("Feed");
   return (
@@ -129,14 +51,8 @@ export default async function HomePage({
       </div>
 
       {/* Feed */}
-      <SingleColumnFeed
-        initialPosts={posts}
-        initialLikedPostIds={likedPostIds}
-        initialRepostedPostIds={repostedPostIds}
-        currentUserId={user.id}
-        initialActiveTag={initialActiveTag}
-        currentUserMutedTags={blurredTags}
-      />
+      {loadError && <DataLoadError />}
+      <PostTimeline key={initialActiveTag || ''} viewerId={user.id} scope={{ kind: 'feed' }} initialPage={page} initialTag={initialActiveTag} />
     </div>
   );
 }

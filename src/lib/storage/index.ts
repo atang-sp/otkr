@@ -1,6 +1,7 @@
 import { createR2ImageStorage, hasR2Config } from "./r2";
-import { createSupabaseImageStorage } from "./supabase";
+import { createSupabaseImageStorage, createPrivatePostStorage } from "./supabase";
 import type { ImageStorage } from "./types";
+import type { Client } from '@otkr/api';
 
 export type StorageProvider = "supabase" | "r2";
 
@@ -12,15 +13,16 @@ function selectedProvider(): StorageProvider {
   return value;
 }
 
-export async function getImageStorage(): Promise<ImageStorage> {
+export async function getImageStorage(client?: Client, purpose: 'avatar' | 'post' = 'avatar'): Promise<ImageStorage> {
+  if (purpose === 'post') return createPrivatePostStorage(client);
   return selectedProvider() === "r2"
     ? createR2ImageStorage()
-    : createSupabaseImageStorage();
+    : createSupabaseImageStorage(client);
 }
 
 /** Delete URLs from the active provider and any still-configured prior provider. */
-export async function deleteStoredImageUrls(urls: Array<string | null | undefined>) {
-  const providers: ImageStorage[] = [await createSupabaseImageStorage()];
+export async function deleteStoredImageUrls(urls: Array<string | null | undefined>, client?: Client, ownerId?: string) {
+  const providers: ImageStorage[] = [await createSupabaseImageStorage(client), await createPrivatePostStorage(client)];
   if (hasR2Config()) providers.push(createR2ImageStorage());
 
   let firstError: unknown;
@@ -28,7 +30,7 @@ export async function deleteStoredImageUrls(urls: Array<string | null | undefine
     const keys = [...new Set(urls.flatMap((url) => {
       if (!url) return [];
       const key = provider.keyFromPublicUrl(url);
-      return key ? [key] : [];
+      return key && (!ownerId || key.startsWith(`${ownerId}/`)) ? [key] : [];
     }))];
     try {
       await provider.deleteKeys(keys);

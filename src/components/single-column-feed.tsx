@@ -1,7 +1,10 @@
 "use client";
+import { useInterfaceText } from "@/hooks/use-interface-text";
 
-import { useState, useTransition } from "react";
+
+import { useState, useTransition, useRef } from "react";
 import Image from "next/image";
+import { PostImage } from "@/components/post-image";
 import { Link } from "@/i18n/routing";
 import { useTranslations } from "next-intl";
 import { Heart, MessageCircle, Share, EyeOff, Plus, Repeat, Lock, Users, UserCheck, BookOpen } from "lucide-react";
@@ -9,7 +12,8 @@ import { useRouter } from "@/i18n/routing";
 import { cn } from "@/lib/utils";
 import type { PostWithAuthor } from "@otkr/types";
 import { toggleLike } from "@/app/actions/like";
-import { useNsfwPreference } from "@/lib/nsfw-preference";
+import { useReaderPreferences } from "./user-preferences";
+import { contentDecision } from "@otkr/api";
 import { getSensitiveTag } from "@/lib/content-warning";
 import { ReblogDialog } from "./reblog-dialog";
 import { TrailRenderer } from "./trail-renderer";
@@ -22,6 +26,7 @@ export function SingleColumnFeed({
   currentUserId,
   initialActiveTag = null,
   currentUserMutedTags = [],
+  onTagChange,
 }: {
   initialPosts: PostWithAuthor[];
   initialLikedPostIds: string[];
@@ -29,10 +34,14 @@ export function SingleColumnFeed({
   currentUserId: string | null;
   initialActiveTag?: string | null;
   currentUserMutedTags?: string[];
+  onTagChange?: (tag: string | null) => void;
 }) {
-  const [likedSet] = useState<Set<string>>(new Set(initialLikedPostIds));
-  const [repostedSet] = useState<Set<string>>(new Set(initialRepostedPostIds));
+  const ui = useInterfaceText();
+
+  const likedSet = new Set(initialLikedPostIds);
+  const repostedSet = new Set(initialRepostedPostIds);
   const [activeTag, setActiveTag] = useState<string | null>(initialActiveTag);
+  const changeTag = (value: string | null) => { setActiveTag(value); onTagChange?.(value); };
 
   const filteredPosts = activeTag
     ? initialPosts.filter((p) => p.tags?.includes(activeTag))
@@ -44,14 +53,13 @@ export function SingleColumnFeed({
       {activeTag && (
         <div className="px-4 py-3 bg-muted/30 border-b border-border/50 flex items-center justify-between">
           <p className="text-sm">
-            Showing posts tagged with <span className="font-bold text-rose-400">#{activeTag}</span>
+            {ui("Parity.tagFilter")}<span className="font-bold text-rose-400">#{activeTag}</span>
           </p>
           <button
-            onClick={() => setActiveTag(null)}
+            onClick={() => changeTag(null)}
             className="text-xs text-muted-foreground hover:text-foreground underline underline-offset-2"
           >
-            Clear
-          </button>
+            {ui("Feed.clearFilter")}</button>
         </div>
       )}
 
@@ -59,19 +67,18 @@ export function SingleColumnFeed({
       {filteredPosts.length === 0 && (
         <div className="p-8 text-center flex flex-col items-center border-b border-border/50">
           {activeTag ? (
-            <p className="text-muted-foreground">No posts found with tag #{activeTag}.</p>
+            <p className="text-muted-foreground">{ui("Parity.noTagPosts")}{activeTag}.</p>
           ) : (
             <>
-              <h3 className="text-lg font-semibold text-foreground mb-1">No posts published yet</h3>
+              <h3 className="text-lg font-semibold text-foreground mb-1">{ui("Profile.noPosts")}</h3>
               <p className="text-sm text-muted-foreground max-w-sm mb-6">
-                Be the first member to share authentic spanking or OTK photography and art with the community.
-              </p>
+                {ui("Parity.emptyFeed")}</p>
               <Link
                 href={currentUserId ? "/upload" : "/login?redirect=/upload"}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-sm font-medium transition-colors shadow-sm"
               >
                 <Plus className="w-4 h-4" />
-                {currentUserId ? "Publish First Post" : "Sign in to Post"}
+                {ui(currentUserId ? 'Parity.publishFirst' : 'Parity.signInPost')}
               </Link>
             </>
           )}
@@ -87,7 +94,7 @@ export function SingleColumnFeed({
             initiallyLiked={likedSet.has(post.id)}
             initiallyReposted={repostedSet.has(post.id)}
             currentUserId={currentUserId}
-            onTagClick={(tag: string) => setActiveTag(tag)}
+            onTagClick={(tag: string) => changeTag(tag)}
             currentUserMutedTags={currentUserMutedTags}
           />
         ))}
@@ -111,6 +118,8 @@ export function FeedPostCard({
   onTagClick?: (tag: string) => void;
   currentUserMutedTags?: string[];
 }) {
+  const ui = useInterfaceText();
+
   const router = useRouter();
   const t = useTranslations("Post");
   const [isLiked, setIsLiked] = useState(initiallyLiked);
@@ -120,13 +129,23 @@ export function FeedPostCard({
   const [isReposted, setIsReposted] = useState(initiallyReposted);
   const [repostsCount, setRepostsCount] = useState(post.reposts_count || 0);
   const [isReblogDialogOpen, setIsReblogDialogOpen] = useState(false);
+  const [interactionError, setInteractionError] = useState('');
+  const likeBusy = useRef(false);
+  const [snapshot, setSnapshot] = useState([initiallyLiked, initiallyReposted, post.likes_count, post.reposts_count]);
+  if (snapshot[0] !== initiallyLiked || snapshot[1] !== initiallyReposted || snapshot[2] !== post.likes_count || snapshot[3] !== post.reposts_count) {
+    setSnapshot([initiallyLiked, initiallyReposted, post.likes_count, post.reposts_count]);
+    setIsLiked(initiallyLiked); setIsReposted(initiallyReposted);
+    setLikesCount(post.likes_count || 0); setRepostsCount(post.reposts_count || 0);
+  }
 
   // NSFW state
-  const showNsfw = useNsfwPreference();
-  const [locallyRevealed, setLocallyRevealed] = useState(false);
+  const { prefs, settings, loaded } = useReaderPreferences();
+  const decision = [post, ...(post.trail_posts || [])].map(entry => contentDecision(entry, prefs, settings?.show_sensitive)).reduce((state, next) => state === "hide" || next === "hide" ? "hide" : state === "blur" || next === "blur" ? "blur" : "show", "show");
+  const [locallyRevealed, setLocallyRevealed] = useState<string | null>(null);
+  const revealToken = JSON.stringify([post.id, post.tags, post.trail_posts, prefs, settings?.show_sensitive]);
   const sensitiveTag = getSensitiveTag(post.tags, currentUserMutedTags);
-  const isSensitive = post.is_nsfw || sensitiveTag !== null;
-  const isRevealed = (showNsfw && !sensitiveTag) || locallyRevealed;
+  const isSensitive = decision === "blur";
+  const isRevealed = !isSensitive || locallyRevealed === revealToken;
 
   const authorName = post.profiles?.username || "anonymous";
   const authorInitial = authorName.charAt(0).toUpperCase();
@@ -156,18 +175,17 @@ export function FeedPostCard({
       return;
     }
 
-    if (isPending) return;
-
-    const nextLiked = !isLiked;
-    setIsLiked(nextLiked);
-    setLikesCount((prev: number) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
-
+    if (likeBusy.current) return;
+    likeBusy.current = true;
+    setInteractionError('');
     startTransition(async () => {
-      const result = await toggleLike(post.id);
-      if (!result.success) {
-        setIsLiked(!nextLiked);
-        setLikesCount((prev: number) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
-      }
+      try {
+        const result = await toggleLike(post.id);
+        if (!result.success) throw new Error(result.error);
+        setIsLiked(result.liked);
+        if (result.liked !== isLiked) setLikesCount(previous => Math.max(0, previous + (result.liked ? 1 : -1)));
+      } catch { setInteractionError(t('operationFailed')); }
+      finally { likeBusy.current = false; }
     });
   }
 
@@ -202,6 +220,11 @@ export function FeedPostCard({
     }
   }
 
+  if (!loaded || decision === "hide" || post.source_unavailable) return null;
+  if (isSensitive && !isRevealed) return <div className="p-6 border-b border-border text-center">
+    <button type="button" onClick={() => setLocallyRevealed(revealToken)} className="w-full p-6 rounded-xl bg-card text-foreground">{t('sensitiveContent')} · {t('revealContent')}</button>
+  </div>;
+
   return (
     <article className="border-b border-border/50 px-4 py-3 hover:bg-muted/10 transition cursor-pointer flex gap-3">
       {/* Left Avatar */}
@@ -230,9 +253,9 @@ export function FeedPostCard({
           <span className="text-muted-foreground">·</span>
           <time dateTime={post.created_at} className="text-muted-foreground flex items-center gap-1">
             {publishedDate}
-            {post.visibility === "private" && <span title="Private"><Lock size={12} className="text-muted-foreground" /></span>}
-            {post.visibility === "followers_only" && <span title="Followers Only"><Users size={12} className="text-muted-foreground" /></span>}
-            {post.visibility === "mutuals_only" && <span title="Mutuals Only"><UserCheck size={12} className="text-muted-foreground" /></span>}
+            {post.visibility === "private" && <span title={ui("Mobile.p5")}><Lock size={12} className="text-muted-foreground" /></span>}
+            {post.visibility === "followers_only" && <span title={ui("Profile.followers")}><Users size={12} className="text-muted-foreground" /></span>}
+            {post.visibility === "mutuals_only" && <span title={ui("Mobile.p6")}><UserCheck size={12} className="text-muted-foreground" /></span>}
           </time>
         </div>
         
@@ -291,9 +314,9 @@ export function FeedPostCard({
               <div key={ask.id} className="bg-muted/30 border border-border/50 rounded-2xl p-4">
                 <div className="flex items-center gap-1.5 text-[13px] text-muted-foreground mb-1.5">
                   <span className="font-bold text-foreground">
-                    {ask.is_anonymous ? "Anonymous" : "User"}
+                    {ui(ask.is_anonymous ? 'Chat.anonymous' : 'Notifications.someone')}
                   </span>
-                  <span>asked:</span>
+                  <span>{ui("Parity.asked")}</span>
                 </div>
                 <p className="text-[15px] leading-snug">{ask.content}</p>
               </div>
@@ -313,17 +336,17 @@ export function FeedPostCard({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                setLocallyRevealed(true);
+                setLocallyRevealed(revealToken);
               }}
             >
               <EyeOff size={32} className="mb-2 text-foreground/80" />
               <span className="font-bold text-[17px] text-foreground">
-                {sensitiveTag ? `Content Warning: ${sensitiveTag}` : "Sensitive Content"}
+                {sensitiveTag ? `Content Warning: ${sensitiveTag}` : ui('Mobile.p7')}
               </span>
-              <span className="text-[15px] text-rose-500 mt-1 hover:underline">Click to show</span>
+              <span className="text-[15px] text-rose-500 mt-1 hover:underline">{ui("Post.revealContent")}</span>
             </div>
           )}
-          <Image
+          <PostImage
             src={post.image_url}
             alt={post.caption || `Post by ${authorName}`}
             width={post.width || 600}
@@ -340,14 +363,14 @@ export function FeedPostCard({
         
         {/* Actions */}
         <div className="flex items-center justify-between text-muted-foreground mt-3 max-w-[425px]">
-          <Link href={`/post/${post.id}`} className="flex items-center gap-2 group transition flex-1" title="Reply">
+          <Link href={`/post/${post.id}`} className="flex items-center gap-2 group transition flex-1" title={ui("Post.comments")}>
             <div className="p-2 rounded-full group-hover:bg-blue-500/10 group-hover:text-blue-500 transition -ml-2"><MessageCircle size={18.5} /></div>
-            <span className="sr-only">View comments</span>
+            <span className="sr-only">{ui("Post.comments")}</span>
           </Link>
           <button 
             className="flex items-center gap-2 group transition flex-1"
             onClick={handleRepostClick}
-            title={isReposted ? "Unrepost" : "Repost"}
+            title={ui(isReposted ? 'Parity.undoRepost' : 'Parity.quickRepost')}
           >
             <div className={cn(
               "p-2 rounded-full transition",
@@ -364,7 +387,7 @@ export function FeedPostCard({
             className="flex items-center gap-2 group transition flex-1"
             onClick={handleLikeClick}
             disabled={isPending}
-            title={isLiked ? "Unlike" : "Like"}
+            title={ui(isLiked ? 'Parity.unlike' : 'Parity.like')}
           >
             <div className={cn(
               "p-2 rounded-full transition",
@@ -381,12 +404,13 @@ export function FeedPostCard({
             type="button"
             onClick={handleShareClick}
             className="flex items-center gap-2 group transition flex-1 justify-end pr-2"
-            title="Share"
+            title={ui("Parity.share")}
           >
             <div className="p-2 rounded-full group-hover:bg-blue-500/10 group-hover:text-blue-500 transition"><Share size={18.5} /></div>
           </button>
         </div>
       </div>
+      {interactionError && <p role="alert" className="p-3 text-destructive">{interactionError}</p>}
       <ReblogDialog 
         post={post}
         open={isReblogDialogOpen}

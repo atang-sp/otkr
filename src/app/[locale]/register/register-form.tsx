@@ -1,4 +1,6 @@
 "use client";
+import { useInterfaceText, useInterfaceError } from "@/hooks/use-interface-text";
+
 
 import { use, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,10 +20,13 @@ export function RegisterForm({
 }: {
   searchParams: Promise<{ code?: string; redirect?: string }>;
 }) {
+  const ui = useInterfaceText();
+
   const params = use(searchParams);
   const t = useTranslations("Auth");
   const [step, setStep] = useState<Step>("invite");
   const [inviteCode, setInviteCode] = useState(params.code?.toUpperCase() ?? "");
+  const errorText = useInterfaceError();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -77,7 +82,7 @@ export function RegisterForm({
 
         {error && (
           <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
-            {error}
+            {errorText(error)}
           </p>
         )}
 
@@ -120,7 +125,7 @@ export function RegisterForm({
           minLength={3}
           maxLength={30}
           pattern="^[a-zA-Z0-9_]+$"
-          title="Letters, numbers, and underscores only"
+          title={ui("Parity.usernameHint")}
         />
       </div>
 
@@ -151,7 +156,7 @@ export function RegisterForm({
 
       {error && (
         <p className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
-          {error}
+          {errorText(error)}
         </p>
       )}
 

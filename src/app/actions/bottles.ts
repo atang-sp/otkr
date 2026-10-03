@@ -1,5 +1,7 @@
 "use server";
 
+import { saveUserBottle } from "@otkr/api";
+import { BusinessError } from '@otkr/api';
 import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 
@@ -11,11 +13,11 @@ export async function getBottleTemplates() {
   const { data, error } = await supabase
     .from("bottle_templates")
     .select("*")
+    .is("archived_at", null)
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Error fetching templates:", error);
-    return [];
+    throw new BusinessError('database', 'Templates could not be loaded. Please retry.');
   }
   return data;
 }
@@ -35,24 +37,7 @@ export async function saveUserBottleAnswers(
     throw new Error("Unauthorized");
   }
 
-  const { data, error } = await supabase
-    .from("user_bottles")
-    .upsert({
-      user_id: user.id,
-      template_id: templateId,
-      answers,
-      color_hex: colorHex,
-      updated_at: new Date().toISOString(),
-    }, {
-      onConflict: "user_id, template_id"
-    })
-    .select()
-    .single();
-
-  if (error) {
-    console.error("Error saving user bottle:", error);
-    throw new Error("Failed to save bottle answers");
-  }
+  const data = await saveUserBottle(supabase, user.id, templateId, answers, colorHex);
 
   // 刷新可能展示这个数据的路径
   revalidatePath("/bottles");
@@ -72,17 +57,17 @@ export async function getUserBottles(userId: string) {
     .select(`
       *,
       bottle_templates (
-        title,
-        description,
-        sections
+        *
       )
     `)
     .eq("user_id", userId)
     .order("updated_at", { ascending: false });
 
   if (error) {
-    console.error("Error fetching user bottles:", error);
-    return [];
+    throw new BusinessError('database', 'Preferences could not be loaded. Please retry.');
   }
-  return data;
+  return (data || []).flatMap(item => {
+    const template = Array.isArray(item.bottle_templates) ? item.bottle_templates[0] : item.bottle_templates;
+    return template ? [{ ...item, bottle_templates: template }] : [];
+  });
 }

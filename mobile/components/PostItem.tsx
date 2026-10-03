@@ -1,9 +1,16 @@
+import { useLanguage } from './Language';
 import { View, Text, TouchableOpacity, Pressable, Alert } from 'react-native';
 import { Image } from 'expo-image';
-import { useState } from 'react';
+import { PostImage } from './PostImage';
+import { useRef, useState } from 'react';
 import * as LucideIcons from 'lucide-react-native';
 import { Link, usePathname, useRouter } from 'expo-router';
 import { supabase } from '../utils/supabase';
+
+import { useContentDecision } from './ContentPreferences';
+import { serverOperation } from '../utils/server';
+import MarkdownContent from './MarkdownContent';
+import { useAccountNavigation } from './AccountNavigation';
 
 interface PostItemProps {
   item: any;
@@ -11,9 +18,13 @@ interface PostItemProps {
   initialLiked: boolean;
   initialReposted: boolean;
   compact?: boolean;
+  onDeleted?: () => void;
+  warningRevealed?: boolean;
 }
 
-export default function PostItem({ item, currentUserId, initialLiked, initialReposted, compact = false }: PostItemProps) {
+function PostItemContent({ item, currentUserId, initialLiked, initialReposted, compact = false, onDeleted, warningRevealed = false }: PostItemProps) {
+  const { t, errorText } = useLanguage();
+  const { profile: viewer } = useAccountNavigation();
   const router = useRouter();
   const pathname = usePathname();
   const isDetail = pathname === `/post/${item.id}`;
@@ -21,82 +32,75 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
   const [likeCount, setLikeCount] = useState(item.likes_count || 0);
   const [reposted, setReposted] = useState(initialReposted);
   const [repostCount, setRepostCount] = useState(item.reposts_count || 0);
-  const [revealNsfw, setRevealNsfw] = useState(false);
-  
+  const [revealed, setRevealed] = useState<string | null>(null);
+  const [deletePending, setDeletePending] = useState(false);
+  const [deleteError, setDeleteError] = useState(false);
+  const { loaded, decision, token } = useContentDecision(item);
+  const pending = useRef(false);
+
+  const hiddenByWarning = decision === 'blur' && revealed !== token && !warningRevealed;
+
   const profile = item.profiles || {};
   const username = profile.username || 'Anonymous';
   const avatarSource = profile.avatar_url ? { uri: profile.avatar_url } : require('../assets/icon.png');
   const date = new Date(item.created_at).toLocaleDateString();
 
-  const handleLike = async () => {
-    if (!currentUserId) return;
-    const newLiked = !liked;
-    setLiked(newLiked);
-    setLikeCount((prev: number) => newLiked ? prev + 1 : prev - 1);
-
-    if (newLiked) {
-      const { error } = await supabase.from('likes').insert({ post_id: item.id, user_id: currentUserId });
-      if (error) {
-        setLiked(!newLiked);
-        setLikeCount((prev: number) => prev - 1);
-      }
-    } else {
-      const { error } = await supabase.from('likes').delete().eq('post_id', item.id).eq('user_id', currentUserId);
-      if (error) {
-        setLiked(!newLiked);
-        setLikeCount((prev: number) => prev + 1);
-      }
-    }
+  const toggleInteraction = async (table: 'likes' | 'reposts') => {
+    if (!currentUserId || pending.current) return;
+    pending.current = true;
+    const wasSelected = table === 'likes' ? liked : reposted;
+    try {
+      const query = wasSelected
+        ? supabase.from(table).delete({ count: 'exact' }).eq('post_id', item.id).eq('user_id', currentUserId)
+        : supabase.from(table).insert({ post_id: item.id, user_id: currentUserId });
+      const { error, count } = await query;
+      if (error || (wasSelected && count === 0)) throw new Error(t("The action was not saved. Refresh and retry."));
+      if (table === 'likes') { setLiked(!wasSelected); setLikeCount((value: number) => Math.max(0, value + (wasSelected ? -1 : 1))); }
+      else { setReposted(!wasSelected); setRepostCount((value: number) => Math.max(0, value + (wasSelected ? -1 : 1))); }
+    } catch (error) { Alert.alert(t("Error"), errorText(error)); }
+    finally { pending.current = false; }
   };
-
-  const handleQuickRepost = async () => {
-    if (!currentUserId) return;
-    const newReposted = !reposted;
-    setReposted(newReposted);
-    setRepostCount((prev: number) => newReposted ? prev + 1 : prev - 1);
-
-    if (newReposted) {
-      const { error } = await supabase.from('reposts').insert({ post_id: item.id, user_id: currentUserId });
-      if (error) {
-        setReposted(!newReposted);
-        setRepostCount((prev: number) => prev - 1);
-      }
-    } else {
-      const { error } = await supabase.from('reposts').delete().eq('post_id', item.id).eq('user_id', currentUserId);
-      if (error) {
-        setReposted(!newReposted);
-        setRepostCount((prev: number) => prev + 1);
-      }
-    }
+  const handleLike = () => toggleInteraction('likes');
+  const handleQuickRepost = () => toggleInteraction('reposts');
+  const handleDelete = async () => {
+    if (pending.current || deletePending) return;
+    pending.current = true; setDeletePending(true); setDeleteError(false);
+    try {
+      await serverOperation(`/api/posts/${item.id}`, { method: 'DELETE' });
+      if (isDetail) router.dismissTo('/(drawer)/(tabs)');
+      else onDeleted?.();
+    } catch { setDeleteError(true); }
+    finally { pending.current = false; setDeletePending(false); }
   };
 
   const showRepostOptions = () => {
     Alert.alert(
-      "Repost",
-      "Choose an action",
+      t("Repost"),
+      t("Choose an action"),
       [
         {
-          text: reposted ? "Undo Quick Repost" : "Quick Repost",
+          text: t(reposted ? "Undo Quick Repost" : "Quick Repost"),
           onPress: handleQuickRepost
         },
         {
-          text: "Reblog with comment",
+          text: t("Reblog with comment"),
           onPress: () => {
             router.push(`/reblog/${item.id}`);
           }
         },
         {
-          text: "Cancel",
+          text: t("Cancel"),
           style: "cancel"
         }
       ]
     );
   };
 
+  if (!loaded || decision === 'hide') return null;
   return (
     <View className={compact ? "p-2 mb-2 bg-card rounded-xl" : "flex-row px-4 py-3 border-b border-border bg-background"}>
       {!compact && <Link href={`/profile/${username}`} asChild>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={`查看 ${username} 的个人主页`} className="mr-3">
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("Sidebar.profile") + " @" + username} className="mr-3">
           <Image source={avatarSource} className="w-10 h-10 rounded-full bg-muted" />
         </TouchableOpacity>
       </Link>}
@@ -111,30 +115,36 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
             </View>
           </TouchableOpacity>
         </Link>
-        <TouchableOpacity 
+        <TouchableOpacity
+          disabled={deletePending}
           className="w-12 h-12 items-center justify-center"
-          accessibilityRole="button" accessibilityLabel="更多动态操作"
+          accessibilityRole="button" accessibilityLabel={t("更多动态操作")}
           onPress={() => {
-            Alert.alert("More Options", "What would you like to do?", [
-              { text: "Report Post", style: "destructive", onPress: async () => {
+            Alert.alert(t("More Options"), t("What would you like to do?"), [
+              ...(currentUserId === item.author_id ? [{ text: t("Delete Post"), style: 'destructive' as const, onPress: () => Alert.alert(t("Delete Post"), t("Delete this post? This cannot be undone."), [
+                { text: t("Cancel"), style: 'cancel' },
+                { text: t("Delete"), style: 'destructive', onPress: () => { void handleDelete(); } },
+              ]) }] : []),
+              { text: t("Report Post"), style: "destructive", onPress: async () => {
                 const { error } = await (supabase as any).from('reports').insert({
                   reporter_id: currentUserId,
                   target_type: 'post',
                   target_id: item.id,
                   reason: 'Inappropriate Content'
                 });
-                if (!error) Alert.alert("Reported", "The post has been reported.");
-                else Alert.alert("Error", "Could not submit report.");
+                if (!error) Alert.alert(t("Reported"), t("The post has been reported."));
+                else Alert.alert(t("Error"), t("Could not submit report."));
               }},
-              { text: "Cancel", style: "cancel" }
+              { text: t("Cancel"), style: "cancel" }
             ]);
           }}
         >
           <LucideIcons.MoreHorizontal size={20} color="#9ca3af" />
         </TouchableOpacity>
       </View>
-      
-      <Pressable disabled={isDetail} accessibilityRole={isDetail ? undefined : 'button'} accessibilityLabel={isDetail ? undefined : '查看动态详情'} onPress={() => router.push(`/post/${item.id}`)}>
+
+      <Pressable disabled={isDetail} accessibilityRole={isDetail ? undefined : 'button'} accessibilityLabel={isDetail ? undefined : t("Parity.view")} onPress={() => router.push(`/post/${item.id}`)}>
+      {hiddenByWarning ? <TouchableOpacity accessibilityRole="button" onPress={event => { event.stopPropagation(); setRevealed(token); }} className="p-6 bg-card rounded-xl items-center mb-3"><LucideIcons.EyeOff size={28} color="#a1a1aa" /><Text className="text-foreground mt-2">{t("Sensitive Content")}</Text><Text className="text-muted-foreground">{t("Tap to reveal")}</Text></TouchableOpacity> : <>
       {!compact && item.trail_posts && item.trail_posts.length > 0 && (
         <View className="mb-3">
           {item.trail_posts.map((t: any, i: number) => (
@@ -159,9 +169,9 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
         </View>
       )}
 
-      
+
       {!!item.title && <Text className="text-lg font-bold text-foreground mb-2">{item.title}</Text>}
-      {!!item.caption && <Text className="text-base text-muted-foreground mb-3">{item.caption}</Text>}
+      {!!item.caption && (isDetail ? <MarkdownContent content={item.caption} /> : <Text numberOfLines={6} className="text-base text-muted-foreground mb-3">{item.caption}</Text>)}
 
       {item.visibility && item.visibility !== 'public' && (
         <View className="flex-row items-center mb-2 bg-muted/50 self-start px-2 py-1 rounded-md">
@@ -170,7 +180,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
           ) : (
             <LucideIcons.Lock size={12} color="#9ca3af" />
           )}
-          <Text className="text-xs text-muted-foreground ml-1 capitalize">{item.visibility.replace('_', ' ')}</Text>
+          <Text className="text-xs text-muted-foreground ml-1">{t({ followers_only: 'Followers', mutuals_only: 'Mutuals', private: 'Only me' }[item.visibility as 'followers_only' | 'mutuals_only' | 'private'])}</Text>
         </View>
       )}
 
@@ -178,7 +188,7 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
       {item.tags && item.tags.length > 0 && (
         <View className="flex-row flex-wrap gap-1 mb-2">
           {item.tags.map((tag: string) => (
-            <Text key={tag} className="text-sm text-rose-400">#{tag}</Text>
+            <TouchableOpacity key={tag} onPress={() => router.navigate({ pathname: '/(drawer)/(tabs)', params: { tag } })} accessibilityRole="button"><Text className="text-sm text-rose-400">#{tag}</Text></TouchableOpacity>
           ))}
         </View>
       )}
@@ -189,9 +199,9 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
             <View key={ask.id} className="bg-card border border-border rounded-xl p-3">
               <View className="flex-row items-center mb-1">
                 <Text className="text-xs font-bold text-foreground">
-                  {ask.is_anonymous ? "Anonymous" : "User"}
+                  {ask.is_anonymous ? t("Anonymous") : t("User")}
                 </Text>
-                <Text className="text-xs text-muted-foreground ml-1">asked:</Text>
+                <Text className="text-xs text-muted-foreground ml-1">{t("asked:")}</Text>
               </View>
               <Text className="text-sm text-muted-foreground">{ask.content}</Text>
             </View>
@@ -199,42 +209,34 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
         </View>
       )}
 
-      
-      {item.image_url && (
-        <View className={`relative w-full ${compact ? "h-48" : "h-64"} mt-2 mb-3 rounded-lg overflow-hidden bg-card`}>
-          <Image 
-            source={{ uri: item.compressed_image_url || item.image_url }} 
+
+      {!item.source_unavailable && item.image_url && (
+        <View style={isDetail && item.width && item.height ? { aspectRatio: item.width / item.height } : undefined} className={`relative w-full ${isDetail && item.width && item.height ? "" : compact ? "h-48" : "h-64"} mt-2 mb-3 rounded-lg overflow-hidden bg-card`}>
+          <PostImage
+            uri={isDetail && viewer?.is_premium ? item.image_url : item.compressed_image_url || item.image_url}
             className="w-full h-full"
-            contentFit="cover"
-            blurRadius={item.is_nsfw && !revealNsfw ? 20 : 0}
+            contentFit={isDetail ? "contain" : "cover"}
+            blurRadius={0}
           />
-          {item.is_nsfw && !revealNsfw && (
-            <TouchableOpacity 
-              className="absolute inset-0 bg-background/70 flex items-center justify-center"
-              onPress={(event) => { event.stopPropagation(); setRevealNsfw(true); }}
-            >
-              <LucideIcons.EyeOff size={32} color="#9ca3af" />
-              <Text className="text-muted-foreground font-bold mt-2">Sensitive Content</Text>
-              <Text className="text-muted-foreground text-xs mt-1">Tap to reveal</Text>
-            </TouchableOpacity>
-          )}
         </View>
       )}
 
 
+      </>}
       </Pressable>
+      {deleteError && <Text accessibilityRole="alert" className="text-rose-400 py-2">{t('Operation failed. Please retry.')}</Text>}
       <View className="flex-row items-center justify-between mt-1">
         <Link href={`/post/${item.id}`} asChild>
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="评论动态" className="flex-1 min-h-12 flex-row items-center">
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("评论动态")} className="flex-1 min-h-12 flex-row items-center">
             <LucideIcons.MessageCircle size={20} color="#9ca3af" />
             <Text className="ml-2 text-sm text-muted-foreground">{item.comments_count > 0 ? item.comments_count : ''}</Text>
           </TouchableOpacity>
         </Link>
-        <TouchableOpacity onPress={showRepostOptions} accessibilityRole="button" accessibilityLabel="转发动态" className="flex-1 min-h-12 flex-row items-center justify-center">
+        <TouchableOpacity onPress={showRepostOptions} accessibilityRole="button" accessibilityLabel={t("转发动态")} className="flex-1 min-h-12 flex-row items-center justify-center">
           <LucideIcons.Repeat size={20} color={reposted ? "#10b981" : "#9ca3af"} />
           <Text className={`ml-2 text-sm ${reposted ? "text-green-500" : "text-muted-foreground"}`}>{repostCount > 0 ? repostCount : ''}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleLike} accessibilityRole="button" accessibilityLabel={liked ? '取消喜欢' : '喜欢动态'} accessibilityState={{ selected: liked }} className="flex-1 min-h-12 flex-row items-center justify-end">
+        <TouchableOpacity onPress={handleLike} accessibilityRole="button" accessibilityLabel={t(liked ? "Parity.unlike" : "Parity.like")} accessibilityState={{ selected: liked }} className="flex-1 min-h-12 flex-row items-center justify-end">
           <LucideIcons.Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
           <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-muted-foreground"}`}>{likeCount > 0 ? likeCount : ''}</Text>
         </TouchableOpacity>
@@ -242,4 +244,8 @@ export default function PostItem({ item, currentUserId, initialLiked, initialRep
       </View>
     </View>
   );
+}
+
+export default function PostItem(props: PostItemProps) {
+  return <PostItemContent key={[props.item.id, props.initialLiked, props.initialReposted, props.item.likes_count, props.item.reposts_count].join(':')} {...props} />;
 }

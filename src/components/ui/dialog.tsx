@@ -1,4 +1,5 @@
 "use client"
+import { useInterfaceText } from "@/hooks/use-interface-text";
 
 import * as React from "react"
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
@@ -47,6 +48,9 @@ function DialogContent({
 }: DialogPrimitive.Popup.Props & {
   showCloseButton?: boolean
 }) {
+  const ui = useInterfaceText();
+
+
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -72,7 +76,7 @@ function DialogContent({
           >
             <XIcon
             />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">{ui("Parity.close")}</span>
           </DialogPrimitive.Close>
         )}
       </DialogPrimitive.Popup>
@@ -98,6 +102,8 @@ function DialogFooter({
 }: React.ComponentProps<"div"> & {
   showCloseButton?: boolean
 }) {
+  const ui = useInterfaceText();
+
   return (
     <div
       data-slot="dialog-footer"
@@ -110,8 +116,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
-        </DialogPrimitive.Close>
+          {ui("Parity.close")}</DialogPrimitive.Close>
       )}
     </div>
   )

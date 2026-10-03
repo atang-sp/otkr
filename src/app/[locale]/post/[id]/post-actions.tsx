@@ -1,4 +1,6 @@
 "use client";
+import { useInterfaceText } from "@/hooks/use-interface-text";
+
 
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
@@ -22,11 +24,14 @@ export function PostActions({
   initialIsLiked,
   currentUserId,
 }: PostActionsProps) {
+  const ui = useInterfaceText();
+
   const router = useRouter();
   const [isLiked, setIsLiked] = useState(initialIsLiked);
   const [likesCount, setLikesCount] = useState(initialLikesCount);
   const [isPendingLike, startTransitionLike] = useTransition();
   const [isPendingDelete, startTransitionDelete] = useTransition();
+  const [error, setError] = useState('');
 
   const handleLike = () => {
     if (!currentUserId) {
@@ -39,10 +44,14 @@ export function PostActions({
     setLikesCount((prev) => (nextLiked ? prev + 1 : Math.max(0, prev - 1)));
 
     startTransitionLike(async () => {
+      try {
       const result = await toggleLike(postId);
-      if (!result.success) {
+      if (!result.success) throw new Error();
+      setError('');
+      } catch {
         setIsLiked(!nextLiked);
         setLikesCount((prev) => (!nextLiked ? prev + 1 : Math.max(0, prev - 1)));
+        setError(ui('Mobile.p31'));
       }
     });
   };
@@ -50,28 +59,30 @@ export function PostActions({
   const handleCopyLink = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
-      alert("Link copied to clipboard!");
-    } catch (error) {
-      console.error("Failed to copy link", error);
-      alert("Could not copy the link. Please copy it from the address bar.");
+      alert(ui('Parity.copied'));
+    } catch {
+      setError(ui('Parity.copyFailed'));
     }
   };
 
   const handleDelete = () => {
-    if (!confirm("Are you sure you want to delete this post? This action cannot be undone.")) return;
+    if (!confirm(ui('Mobile.p21'))) return;
 
     startTransitionDelete(async () => {
+      try {
       const result = await deletePost(postId);
-      if (result?.error) {
-        alert(result.error);
+      if ('error' in result) {
+        setError(ui('Mobile.p31'));
       } else {
         router.push("/");
       }
+      } catch { setError(ui('Mobile.p31')); }
     });
   };
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2 flex-wrap">
+      {error && <p role="alert" className="w-full text-destructive">{error}</p>}
       <Button
         variant="ghost"
         size="icon"
@@ -80,7 +91,7 @@ export function PostActions({
         className={isLiked ? "text-rose-500 hover:text-rose-600" : "text-muted-foreground hover:text-rose-400"}
       >
         <Heart className={`w-5 h-5 ${isLiked ? "fill-current" : ""}`} />
-        <span className="sr-only">Like</span>
+        <span className="sr-only">{ui("Parity.like")}</span>
       </Button>
       <span className="text-sm font-mono font-medium -ml-1 mr-2">{likesCount}</span>
 
@@ -91,7 +102,7 @@ export function PostActions({
         className="text-muted-foreground hover:text-foreground"
       >
         <LinkIcon className="w-5 h-5" />
-        <span className="sr-only">Copy Link</span>
+        <span className="sr-only">{ui("Parity.copyLink")}</span>
       </Button>
 
       {isOwner && (
@@ -103,7 +114,7 @@ export function PostActions({
           className="text-muted-foreground hover:text-destructive"
         >
           <Trash2 className="w-5 h-5" />
-          <span className="sr-only">Delete Post</span>
+          <span className="sr-only">{ui("Mobile.p20")}</span>
         </Button>
       )}
     </div>

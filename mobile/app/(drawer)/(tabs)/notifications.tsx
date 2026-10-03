@@ -1,60 +1,70 @@
+import { useLanguage } from '../../../components/Language';
 import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
-import { useEffect, useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { supabase } from '../../../utils/supabase';
-import { Link } from 'expo-router';
+import { Link, type Href } from 'expo-router';
+import { markNotificationsRead, notificationTarget, notificationTextKey, loadNotificationPage, mergeMessages, type NotificationItem } from '@otkr/api';
 import { useFocusEffect } from 'expo-router';
+import { observeForeground } from '../../../utils/foreground';
 
 export default function NotificationsScreen() {
-  const [notifications, setNotifications] = useState<any[]>([]);
+  const { t } = useLanguage();
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const snapshot = useRef<NotificationItem[]>([]);
+  const active = useRef(false);
+  const generation = useRef(0);
+  const foreground = useRef<ReturnType<typeof observeForeground> | null>(null);
 
-  const fetchNotifications = async () => {
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData?.user) {
-      setLoading(false);
-      return;
-    }
-
-    const { data } = await supabase
-      .from('notifications')
-      .select('*, actor:actor_id(username, avatar_url), post:post_id(id, caption, image_url)')
-      .eq('recipient_id', userData.user.id)
-      .order('created_at', { ascending: false })
-      .limit(30);
-
-    if (data) setNotifications(data);
-    setLoading(false);
-  };
+  const fetchNotifications = useCallback(async (older = false) => {
+    const request = ++generation.current;
+    setBusy(true);
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) throw new Error('Authentication unavailable');
+      const next: NotificationItem[] = [];
+      let page;
+      do {
+        page = await loadNotificationPage(supabase, user.id, older ? snapshot.current.at(-1) : next.at(-1));
+        if (!active.current || request !== generation.current) return;
+        next.push(...page.items);
+      } while (!older && page.hasMore && next.length < snapshot.current.length);
+      snapshot.current = older ? mergeMessages(snapshot.current, next, true) : next;
+      setNotifications(snapshot.current); setHasMore(page.hasMore); setError('');
+      if (foreground.current?.visible()) {
+        await markNotificationsRead(supabase, user.id, next.filter(item => !item.is_read).map(item => item.id));
+      }
+    } catch { if (active.current && request === generation.current) setError(t('Notifications.loadError')); }
+    finally { if (active.current && request === generation.current) { setLoading(false); setBusy(false); } }
+  }, [t]);
 
   useFocusEffect(
     useCallback(() => {
-      fetchNotifications();
-    }, [])
+      active.current = true;
+      void fetchNotifications();
+      const channel = supabase.channel('notification-inbox').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => { void fetchNotifications(); }).subscribe(status => { if (status === 'SUBSCRIBED') void fetchNotifications(); if (active.current && ['CHANNEL_ERROR','TIMED_OUT'].includes(status)) setError(t('Notifications.loadError'));  });
+      foreground.current = observeForeground(() => { void fetchNotifications(); });
+      return () => { active.current = false; generation.current++; foreground.current?.remove(); foreground.current = null; void supabase.removeChannel(channel); };
+    }, [fetchNotifications, t])
   );
 
-  const renderItem = ({ item }: { item: any }) => {
-    const actor = item.actor || {};
-    let message = '';
-    
-    switch (item.type) {
-      case 'like': message = 'liked your post'; break;
-      case 'repost': message = 'reposted your post'; break;
-      case 'comment': message = 'commented on your post'; break;
-      case 'follow': message = 'started following you'; break;
-      case 'ask': message = 'sent you an ask'; break;
-      default: message = 'interacted with you'; break;
-    }
+  const renderItem = ({ item }: { item: NotificationItem }) => {
+    const actor = item.actor;
+    const message = t(notificationTextKey(item.type));
 
     return (
-      <Link href={item.post_id ? `/post/${item.post_id}` : `/profile/${actor.username}`} asChild>
+      <Link href={notificationTarget(item) as Href} asChild>
         <TouchableOpacity className="flex-row items-center p-4 border-b border-border bg-background">
           <Image 
-            source={{ uri: actor.avatar_url || 'https://via.placeholder.com/150' }}
+            source={actor?.avatar_url ? { uri: actor.avatar_url } : require('../../../assets/icon.png')}
             className="w-12 h-12 rounded-full mr-3 bg-card"
           />
           <View className="flex-1">
             <Text className="text-foreground text-base">
-              <Text className="font-bold">{actor.username || 'Someone'} </Text>
+              <Text className="font-bold">{actor?.username || t('Notifications.someone')} </Text>
               <Text className="text-muted-foreground">{message}</Text>
             </Text>
             <Text className="text-xs text-muted-foreground mt-1">{new Date(item.created_at).toLocaleDateString()}</Text>
@@ -75,12 +85,16 @@ export default function NotificationsScreen() {
   return (
     <View className="flex-1 bg-background">
       <FlatList
+        testID="notification-history"
         data={notifications}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
+        onRefresh={() => void fetchNotifications()} refreshing={busy}
+        ListHeaderComponent={error ? <TouchableOpacity accessibilityRole="button" onPress={() => void fetchNotifications()} className="p-4"><Text className="text-rose-400">{error} {t('Mobile.retry')}</Text></TouchableOpacity> : null}
+        ListFooterComponent={hasMore ? <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void fetchNotifications(true)} className="p-4"><Text className="text-rose-400">{t('Chat.loadOlder')}</Text></TouchableOpacity> : null}
         ListEmptyComponent={
           <View className="py-10 items-center">
-            <Text className="text-muted-foreground">No notifications yet.</Text>
+            <Text className="text-muted-foreground">{t('Notifications.empty')}</Text>
           </View>
         }
       />

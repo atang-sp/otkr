@@ -1,141 +1,72 @@
+import { useLanguage } from '../../../components/Language';
 import { View, Text, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
+import { loadPostPage, normalizeTags, type TimelineCursor } from '@otkr/api';
 import { FlashList } from '@shopify/flash-list';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { supabase } from '../../../utils/supabase';
 import PostItem from '../../../components/PostItem';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 
 export default function FeedScreen() {
+  const { t } = useLanguage();
   const { colorScheme } = useColorScheme();
+  const router = useRouter();
+  const { tag: tagParam } = useLocalSearchParams<{ tag?: string }>();
+  let activeTag: string | null = null;
+  try { activeTag = tagParam ? normalizeTags(tagParam)[0] || null : null; } catch { /* Invalid deep-link filter falls back to all posts. */ }
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const cursor = useRef<TimelineCursor | null>(null);
+  const pageBusy = useRef(false);
+  const scope = useRef('');
+  const [trending, setTrending] = useState<string[]>([]);
   const [activeTab, setActiveTab] = useState<'forYou' | 'following'>('forYou');
   const [data, setData] = useState<any[]>([]);
-  const [likedIds, setLikedIds] = useState<Set<string>>(new Set());
-  const [repostedIds, setRepostedIds] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
 
-  const fetchFeed = async () => {
-    
-    const { data: userData } = await supabase.auth.getUser();
-    const currentUserId = userData?.user?.id || null;
-    setUserId(currentUserId);
-
-    let mutedTags: string[] = [];
-    let blurredTags: string[] = [];
-    if (currentUserId) {
-      const { data: tagPrefs } = await supabase
-        .from('user_tag_prefs')
-        .select('tag, action')
-        .eq('user_id', currentUserId);
-        
-      mutedTags = tagPrefs?.filter(p => p.action === 'mute').map(p => p.tag) || [];
-      blurredTags = tagPrefs?.filter(p => p.action === 'blur').map(p => p.tag) || [];
-    }
-
-    let query = supabase
-      .from('posts')
-      .select(`
-        *,
-        profiles:author_id(username, avatar_url),
-        answered_asks(id, content, is_anonymous, asker_id)
-      `)
-      .order('created_at', { ascending: false })
-      .limit(30);
-
-    if (mutedTags.length > 0) {
-      query = query.not('tags', 'ov', `{${mutedTags.join(',')}}`);
-    }
-
-
-    if (activeTab === 'following' && currentUserId) {
-      const { data: follows } = await supabase
-        .from('follows')
-        .select('following_id')
-        .eq('follower_id', currentUserId);
-      const followingIds = follows?.map(f => f.following_id) || [];
-      if (followingIds.length > 0) {
-        query = query.in('author_id', followingIds);
-      } else {
-        setData([]);
-        setLoading(false);
-        setRefreshing(false);
-        return;
+  const requestId = useRef(0);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const fetchFeed = useCallback(async (older = false) => {
+    if (older && (pageBusy.current || !cursor.current || !hasMore)) return;
+    const request = older ? requestId.current : ++requestId.current;
+    const currentScope = activeTab + '|' + (activeTag || '');
+    if (scope.current !== currentScope) { scope.current = currentScope; setData([]); cursor.current = null; setHasMore(false); }
+    if (older) { pageBusy.current = true; setLoadingMore(true); }
+    try {
+      const { data: { user }, error: authError } = await supabase.auth.getUser();
+      if (authError || !user) throw new Error('Authentication unavailable');
+      if (request !== requestId.current) return;
+      setUserId(user.id);
+      const page = await loadPostPage(supabase,{ viewerId:user.id,following:activeTab==='following',tag:activeTag,before:older ? cursor.current || undefined : undefined });
+      if (request !== requestId.current) return;
+      setData(previous => older ? [...previous,...page.posts.filter(post=>!previous.some(existing=>existing.id===post.id))] : page.posts);
+      cursor.current = page.cursor;
+      setHasMore(page.hasMore); setErrorMessage(null);
+      if (!older) {
+        const result = await supabase.rpc('get_trending_tags');
+        if (request === requestId.current && !result.error) setTrending((result.data || []).map(row=>row.tag));
       }
+    } catch { if (request === requestId.current) setErrorMessage(t('Feed.loadError')); }
+    finally {
+      if (older) pageBusy.current = false;
+      if (request === requestId.current) { setLoading(false); setRefreshing(false); setLoadingMore(false); }
     }
+  }, [activeTab, activeTag, hasMore, t]);
 
-    const { data: postsData, error } = await query;
-      
-    if (postsData && currentUserId) {
-      const postIds = postsData.map(p => p.id);
-      
-      const { data: likesData } = await supabase
-        .from('likes')
-        .select('post_id')
-        .eq('user_id', currentUserId)
-        .in('post_id', postIds);
-        
-      const { data: repostsData } = await supabase
-        .from('reposts')
-        .select('post_id')
-        .eq('user_id', currentUserId)
-        .in('post_id', postIds);
-
-      setLikedIds(new Set(likesData?.map(l => l.post_id) || []));
-      setRepostedIds(new Set(repostsData?.map(r => r.post_id) || []));
-    }
-
-    if (!error && postsData) {
-      // Fetch trail posts
-      const allTrailIds = new Set<string>();
-      postsData.forEach(p => {
-        if (p.trail_ids && p.trail_ids.length > 0) {
-          p.trail_ids.forEach((id: string) => allTrailIds.add(id));
-        }
-      });
-    
-      const trailPostsMap = new Map();
-      if (allTrailIds.size > 0) {
-        const { data: trails } = await supabase
-          .from('posts')
-          .select('*, profiles:author_id(username, avatar_url)')
-          .in('id', Array.from(allTrailIds));
-          
-        if (trails) {
-          trails.forEach(t => trailPostsMap.set(t.id, t));
-        }
-      }
-
-      
-      const postsWithTrails = postsData.map(p => {
-        const hasBlurredTag = p.tags?.some((tag: string) => blurredTags.includes(tag));
-        return {
-          ...p,
-          is_nsfw: p.is_nsfw || hasBlurredTag,
-          trail_posts: p.trail_ids?.map((id: string) => trailPostsMap.get(id)).filter(Boolean) || []
-        };
-      });
-
-
-      setData(postsWithTrails);
-    } else if (error) {
-      console.error('Error fetching feed:', error);
-    }
-    setLoading(false);
-    setRefreshing(false);
-  };
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchFeed();
-    }, [activeTab])
-  );
+  useFocusEffect(useCallback(() => {
+    void fetchFeed();
+    return () => { requestId.current++; };
+    // hasMore belongs to pagination and must not trigger a focus reload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, activeTag, t]));
 
   const onRefresh = useCallback(() => {
     setRefreshing(true);
-    fetchFeed();
-  }, [activeTab]);
+    void fetchFeed();
+  }, [fetchFeed]);
 
   return (
     <View className="flex-1 bg-background">
@@ -145,7 +76,7 @@ export default function FeedScreen() {
           accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'forYou' }}
           onPress={() => { if (activeTab !== 'forYou') { setLoading(true); setActiveTab('forYou'); } }}
         >
-          <Text className={`text-base ${activeTab === 'forYou' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>For You</Text>
+          <Text className={`text-base ${activeTab === 'forYou' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>{t("For You")}</Text>
           {activeTab === 'forYou' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
         </TouchableOpacity>
         <TouchableOpacity 
@@ -153,11 +84,14 @@ export default function FeedScreen() {
           accessibilityRole="tab" accessibilityState={{ selected: activeTab === 'following' }}
           onPress={() => { if (activeTab !== 'following') { setLoading(true); setActiveTab('following'); } }}
         >
-          <Text className={`text-base ${activeTab === 'following' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>Following</Text>
+          <Text className={`text-base ${activeTab === 'following' ? 'text-foreground font-bold' : 'text-muted-foreground font-medium'}`}>{t("Following")}</Text>
           {activeTab === 'following' && <View className="absolute bottom-0 h-1 w-14 bg-rose-500 rounded-full" />}
         </TouchableOpacity>
       </View>
 
+      {!!activeTag && <View className="flex-row items-center justify-between px-4 py-2"><Text className="text-rose-400">#{activeTag}</Text><TouchableOpacity onPress={() => router.setParams({ tag: undefined })}><Text className="text-muted-foreground">{t('Feed.clearFilter')}</Text></TouchableOpacity></View>}
+      {!activeTag && trending.length > 0 && <View className="flex-row flex-wrap px-3 py-2">{trending.map(tag=><TouchableOpacity key={tag} onPress={()=>router.setParams({tag})} className="p-2"><Text className="text-rose-400">#{tag}</Text></TouchableOpacity>)}</View>}
+      {errorMessage && <Text className="text-red-400 p-3">{errorMessage}</Text>}
       {loading && !refreshing ? (
         <View className="flex-1 justify-center items-center bg-background">
           <ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} />
@@ -170,8 +104,9 @@ export default function FeedScreen() {
             <PostItem 
               item={item} 
               currentUserId={userId || ''} 
-              initialLiked={likedIds.has(item.id)}
-              initialReposted={repostedIds.has(item.id)}
+              onDeleted={() => void fetchFeed()}
+              initialLiked={item.initial_liked}
+              initialReposted={item.initial_reposted}
             />
           )}
           refreshControl={
@@ -183,9 +118,10 @@ export default function FeedScreen() {
           }
           ListEmptyComponent={
             <View className="py-10 items-center">
-              <Text className="text-muted-foreground">{activeTab === 'following' ? "You aren't following anyone yet or they haven't posted." : "No posts found."}</Text>
+              <Text className="text-muted-foreground">{activeTab === "following" ? t("You aren't following anyone yet or they haven't posted.") : t("No posts found.")}</Text>
             </View>
           }
+          ListFooterComponent={hasMore ? <TouchableOpacity disabled={loadingMore} onPress={()=>void fetchFeed(true)} accessibilityRole="button" className="p-4 items-center"><Text className="text-rose-400">{loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
           contentContainerStyle={{ paddingBottom: 88 }}
         />
       )}

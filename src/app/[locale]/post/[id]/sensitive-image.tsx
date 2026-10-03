@@ -1,6 +1,8 @@
 "use client";
+import { useInterfaceText } from "@/hooks/use-interface-text";
 
-import Image from "next/image";
+
+import { PostImage } from "@/components/post-image";
 import { useState } from "react";
 import { EyeOff } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,13 +23,15 @@ export function SensitivePostImage({
   isNsfw: boolean;
   sensitiveTag?: string | null;
 }) {
+  const ui = useInterfaceText();
+
   const showNsfw = useNsfwPreference();
   const [locallyRevealed, setLocallyRevealed] = useState(false);
   const isRevealed = !isNsfw || (showNsfw && !sensitiveTag) || locallyRevealed;
 
   return (
     <div className="relative w-full flex items-center justify-center overflow-hidden">
-      <Image
+      <PostImage
         src={src}
         alt={alt}
         width={width}
@@ -46,9 +50,9 @@ export function SensitivePostImage({
         >
           <EyeOff className="w-8 h-8" />
           <span className="font-semibold">
-            {sensitiveTag ? `Content Warning: ${sensitiveTag}` : "Sensitive content"}
+            {sensitiveTag ? `${ui('Mobile.p7')}: ${sensitiveTag}` : ui('Mobile.p7')}
           </span>
-          <span className="text-sm text-rose-300">Click to show</span>
+          <span className="text-sm text-rose-300">{ui("Post.revealContent")}</span>
         </button>
       )}
     </div>

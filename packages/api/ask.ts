@@ -1,4 +1,5 @@
 import type { Client } from './profile';
+import { validateQuestionInput } from './rules';
 import type { Database } from '@otkr/types';
 
 export async function createAsk(
@@ -7,7 +8,7 @@ export async function createAsk(
 ) {
   const { data, error } = await supabase
     .from('asks')
-    .insert([askData])
+    .insert([{ ...askData, content: validateQuestionInput(askData.content) }])
     .select()
     .single();
 

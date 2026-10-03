@@ -1,3 +1,5 @@
+
+import { getInterfaceText } from "@/i18n/interface-text";
 import { Link } from "@/i18n/routing";
 import {
   Card,
@@ -16,6 +18,8 @@ export default async function RegisterPage({
 }: {
   searchParams: Promise<{ code?: string; redirect?: string }>;
 }) {
+  const ui = await getInterfaceText();
+
   const t = await getTranslations("Auth");
   return (
     <div data-auth-screen className="min-h-screen flex items-center justify-center bg-[radial-gradient(circle_at_50%_0%,#38202c_0%,#100d11_55%)] px-4 py-10">

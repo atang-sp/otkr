@@ -1,19 +1,18 @@
 import { createClient } from "@/lib/supabase/server";
 import { notFound } from "next/navigation";
 import Image from "next/image";
-import { Link } from "@/i18n/routing";
 import { AskForm } from "./ask-form";
-import { getTranslations } from "next-intl/server";
+import { getInterfaceText } from "@/i18n/interface-text";
 
-export default async function AskPage({ params }: { params: { username: string } }) {
-  const t = await getTranslations("Chat");
+export default async function AskPage({ params }: { params: Promise<{ username: string }> }) {
+  const ui = await getInterfaceText();
   const supabase = await createClient();
-  const { username } = params;
+  const { username } = await params;
 
   const { data: { user } } = await supabase.auth.getUser();
 
   // Use the new RPC to get profile safely for both anon and authenticated
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .rpc("get_ask_profile", { p_username: username });
 
   const profiles = data as { id: string; username: string; avatar_url: string; allow_anonymous_asks: boolean }[];
@@ -40,9 +39,9 @@ export default async function AskPage({ params }: { params: { username: string }
             {profile.username.charAt(0).toUpperCase()}
           </div>
         )}
-        <h1 className="text-2xl font-bold">Ask @{profile.username} a Question</h1>
+        <h1 className="text-2xl font-bold">{ui("Parity.askTo", { username: profile.username })}</h1>
         <p className="text-muted-foreground mt-2">
-          Questions are {profile.allow_anonymous_asks ? "anonymous by default" : "public"}.
+          {ui(profile.allow_anonymous_asks ? "Parity.anonymousQuestions" : "Parity.namedQuestions")}
         </p>
       </div>
 

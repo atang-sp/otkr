@@ -1,3 +1,4 @@
+import { getBlocks, getMutedTags } from "@otkr/api";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -18,42 +19,16 @@ export default async function SettingsPage() {
   }
 
   // 1. Tag preferences
-  const { data: prefs } = await supabase
-    .from("user_tag_prefs")
-    .select("tag, action")
-    .eq("user_id", user.id);
+  const prefs = await getMutedTags(supabase, user.id);
 
   const mutedTags = prefs?.filter((p) => p.action === "mute").map((p) => p.tag) || [];
   const blurredTags = prefs?.filter((p) => p.action === "blur").map((p) => p.tag) || [];
 
-  // 2. Blocked users
-  const { data: blockRecords } = await supabase
-    .from("blocks")
-    .select("blocked_id, created_at")
-    .eq("blocker_id", user.id)
-    .order("created_at", { ascending: false });
-
-  let blockedUsers: BlockedUser[] = [];
-  if (blockRecords && blockRecords.length > 0) {
-    const ids = blockRecords.map((b) => b.blocked_id);
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select("id, username, avatar_url")
-      .in("id", ids);
-
-    if (profiles) {
-      const profileMap = new Map(profiles.map((p) => [p.id, p]));
-      blockedUsers = blockRecords.map((b) => {
-        const p = profileMap.get(b.blocked_id);
-        return {
-          id: b.blocked_id,
-          username: p?.username || "user",
-          avatar_url: p?.avatar_url || null,
-          blocked_at: b.created_at,
-        };
-      });
-    }
-  }
+  const blocks = await getBlocks(supabase, user.id);
+  const blockedUsers: BlockedUser[] = blocks.map(block => ({
+    id: block.blocked_id, username: block.blocked.username,
+    avatar_url: block.blocked.avatar_url, blocked_at: block.created_at,
+  }));
 
   return (
     <div className="w-full max-w-2xl mx-auto p-4 py-8 space-y-6">

@@ -1,0 +1,11 @@
+appId: com.otkr.app
+name: Native avatar picker handoff
+---
+- launchApp:
+    clearState: false
+- openLink: otkr://settings/edit-profile
+- assertVisible:
+    id: profile-avatar
+- tapOn:
+    id: profile-avatar
+- takeScreenshot: avatar-picker

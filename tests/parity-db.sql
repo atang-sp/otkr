@@ -1,0 +1,344 @@
+-- Entirely synthetic users in the isolated database. No real account acceptance.
+CREATE FUNCTION public.assert_true(condition boolean, label text) RETURNS void LANGUAGE plpgsql AS $$
+BEGIN IF condition IS DISTINCT FROM true THEN RAISE EXCEPTION 'Assertion failed: %', label; END IF; END; $$;
+SET session_replication_role = replica;
+INSERT INTO auth.users(id) SELECT ('00000000-0000-4000-8000-00000000000' || n)::uuid FROM generate_series(1,3) n;
+INSERT INTO public.profiles(id,username) SELECT id,'test_' || right(id::text,1) FROM auth.users WHERE id<>'00000000-0000-4000-8000-000000000004';
+INSERT INTO public.asks(id,recipient_id,asker_id,content,is_anonymous,status)
+VALUES ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','anonymous question',true,'PENDING'),
+       ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003','not your question',false,'PENDING');
+SET session_replication_role = origin;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+SELECT assert_true((SELECT asker_id IS NULL FROM get_inbox_asks() WHERE id='10000000-0000-4000-8000-000000000001'), 'anonymous inbox hides identity');
+SELECT publish_post('{"caption":"answer","tags":["SP","sp"],"visibility":"private"}', ARRAY['10000000-0000-4000-8000-000000000001'::uuid]);
+SELECT assert_true((SELECT count(*)=1 FROM posts WHERE caption='answer' AND visibility='private' AND tags=ARRAY['sp']), 'normalized answer saved');
+DO $$ BEGIN
+  BEGIN
+    PERFORM publish_post('{"caption":"must roll back","tags":[]}',ARRAY['10000000-0000-4000-8000-000000000002'::uuid]);
+    RAISE EXCEPTION 'forged recipient accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN
+    PERFORM publish_post('{"caption":"duplicate answer","tags":[]}',ARRAY['10000000-0000-4000-8000-000000000001'::uuid]);
+    RAISE EXCEPTION 'already answered accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT assert_true((SELECT count(*)=1 FROM posts), 'failed question transactions create no posts');
+SELECT replace_tag_preferences('[{"tag":"care","action":"blur"}]');
+DO $$ BEGIN
+  BEGIN
+    PERFORM replace_tag_preferences('[{"tag":"SP","action":"mute"},{"tag":"sp","action":"blur"}]');
+    RAISE EXCEPTION 'invalid duplicate preferences accepted';
+  EXCEPTION WHEN unique_violation THEN NULL; END;
+END $$;
+SELECT assert_true((SELECT count(*)=1 FROM user_tag_prefs WHERE tag='care' AND action='blur'), 'failed preference replacement preserves old data');
+SELECT assert_true((SELECT count(*)=1 FROM user_settings), 'caller has only own settings');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=0 FROM posts), 'private answer cannot be read by question author');
+SELECT assert_true((SELECT count(*)=0 FROM answered_asks), 'private answer question content hidden through view');
+SELECT assert_true((SELECT count(*)=0 FROM get_post_asks((SELECT post_id FROM asks WHERE id='10000000-0000-4000-8000-000000000001'))), 'private answer question content hidden through RPC');
+SELECT assert_true((SELECT count(*)=0 FROM user_settings), 'settings isolated between accounts');
+RESET ROLE;
+-- Incremental clients and atomic replacement share the 400-tag boundary.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+SELECT replace_tag_preferences((SELECT jsonb_agg(jsonb_build_object('tag','limit_'||n,'action','mute')) FROM generate_series(1,400) n));
+INSERT INTO user_tag_prefs(user_id,tag,action) VALUES(auth.uid(),'limit_1','blur') ON CONFLICT(user_id,tag) DO UPDATE SET action=excluded.action;
+SELECT assert_true((SELECT count(*)=400 FROM user_tag_prefs), 'editing an existing tag at the limit stays valid');
+DO $$ BEGIN
+  BEGIN INSERT INTO user_tag_prefs(user_id,tag,action) VALUES(auth.uid(),'over_limit','mute'); RAISE EXCEPTION 'incremental preference limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM replace_tag_preferences((SELECT jsonb_agg(jsonb_build_object('tag','too_many_'||n,'action','mute')) FROM generate_series(1,401) n)); RAISE EXCEPTION 'replacement preference limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+SELECT assert_true((SELECT count(*)=400 FROM user_tag_prefs), 'rejected tag writes preserve all existing preferences');
+UPDATE user_tag_prefs SET tag='limit_renamed' WHERE tag='limit_1';
+SELECT assert_true((SELECT action='blur' FROM user_tag_prefs WHERE tag='limit_renamed'), 'renaming at the limit keeps the existing action');
+DELETE FROM user_tag_prefs WHERE tag='limit_400';
+INSERT INTO user_tag_prefs(user_id,tag,action) VALUES(auth.uid(),'replacement_tag','mute');
+SELECT assert_true((SELECT count(*)=400 FROM user_tag_prefs), 'deleting one tag makes space for a new tag');
+SELECT replace_tag_preferences('[]');
+RESET ROLE;
+SELECT assert_true((SELECT status='ANSWERED' AND post_id IS NOT NULL FROM asks WHERE id='10000000-0000-4000-8000-000000000001'), 'answer linkage committed');
+SELECT assert_true((SELECT status='PENDING' AND post_id IS NULL FROM asks WHERE id='10000000-0000-4000-8000-000000000002'), 'other recipient question untouched');
+SET ROLE anon;
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.publish_post('{"caption":"unauthorized","tags":[]}');
+    RAISE EXCEPTION 'anonymous publish accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+-- Actual SQL role/RLS tests, distinct from pure business-rule tests.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+SELECT publish_post('{"caption":"public scope","visibility":"public","tags":[]}');
+SELECT publish_post('{"caption":"follower scope","visibility":"followers_only","tags":[]}');
+SELECT publish_post('{"caption":"mutual scope","visibility":"mutuals_only","tags":[]}');
+SELECT assert_true((SELECT count(*)=4 FROM posts), 'owner sees all four scopes');
+DO $$ BEGIN
+  BEGIN UPDATE profiles SET is_premium=true WHERE id=auth.uid(); RAISE EXCEPTION 'premium escalation accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE profiles SET is_banned=false WHERE id=auth.uid(); RAISE EXCEPTION 'moderation escalation accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=1 FROM posts), 'stranger sees public only');
+SELECT assert_true((SELECT count(*)=1 FROM get_mixed_feed(NULL,auth.uid(),20,0)), 'mixed feed RPC respects private post RLS');
+SELECT set_config('parity.original',(SELECT id::text FROM posts WHERE caption='public scope'),false);
+INSERT INTO follows(follower_id,following_id) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000001');
+SELECT assert_true((SELECT count(*)=2 FROM posts), 'one-way follower sees public and followers only');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+INSERT INTO follows(follower_id,following_id) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000002');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=3 FROM posts), 'mutual sees all except private');
+SELECT publish_post(jsonb_build_object('caption','quote','tags','[]'::jsonb,'parent_post_id',(SELECT id FROM posts WHERE caption='public scope')));
+SELECT assert_true((SELECT cardinality(trail_ids)=1 AND root_post_id=parent_post_id FROM posts WHERE caption='quote'), 'server derives reblog trail');
+SELECT set_config('parity.quote',(SELECT id::text FROM posts WHERE caption='quote'),false);
+INSERT INTO likes(post_id,user_id) VALUES(current_setting('parity.original')::uuid,auth.uid());
+INSERT INTO reposts(post_id,user_id) VALUES(current_setting('parity.original')::uuid,auth.uid());
+SELECT assert_true((SELECT likes_count=1 AND reposts_count=1 FROM posts WHERE id=current_setting('parity.original')::uuid), 'interaction counters update under RLS');
+INSERT INTO comments(id,post_id,author_id,content) VALUES('60000000-0000-4000-8000-000000000001',current_setting('parity.original')::uuid,auth.uid(),' comment ');
+SELECT assert_true((SELECT content='comment' FROM comments LIMIT 1), 'server normalizes direct comments');
+DO $$ BEGIN
+  BEGIN INSERT INTO comments(post_id,author_id,content) VALUES(current_setting('parity.original')::uuid,auth.uid(),repeat('😀',251)); RAISE EXCEPTION 'comment UTF16 limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN INSERT INTO comments(post_id,author_id,content) VALUES(current_setting('parity.original')::uuid,'00000000-0000-4000-8000-000000000001','spoofed'); RAISE EXCEPTION 'comment author spoofed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM delete_own_post(current_setting('parity.original')::uuid); RAISE EXCEPTION 'another authors post deleted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+DELETE FROM comments WHERE id='60000000-0000-4000-8000-000000000001';
+SELECT assert_true((SELECT count(*)=1 FROM comments), 'other author cannot delete comment');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+DELETE FROM comments WHERE id='60000000-0000-4000-8000-000000000001';
+DELETE FROM likes WHERE user_id=auth.uid();
+DELETE FROM reposts WHERE user_id=auth.uid();
+SELECT assert_true((SELECT likes_count=0 AND reposts_count=0 FROM posts WHERE id=current_setting('parity.original')::uuid), 'removed interactions update counters');
+INSERT INTO conversations(id,participant1_id,participant2_id) VALUES('20000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001',auth.uid());
+SELECT send_text_message('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','hello');
+SELECT send_text_message('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','hello');
+SELECT assert_true((SELECT count(*)=1 FROM messages), 'retry keeps one stable message');
+DO $$ BEGIN
+  BEGIN PERFORM send_text_message('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','different'); RAISE EXCEPTION 'ID collision accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+UPDATE messages SET is_read=true WHERE id='30000000-0000-4000-8000-000000000001';
+SELECT assert_true((SELECT is_read FROM messages LIMIT 1), 'recipient writes read status');
+DO $$ BEGIN
+  BEGIN UPDATE messages SET content='forged'; RAISE EXCEPTION 'message content mutable'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN UPDATE messages SET is_read=false; RAISE EXCEPTION 'read status downgrade allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+INSERT INTO blocks(blocker_id,blocked_id) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000002');
+SELECT assert_true((SELECT count(*)=0 FROM profiles WHERE username='test_2'), 'blocker cannot read blocked profile');
+SELECT assert_true((SELECT count(*)=0 FROM conversations), 'blocked conversation hidden but not deleted');
+SELECT assert_true((SELECT blocked->>'username'='test_2' FROM get_own_blocks()), 'block list retains minimal target identity');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=0 FROM profiles WHERE username='test_1'), 'blocked user cannot read blocker profile');
+SELECT assert_true((SELECT count(*)=0 FROM posts), 'blocked sources and inherited quotes hidden');
+SELECT assert_true((SELECT count(*)=0 FROM messages), 'blocked messages hidden');
+SELECT assert_true((SELECT count(*)=0 FROM get_mixed_feed(NULL,auth.uid(),20,0)), 'mixed feed does not bypass block or source visibility');
+SELECT assert_true((SELECT count(*)=0 FROM get_trending_tags()), 'trending tags do not expose blocked content');
+SELECT assert_true((SELECT count(*)=0 FROM get_own_blocks()), 'blocked user cannot read blockers list');
+SELECT assert_true((delete_own_post(current_setting('parity.quote')::uuid)->>'image_url') IS NULL, 'owner deletes hidden quote without cleaning source image');
+DO $$ BEGIN
+  BEGIN INSERT INTO follows VALUES(auth.uid(),'00000000-0000-4000-8000-000000000001',now()); RAISE EXCEPTION 'blocked follow accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO asks(asker_id,recipient_id,content) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000001','blocked ask'); RAISE EXCEPTION 'blocked ask accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM send_text_message('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000001','blocked'); RAISE EXCEPTION 'blocked message accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+DELETE FROM blocks WHERE blocker_id=auth.uid();
+UPDATE profiles SET allow_anonymous_asks=false WHERE id=auth.uid();
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+DO $$ BEGIN
+  BEGIN INSERT INTO asks(asker_id,recipient_id,content,is_anonymous) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000001','anonymous disabled',true); RAISE EXCEPTION 'anonymous switch bypassed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT assert_true((SELECT count(*)=1 FROM messages), 'unblock restores historical messages');
+INSERT INTO bottle_templates(id,creator_id,title,schema) VALUES('40000000-0000-4000-8000-000000000001',auth.uid(),'custom','[{"section_name":"Tools","labels":["Hand","Paddle"]}]');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+INSERT INTO user_bottles(user_id,template_id,answers,color_hex) VALUES(auth.uid(),'40000000-0000-4000-8000-000000000001','{"Hand":80,"Paddle":20}','#9370DB');
+UPDATE user_bottles SET answers='{"Hand":100,"Paddle":0}',color_hex='#ef4444';
+SELECT assert_true((SELECT color_hex='#ef4444' AND answers->>'Hand'='100' FROM user_bottles LIMIT 1), 'answers and color reeditable');
+DO $$ BEGIN
+  BEGIN UPDATE user_bottles SET answers='{"Hand":101}'; RAISE EXCEPTION 'out of range preference accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT usage_count=1 FROM bottle_templates WHERE title='custom'), 'trusted counter records one unique fill');
+DO $$ BEGIN
+  BEGIN UPDATE bottle_templates SET schema='[{"section_name":"changed","labels":["New"]}]' WHERE title='custom'; RAISE EXCEPTION 'used schema changed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN DELETE FROM bottle_templates WHERE title='custom'; RAISE EXCEPTION 'cascade deletion permitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+UPDATE bottle_templates SET archived_at=now(),title='retired' WHERE title='custom';
+SELECT assert_true((SELECT count(*)=1 FROM user_bottles), 'retired template preserves historical fill');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+UPDATE user_bottles SET answers='{"Hand":90,"Paddle":10}';
+SELECT assert_true((SELECT answers->>'Hand'='90' FROM user_bottles LIMIT 1), 'retired historical answers remain editable');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+DO $$ BEGIN
+  BEGIN INSERT INTO user_bottles(user_id,template_id,answers,color_hex) VALUES(auth.uid(),'40000000-0000-4000-8000-000000000001','{}','#9370DB'); RAISE EXCEPTION 'new fill on archived template accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+SELECT assert_true(public.utf16_length('😀')=2, 'SQL and JavaScript agree on emoji length');
+DO $$ BEGIN
+  BEGIN PERFORM publish_post(jsonb_build_object('caption',repeat('😀',5001),'tags','[]'::jsonb)); RAISE EXCEPTION 'UTF16 body limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM publish_post(jsonb_build_object('caption','oversized tag','tags',jsonb_build_array(repeat('😀',16)))); RAISE EXCEPTION 'RPC UTF16 tag limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN INSERT INTO posts(author_id,caption,tags) VALUES(auth.uid(),'oversized direct tag',ARRAY[repeat('😀',16)]); RAISE EXCEPTION 'direct UTF16 tag limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM replace_tag_preferences(jsonb_build_array(jsonb_build_object('tag',repeat('😀',16),'action','mute'))); RAISE EXCEPTION 'preference UTF16 tag limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+SELECT assert_true((SELECT count(*)=1 FROM user_tag_prefs WHERE tag='care' AND action='blur'), 'invalid UTF16 preference preserves old data');
+
+-- Old direct clients cannot forge read state, identity or bypass limits.
+INSERT INTO messages(id,conversation_id,sender_id,content,is_read)
+VALUES('30000000-0000-4000-8000-000000000003','20000000-0000-4000-8000-000000000001',auth.uid(),' direct legacy message ',true);
+SELECT assert_true((SELECT NOT is_read AND content='direct legacy message' FROM messages WHERE id='30000000-0000-4000-8000-000000000003'), 'direct send starts unread and trims text');
+UPDATE messages SET is_read=true WHERE id='30000000-0000-4000-8000-000000000003';
+SELECT assert_true((SELECT NOT is_read FROM messages WHERE id='30000000-0000-4000-8000-000000000003'), 'sender cannot mark own message read');
+DO $$ BEGIN
+  BEGIN INSERT INTO messages(conversation_id,sender_id,content) VALUES('20000000-0000-4000-8000-000000000001',auth.uid(),repeat('😀',5001)); RAISE EXCEPTION 'direct message UTF16 limit bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN INSERT INTO messages(conversation_id,sender_id,content) VALUES('20000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','spoofed'); RAISE EXCEPTION 'direct message sender spoofed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+-- The same two-unused-code quota applies to RPC and direct INSERT.
+DO $$ BEGIN
+  BEGIN INSERT INTO invites(code,created_by,used_by,used_at) VALUES('FORGEDUSE',auth.uid(),'00000000-0000-4000-8000-000000000002',now()); RAISE EXCEPTION 'invite use forged'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN INSERT INTO invites(code,created_by,used_at) VALUES('FORGEDTIME',auth.uid(),now()); RAISE EXCEPTION 'invite use time forged'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN INSERT INTO invites(code,created_by) VALUES('FORGEDOWNER','00000000-0000-4000-8000-000000000002'); RAISE EXCEPTION 'invite owner forged'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+SELECT assert_true(create_invite_code() IS NOT NULL, 'authorized invite RPC creates a code');
+INSERT INTO invites(code,created_by) VALUES('DIRECTSECOND',auth.uid());
+SELECT assert_true((SELECT count(*)=2 FROM invites WHERE created_by=auth.uid() AND used_by IS NULL), 'RPC and direct inserts share quota');
+DO $$ BEGIN
+  BEGIN INSERT INTO invites(code,created_by) VALUES('DIRECTTHIRD',auth.uid()); RAISE EXCEPTION 'direct invite quota bypassed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN PERFORM create_invite_code(); RAISE EXCEPTION 'RPC invite quota bypassed'; EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM <> 'You already have 2 unused invite codes.' THEN RAISE; END IF;
+  END;
+END $$;
+SELECT assert_true((SELECT count(*)=2 FROM invites WHERE created_by=auth.uid()), 'failed invite writes leave existing codes unchanged');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=0 FROM invites), 'invite list is isolated to owner');
+SELECT assert_true(create_invite_code() IS NOT NULL, 'invite quota is independent between accounts');
+UPDATE messages SET is_read=true WHERE id='30000000-0000-4000-8000-000000000003';
+SELECT assert_true((SELECT is_read FROM messages WHERE id='30000000-0000-4000-8000-000000000003'), 'recipient marks direct historical send read');
+RESET ROLE;
+
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000004',false);
+SELECT assert_true((SELECT answers='{"old-tools":["Hand"],"note":"keep this history"}'::jsonb FROM user_bottles WHERE template_id='40000000-0000-4000-8000-000000000004'), 'migration preserves typed historical answers verbatim');
+UPDATE bottle_templates SET title='historical metadata edit' WHERE id='40000000-0000-4000-8000-000000000004';
+UPDATE user_bottles SET answers='{"old-tools":["Hand"],"note":"keep this history","Hand":70,"Paddle":20}';
+SELECT assert_true((SELECT answers->>'Hand'='70' AND answers->>'note'='keep this history' FROM user_bottles WHERE template_id='40000000-0000-4000-8000-000000000004'), 'historical fields survive percentage reedit');
+DO $$ BEGIN
+  BEGIN UPDATE user_bottles SET answers='{"Hand":80}'; RAISE EXCEPTION 'historical fields erased'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN UPDATE user_bottles SET answers='{"old-tools":["Paddle"],"note":"keep this history","Hand":80}'; RAISE EXCEPTION 'historical opaque fields changed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN INSERT INTO bottle_templates(creator_id,title,schema,usage_count) VALUES(auth.uid(),'forged counter','[{"section_name":"T","labels":["X"]}]',100); RAISE EXCEPTION 'usage counter forged'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+RESET ROLE;
+SET ROLE anon;
+DO $$ BEGIN
+  BEGIN PERFORM get_mixed_feed(NULL,'00000000-0000-4000-8000-000000000001',20,0); RAISE EXCEPTION 'anonymous mixed feed accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN PERFORM get_trending_tags(); RAISE EXCEPTION 'anonymous trending tags accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+-- Inbox summaries apply RLS and count beyond any PostgREST response row cap.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+INSERT INTO messages(conversation_id,sender_id,content)
+SELECT '20000000-0000-4000-8000-000000000001',auth.uid(),'inbox message '||n FROM generate_series(1,1205) n;
+SELECT assert_true((SELECT unread_count=0 FROM get_conversation_inbox() LIMIT 1), 'sender inbox excludes own unread messages');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT unread_count=1205 AND username='test_1' FROM get_conversation_inbox() LIMIT 1), 'inbox unread count covers more than 1000 messages');
+SELECT assert_true((SELECT last_message_content IS NOT NULL FROM get_conversation_inbox() LIMIT 1), 'inbox supplies latest visible message');
+SELECT assert_true((SELECT count(*)=0 FROM get_conversation_inbox(31,(SELECT updated_at FROM get_conversation_inbox() LIMIT 1),'20000000-0000-4000-8000-000000000001')), 'inbox cursor excludes last row');
+INSERT INTO blocks(blocker_id,blocked_id) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000001');
+SELECT assert_true((SELECT count(*)=0 FROM get_conversation_inbox()), 'inbox excludes blocked conversation and preview');
+DELETE FROM blocks WHERE blocker_id=auth.uid();
+SELECT assert_true((SELECT count(*)=1 FROM get_conversation_inbox()), 'unblock restores inbox history');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+SELECT assert_true((SELECT count(*)=0 FROM get_conversation_inbox()), 'nonparticipant cannot see inbox summaries');
+RESET ROLE;
+SET ROLE anon;
+DO $$ BEGIN
+  BEGIN PERFORM get_conversation_inbox(); RAISE EXCEPTION 'anonymous inbox accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+
+-- Question validation and answer-link mutation boundaries for old direct clients.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+DO $$ BEGIN
+  BEGIN INSERT INTO asks(asker_id,recipient_id,content) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000003',repeat('😀',251)); RAISE EXCEPTION 'question UTF16 overflow accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN INSERT INTO asks(asker_id,recipient_id,content,status) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000003','forged answer','ANSWERED'); RAISE EXCEPTION 'forged new answer accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN UPDATE asks SET post_id=(SELECT id FROM posts LIMIT 1); RAISE EXCEPTION 'direct answer linkage accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  BEGIN INSERT INTO user_tag_prefs(user_id,tag,action) VALUES(auth.uid(),repeat('😀',16),'mute'); RAISE EXCEPTION 'direct preference overflow accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+-- Storage object RLS, distinct from actual Storage HTTP acceptance.
+INSERT INTO storage.objects(bucket_id,name) VALUES('post-media',auth.uid()::text||'/posts/11111111-1111-4111-8111-111111111111-hd.webp');
+SELECT publish_post(jsonb_build_object('caption','protected media','tags','[]'::jsonb,'visibility','private','image_url','otkr-media://post-media/'||auth.uid()::text||'/posts/11111111-1111-4111-8111-111111111111-hd.webp'));
+SELECT assert_true((SELECT count(*)=1 FROM storage.objects WHERE bucket_id='post-media'), 'uploader reads own private image');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=0 FROM storage.objects WHERE bucket_id='post-media'), 'private post known object name is hidden from other user');
+-- A fabricated public post cannot reopen another author's private upload.
+SELECT publish_post(jsonb_build_object('caption','forged media reference','tags','[]'::jsonb,'image_url','otkr-media://post-media/00000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-hd.webp'));
+SELECT assert_true((SELECT count(*)=0 FROM storage.objects WHERE bucket_id='post-media'), 'forged image reference does not grant access');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+INSERT INTO storage.objects(bucket_id,name) VALUES('post-media',auth.uid()::text||'/posts/22222222-2222-4222-8222-222222222222-sd.webp');
+INSERT INTO storage.objects(bucket_id,name) VALUES('post-media',auth.uid()::text||'/posts/22222222-2222-4222-8222-222222222222-hd.webp');
+SELECT publish_post(jsonb_build_object('caption','shared media','tags','[]'::jsonb,'visibility','public','image_url','otkr-media://post-media/'||auth.uid()::text||'/posts/22222222-2222-4222-8222-222222222222-hd.webp','compressed_image_url','otkr-media://post-media/'||auth.uid()::text||'/posts/22222222-2222-4222-8222-222222222222-sd.webp'));
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=1 FROM storage.objects WHERE bucket_id='post-media'), 'signed-in user reads public-to-members media');
+SELECT assert_true((SELECT count(*)=0 FROM storage.objects WHERE bucket_id='post-media' AND name LIKE '%-hd.webp'), 'non-premium viewer cannot mint foreign HD image URLs');
+RESET ROLE;
+UPDATE profiles SET is_premium=true WHERE id='00000000-0000-4000-8000-000000000002';
+SET ROLE authenticated;
+SELECT assert_true((SELECT count(*)=2 FROM storage.objects WHERE bucket_id='post-media'), 'trusted premium viewer reads SD and HD for a visible post');
+INSERT INTO blocks(blocker_id,blocked_id) VALUES(auth.uid(),'00000000-0000-4000-8000-000000000001');
+SELECT assert_true((SELECT count(*)=0 FROM storage.objects WHERE bucket_id='post-media'), 'block also hides known media objects');
+DELETE FROM blocks WHERE blocker_id=auth.uid();
+RESET ROLE;
+UPDATE profiles SET is_premium=false WHERE id='00000000-0000-4000-8000-000000000002';
+SET ROLE anon;
+SELECT assert_true((SELECT count(*)=0 FROM storage.objects WHERE bucket_id='post-media'), 'anonymous user cannot read new post media');
+RESET ROLE;
+SELECT assert_true((SELECT NOT public FROM storage.buckets WHERE id='post-media'), 'new media bucket is private');
+
+-- Direct profile clients obey the same UTF-16 and normalization boundaries.
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+UPDATE profiles SET bio='  shared biography  ',role='  Switch  ',kinks=ARRAY[' Hand ','Hand','Paddle',''] WHERE id=auth.uid();
+SELECT assert_true((SELECT bio='shared biography' AND role='Switch' AND kinks=ARRAY['Hand','Paddle'] FROM profiles WHERE id=auth.uid()), 'direct profile fields are normalized consistently');
+DO $$ BEGIN
+  BEGIN UPDATE profiles SET username='bad name' WHERE id=auth.uid(); RAISE EXCEPTION 'direct invalid username accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN UPDATE profiles SET bio=repeat('😀',81) WHERE id=auth.uid(); RAISE EXCEPTION 'direct bio overflow accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN UPDATE profiles SET role=repeat('😀',26) WHERE id=auth.uid(); RAISE EXCEPTION 'direct role overflow accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN UPDATE profiles SET kinks=ARRAY[repeat('😀',51)] WHERE id=auth.uid(); RAISE EXCEPTION 'direct preference overflow accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+RESET ROLE;
+-- >1000 follows are filtered within the database, never sent in a REST URL.
+SET session_replication_role=replica;
+INSERT INTO auth.users(id) SELECT ('50000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(1,1205) n;
+INSERT INTO profiles(id,username) SELECT ('50000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'load_'||n FROM generate_series(1,1205) n;
+INSERT INTO follows(follower_id,following_id) SELECT '00000000-0000-4000-8000-000000000001',('50000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid FROM generate_series(1,1205) n;
+INSERT INTO posts(id,author_id,caption,tags,created_at) SELECT ('60000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,('50000000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid,'following coverage',ARRAY['coverage'],'2099-01-01T00:00:00Z' FROM generate_series(1,1205) n;
+SET session_replication_role=origin;
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+DO $$ DECLARE v_total integer:=0; v_count integer; v_time timestamptz; v_id uuid;
+BEGIN LOOP
+  SELECT count(*) INTO v_count FROM get_following_post_ids(101,v_time,v_id,'coverage');
+  EXIT WHEN v_count=0;
+  v_total:=v_total+v_count;
+  SELECT created_at,id INTO v_time,v_id FROM get_following_post_ids(101,v_time,v_id,'coverage') ORDER BY created_at,id LIMIT 1;
+END LOOP;
+PERFORM assert_true(v_total=1205,'following cursor covers all 1205 people with timestamp ties');
+END $$;
+INSERT INTO blocks(blocker_id,blocked_id) VALUES(auth.uid(),'50000000-0000-4000-8000-000000001205');
+SELECT assert_true((SELECT count(*)=0 FROM get_following_post_ids(101,NULL,NULL,'absent')), 'following tag filter stays inside SQL');
+SELECT assert_true((SELECT count(*)=0 FROM get_following_post_ids(101) WHERE id='60000000-0000-4000-8000-000000001205'), 'following RPC keeps blocked author hidden');
+DELETE FROM blocks WHERE blocker_id=auth.uid();
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+SELECT assert_true((SELECT count(*)=0 FROM get_following_post_ids(101,NULL,NULL,'coverage')), 'following RPC uses caller rather than supplied viewer identity');
+RESET ROLE;
+SET ROLE anon;
+DO $$ BEGIN
+ BEGIN PERFORM get_following_post_ids(); RAISE EXCEPTION 'anonymous following accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;

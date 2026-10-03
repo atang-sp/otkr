@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { ChatRoom } from "./chat-room";
+import { loadMessagePage, mergeMessages } from '@otkr/api';
 
 export const dynamic = "force-dynamic";
 
@@ -48,31 +49,16 @@ export default async function ConversationPage({
   }
 
   // Fetch initial messages
-  const { data: initialMessages } = await supabase
-    .from("messages")
-    .select("id, sender_id, content, image_url, created_at")
-    .eq("conversation_id", conversationId)
-    .order("created_at", { ascending: true })
-    .limit(50); // Get last 50 messages for initial load
-
-  // Mark messages from the other user as read
-  // (We do this asynchronously, no need to await/block rendering)
-  supabase
-    .from("messages")
-    .update({ is_read: true })
-    .eq("conversation_id", conversationId)
-    .eq("sender_id", otherUserId)
-    .eq("is_read", false)
-    .then(({ error }) => {
-      if (error) console.error("Error marking messages as read:", error);
-    });
+  const page = await loadMessagePage(supabase, conversationId);
 
   return (
     <div className="max-w-3xl mx-auto w-full p-2 md:p-6">
       <ChatRoom
+        key={conversationId}
         conversationId={conversationId}
         currentUserId={user.id}
-        initialMessages={initialMessages || []}
+        initialMessages={mergeMessages([], page.messages)}
+        initialHasOlder={page.hasMore}
         otherUser={otherProfile}
       />
     </div>

@@ -1,21 +1,16 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { languages } from "@otkr/i18n";
+import { useReaderPreferences } from "./user-preferences";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter, usePathname, routing } from "@/i18n/routing";
-import { useTransition } from "react";
+import { useTransition, useState } from "react";
+import { createClient } from '@/lib/supabase/client';
 import { Globe, Check } from "lucide-react";
 
 type Locale = (typeof routing.locales)[number];
 
-export const languages: { code: Locale; label: string }[] = [
-  { code: "zh", label: "简体中文" },
-  { code: "en", label: "English" },
-  { code: "ja", label: "日本語" },
-  { code: "de", label: "Deutsch" },
-  { code: "ru", label: "Русский" },
-  { code: "es", label: "Español" },
-  { code: "fr", label: "Français" },
-];
+export { languages };
 
 interface LanguageSwitcherProps {
   variant?: "inline" | "grid";
@@ -27,20 +22,31 @@ export function LanguageSwitcher({
   className = "",
 }: LanguageSwitcherProps) {
   const locale = useLocale();
+  const t = useTranslations('Settings');
+  const [error, setError] = useState('');
+  const { update } = useReaderPreferences();
   const router = useRouter();
   const pathname = usePathname();
   const [isPending, startTransition] = useTransition();
 
   const switchLocale = (newLocale: Locale) => {
     if (newLocale === locale) return;
-    startTransition(() => {
-      router.replace(pathname, { locale: newLocale });
+    startTransition(async () => {
+      setError('');
+      try {
+        const { data: { user }, error: authError } = await createClient().auth.getUser();
+        if (authError) throw authError;
+        if (user) await update({ locale: newLocale });
+        router.replace(pathname, { locale: newLocale });
+      } catch { setError(t('languageSaveError')); }
     });
   };
 
   if (variant === "grid") {
     return (
-      <div className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5 ${className}`}>
+      <div className={className}>
+      {error && <p role="alert" className="text-destructive mb-2">{error}</p>}
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
         {languages.map((lang) => {
           const isActive = locale === lang.code;
           return (
@@ -61,6 +67,7 @@ export function LanguageSwitcher({
           );
         })}
       </div>
+      </div>
     );
   }
 
@@ -69,6 +76,7 @@ export function LanguageSwitcher({
       className={`flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-muted-foreground py-2 ${className}`}
     >
       <Globe className="w-3.5 h-3.5 shrink-0" />
+      {error && <span role="alert" className="text-destructive">{error}</span>}
       {languages.map((lang, idx) => (
         <span key={lang.code} className="inline-flex items-center gap-2">
           {idx > 0 && <span className="opacity-40">•</span>}

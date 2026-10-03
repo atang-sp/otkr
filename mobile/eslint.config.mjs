@@ -1,0 +1,2 @@
+import expo from 'eslint-config-expo/flat.js';
+export default [...expo, { files: ['metro.config.js', 'babel.config.js', 'tailwind.config.js', 'patch-child.js'], languageOptions: { globals: { require: 'readonly', module: 'readonly', __dirname: 'readonly', process: 'readonly' } } }, { ignores: ['dist/**', '.expo/**'] }, { files: ['**/*.{ts,tsx}'], rules: { '@typescript-eslint/no-unused-vars': 'warn', 'react-hooks/exhaustive-deps': 'warn' } }];

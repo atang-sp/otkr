@@ -1,3 +1,5 @@
+import * as Linking from "expo-linking";
+import { useLanguage } from '../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useState } from 'react';
@@ -6,6 +8,7 @@ import { useRouter } from 'expo-router';
 import { checkInviteCode, checkUsernameAvailable } from '@otkr/api';
 
 export default function RegisterScreen() {
+  const { t, errorText } = useLanguage();
   const [step, setStep] = useState<'invite' | 'details'>('invite');
   const [inviteCode, setInviteCode] = useState('');
   
@@ -18,7 +21,7 @@ export default function RegisterScreen() {
 
   async function handleValidateInvite() {
     if (!inviteCode || inviteCode.length < 6) {
-      Alert.alert('Error', 'Please enter a valid invite code.');
+      Alert.alert(t("Error"), t("Please enter a valid invite code."));
       return;
     }
     setLoading(true);
@@ -27,28 +30,28 @@ export default function RegisterScreen() {
       setLoading(false);
       
       if (!data) {
-        Alert.alert('Error', 'Invite code is invalid or has already been used.');
+        Alert.alert(t("Error"), t("Invite code is invalid or has already been used."));
         return;
       }
       
       setStep('details');
     } catch (error) {
       setLoading(false);
-      Alert.alert('Error', 'Could not verify invite code.');
+      Alert.alert(t("Error"), t("Could not verify invite code."));
     }
   }
 
   async function handleRegister() {
     if (!username || username.length < 3) {
-      Alert.alert('Error', 'Username must be at least 3 characters long.');
+      Alert.alert(t("Error"), t("Username must be at least 3 characters long."));
       return;
     }
     if (!email || !email.includes('@')) {
-      Alert.alert('Error', 'Please provide a valid email address.');
+      Alert.alert(t("Error"), t("Please provide a valid email address."));
       return;
     }
     if (password.length < 8) {
-      Alert.alert('Error', 'Password must be at least 8 characters long.');
+      Alert.alert(t("Error"), t("Password must be at least 8 characters long."));
       return;
     }
 
@@ -59,12 +62,12 @@ export default function RegisterScreen() {
       const usernameAvailable = await checkUsernameAvailable(supabase, username.trim());
       if (!usernameAvailable) {
         setLoading(false);
-        Alert.alert('Error', 'Username is already taken or unavailable.');
+        Alert.alert(t("Error"), t("Username is already taken or unavailable."));
         return;
       }
     } catch (error) {
       setLoading(false);
-      Alert.alert('Error', 'Could not verify username.');
+      Alert.alert(t("Error"), t("Could not verify username."));
       return;
     }
 
@@ -75,6 +78,7 @@ export default function RegisterScreen() {
       email: email.trim(),
       password: password,
       options: {
+        emailRedirectTo: Linking.createURL('/auth/callback'),
         data: {
           username: username.trim(),
           invite_code: inviteCode.trim().toUpperCase(),
@@ -85,12 +89,12 @@ export default function RegisterScreen() {
     setLoading(false);
 
     if (error) {
-      Alert.alert('Error', error.message);
+      Alert.alert(t("Error"), errorText(error));
     } else if (user && user.identities && user.identities.length === 0) {
-      Alert.alert('Error', 'This email address is already registered. Please sign in directly.');
+      Alert.alert(t("Error"), t("This email address is already registered. Please sign in directly."));
     } else if (!session) {
-      Alert.alert('Success', 'Account created! Please check your email to verify and sign in.', [
-        { text: 'OK', onPress: () => router.replace('/login') }
+      Alert.alert(t("Success"), t("Account created! Please check your email to verify and sign in."), [
+        { text: t("OK"), onPress: () => router.replace('/login') }
       ]);
     } else {
       router.replace('/(drawer)/(tabs)');
@@ -101,20 +105,20 @@ export default function RegisterScreen() {
     <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 24 }}>
       <View className="mb-10">
-        <Text className="text-3xl font-bold text-foreground text-center mb-2">Create Account</Text>
+        <Text className="text-3xl font-bold text-foreground text-center mb-2">{t("Create Account")}</Text>
         <Text className="text-base text-muted-foreground text-center">
-          {step === 'invite' ? 'Enter your invite code to join' : 'Complete your profile details'}
+          {step === "invite" ? t("Enter your invite code to join") : t("Complete your profile details")}
         </Text>
       </View>
       
       {step === 'invite' ? (
         <View className="mb-8">
-          <Text className="text-sm font-medium text-foreground mb-1">Invite Code</Text>
+          <Text className="text-sm font-medium text-foreground mb-1">{t("Invite Code")}</Text>
           <TextInput
             className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card uppercase text-center tracking-widest font-bold"
             onChangeText={(text) => setInviteCode(text.toUpperCase())}
             value={inviteCode}
-            placeholder="XXXXXX"
+            placeholder={t("XXXXXX")}
             placeholderTextColor="#666"
             autoCapitalize="characters"
             maxLength={12}
@@ -124,30 +128,30 @@ export default function RegisterScreen() {
             disabled={loading} 
             onPress={handleValidateInvite}
           >
-            {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-primary-foreground text-base font-semibold">Continue</Text>}
+            {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-primary-foreground text-base font-semibold">{t("Continue")}</Text>}
           </TouchableOpacity>
         </View>
       ) : (
         <View>
           <View className="mb-4">
-            <Text className="text-sm font-medium text-foreground mb-1">Username</Text>
+            <Text className="text-sm font-medium text-foreground mb-1">{t("Username")}</Text>
             <TextInput
               className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card"
               onChangeText={setUsername}
               value={username}
-              placeholder="Username"
+              placeholder={t("Username")}
               placeholderTextColor="#666"
               autoCapitalize="none"
             />
           </View>
           
           <View className="mb-4">
-            <Text className="text-sm font-medium text-foreground mb-1">Email</Text>
+            <Text className="text-sm font-medium text-foreground mb-1">{t("Email")}</Text>
             <TextInput
               className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card"
               onChangeText={setEmail}
               value={email}
-              placeholder="email@address.com"
+              placeholder={t("email@address.com")}
               placeholderTextColor="#666"
               autoCapitalize="none"
               keyboardType="email-address"
@@ -155,13 +159,13 @@ export default function RegisterScreen() {
           </View>
           
           <View className="mb-8">
-            <Text className="text-sm font-medium text-foreground mb-1">Password</Text>
+            <Text className="text-sm font-medium text-foreground mb-1">{t("Password")}</Text>
             <TextInput
               className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card"
               onChangeText={setPassword}
               value={password}
               secureTextEntry={true}
-              placeholder="Password (min 8 chars)"
+              placeholder={t("Password (min 8 chars)")}
               placeholderTextColor="#666"
               autoCapitalize="none"
             />
@@ -172,7 +176,7 @@ export default function RegisterScreen() {
             disabled={loading} 
             onPress={handleRegister}
           >
-            {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-primary-foreground text-base font-semibold">Sign Up</Text>}
+            {loading ? <ActivityIndicator color="#fff" /> : <Text className="text-primary-foreground text-base font-semibold">{t("Sign Up")}</Text>}
           </TouchableOpacity>
         </View>
       )}
@@ -181,7 +185,7 @@ export default function RegisterScreen() {
         className="py-4 items-center mt-4" 
         onPress={() => router.replace('/login')}
       >
-        <Text className="text-muted-foreground text-sm font-medium">Already have an account? Sign in</Text>
+        <Text className="text-muted-foreground text-sm font-medium">{t("Already have an account? Sign in")}</Text>
       </TouchableOpacity>
       </ScrollView>
     </KeyboardAvoidingView>

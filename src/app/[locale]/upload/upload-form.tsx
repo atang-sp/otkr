@@ -1,4 +1,6 @@
 "use client";
+import { useInterfaceText, useInterfaceError } from "@/hooks/use-interface-text";
+
 
 import { useState, useTransition, useRef, useEffect } from "react";
 import { useTranslations } from "next-intl";
@@ -28,6 +30,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Database } from "@otkr/types";
+import { normalizeTags, normalizeVisibility, validatePostInput } from "@otkr/api";
+import { useReaderPreferences } from "@/components/user-preferences";
 
 const PRESET_TAGS = ["spanking", "otk", "paddle", "cane", "discipline", "corner", "manual"];
 
@@ -35,9 +39,11 @@ export function UploadForm({
   asks = [],
   isPremium = false,
 }: {
-  asks?: (Database['public']['Tables']['asks']['Row'] & { profiles?: { username: string; avatar_url: string | null } })[];
+  asks?: (Database['public']['Functions']['get_inbox_asks']['Returns'][number] & { profiles?: { username: string; avatar_url: string | null } | null })[];
   isPremium?: boolean;
 }) {
+  const ui = useInterfaceText();
+
   const t = useTranslations("Upload");
   const [mode, setMode] = useState<"photo" | "article">("photo");
   const [title, setTitle] = useState("");
@@ -50,7 +56,10 @@ export function UploadForm({
   const [tagInput, setTagInput] = useState("");
   const [isNsfw, setIsNsfw] = useState(true);
   const [visibility, setVisibility] = useState("public");
+  const { settings, update } = useReaderPreferences();
+  const visibilityEdited = useRef(false);
 
+  const errorText = useInterfaceError();
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
   const [isPreparing, setIsPreparing] = useState(false);
@@ -63,17 +72,15 @@ export function UploadForm({
   const estimatedReadingMinutes = Math.max(1, Math.ceil(wordCount / 300));
 
   useEffect(() => {
-    const saved = localStorage.getItem("otkr_last_visibility");
-    if (saved) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setVisibility(saved);
-    }
-  }, []);
+    if (settings && !visibilityEdited.current) setVisibility(settings.default_post_visibility);
+  }, [settings]);
 
-  const handleVisibilityChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value;
-    setVisibility(val);
-    localStorage.setItem("otkr_last_visibility", val);
+  const handleVisibilityChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const value = normalizeVisibility(e.target.value);
+    visibilityEdited.current = true;
+    setVisibility(value);
+    try { await update({ default_post_visibility: value }); }
+    catch (error) { setError(error instanceof Error ? error.message : "Could not remember this preference."); }
   };
 
   function handleFileSelect(file: File) {
@@ -112,10 +119,7 @@ export function UploadForm({
   }
 
   function handleAddTag(tagText: string) {
-    const clean = tagText.replace(/^[#\s]+/, "").trim().toLowerCase();
-    if (clean && !tags.includes(clean) && tags.length < 10) {
-      setTags([...tags, clean]);
-    }
+    setTags(normalizeTags([...tags, tagText]));
     setTagInput("");
   }
 
@@ -164,14 +168,15 @@ export function UploadForm({
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!selectedFile && asks.length === 0 && !caption.trim()) {
-      setError(mode === "article" ? "Please enter article content." : "Please select an image or add text.");
+    if (!selectedFile && !caption.trim()) {
+      setError(ui('Upload.captionPlaceholderTextOnly'));
       return;
     }
 
     setError(null);
     setIsPreparing(true);
     try {
+      validatePostInput({ title, caption, tags, visibility, is_nsfw: isNsfw }, { hasImage: !!selectedFile, isPremium });
       const formData = new FormData();
       if (title.trim()) {
         formData.append("title", title.trim());
@@ -206,7 +211,7 @@ export function UploadForm({
     <form onSubmit={handleSubmit} className="space-y-6">
       {error && (
         <div className="text-sm bg-destructive/10 border border-destructive/20 text-destructive px-4 py-3 rounded-xl flex items-center justify-between">
-          <span>{error}</span>
+          <span>{errorText(error)}</span>
           <button
             type="button"
             onClick={() => setError(null)}
@@ -249,15 +254,15 @@ export function UploadForm({
 
       {asks && asks.length > 0 && (
         <div className="space-y-4 bg-muted/20 p-4 rounded-xl border border-border/50">
-          <Label className="text-sm font-medium">Answering {asks.length} question(s):</Label>
+          <Label className="text-sm font-medium">{ui('Chat.selectedCount', { count: asks.length })}</Label>
           <div className="space-y-3">
             {asks.map((ask) => (
               <div key={ask.id} className="bg-card/60 p-3 rounded-lg border border-border/60">
                 <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
                   <span className="font-semibold text-foreground">
-                    {ask.is_anonymous || !ask.profiles ? "Anonymous" : `@${ask.profiles.username}`}
+                    {ask.is_anonymous || !ask.profiles ? ui('Chat.anonymous') : `@${ask.profiles.username}`}
                   </span>
-                  <span>asked:</span>
+                  <span>{ui("Parity.asked")}</span>
                 </div>
                 <p className="text-sm">{ask.content}</p>
               </div>
@@ -676,7 +681,7 @@ export function UploadForm({
         </Link>
         <Button
           type="submit"
-          disabled={(!selectedFile && asks.length === 0 && !caption.trim()) || isPending || isPreparing}
+          disabled={(!selectedFile && !caption.trim()) || isPending || isPreparing}
           className="flex-1 bg-rose-500 hover:bg-rose-600 text-white gap-2 font-medium cursor-pointer rounded-xl h-11"
         >
           {isPending || isPreparing ? (

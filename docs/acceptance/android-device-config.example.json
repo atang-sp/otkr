@@ -1,0 +1,10 @@
+{
+  "serial": "AUTHORIZED-PHYSICAL-DEVICE-SERIAL",
+  "authorizedForAcceptance": false,
+  "physicalDevice": false,
+  "existingSessionAuthorized": false,
+  "expectedMasterCommit": "MASTER_COMMIT_OF_THE_APPROVED_EAS_BUILD",
+  "expectedApkSha256": "SHA256_OF_THE_APPROVED_APK",
+  "adbPath": "adb",
+  "maestroPath": "maestro"
+}

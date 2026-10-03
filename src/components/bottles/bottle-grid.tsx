@@ -1,5 +1,6 @@
 "use client";
 
+import { bottleCompatibility } from "@otkr/api";
 import { Bottle } from "./bottle";
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -7,6 +8,7 @@ import { Download, Save, Loader2 } from "lucide-react";
 import * as htmlToImage from "html-to-image";
 import { QRCodeSVG } from "qrcode.react";
 import { useTranslations } from "next-intl";
+import { useInterfaceText } from '@/hooks/use-interface-text';
 
 export interface BottleSection {
   section_name: string;
@@ -23,6 +25,7 @@ interface BottleGridProps {
   onSave?: (answers: Record<string, number>, color: string) => void;
   username?: string;
   viewerAnswers?: Record<string, number>;
+  localizeLabels?: boolean;
 }
 
 const PRESET_COLORS = [
@@ -45,29 +48,17 @@ export function BottleGrid({
   onSave,
   username,
   viewerAnswers,
+  localizeLabels = false,
 }: BottleGridProps) {
   const t = useTranslations("Bottle");
+  const ui = useInterfaceText();
   const [answers, setAnswers] = useState<Record<string, number>>(initialAnswers);
   const [colorHex, setColorHex] = useState(initialColor);
   const [isSaving, setIsSaving] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const posterRef = useRef<HTMLDivElement>(null);
 
-  // Calculate compatibility if viewerAnswers is provided
-  let overlapCount = 0;
-  let totalImportant = 0;
-  if (!isEditable && viewerAnswers) {
-    Object.entries(initialAnswers).forEach(([key, level]) => {
-      if (level > 50) {
-        totalImportant++;
-        if (viewerAnswers[key] && viewerAnswers[key] > 50) {
-          overlapCount++;
-        }
-      }
-    });
-  }
-  const compatibility = totalImportant > 0 ? Math.round((overlapCount / totalImportant) * 100) : null;
-
+  const { percentage: compatibility, overlap } = bottleCompatibility(initialAnswers, !isEditable ? viewerAnswers : {});
   const handleLevelChange = (label: string, newLevel: number) => {
     setAnswers((prev) => ({
       ...prev,
@@ -78,8 +69,7 @@ export function BottleGrid({
   const handleSave = async () => {
     if (onSave) {
       setIsSaving(true);
-      await onSave(answers, colorHex);
-      setIsSaving(false);
+      try { await onSave(answers, colorHex); } finally { setIsSaving(false); }
     }
   };
 
@@ -116,10 +106,10 @@ export function BottleGrid({
       ref={posterRef}
       className="w-full max-w-4xl mx-auto p-4 sm:p-6 bg-card rounded-2xl border shadow-sm relative overflow-hidden"
     >
-      {compatibility !== null && (
+      {viewerAnswers && !isEditable && compatibility !== null && (
         <div className="absolute top-4 right-4 sm:top-6 sm:right-6 bg-rose-500/10 border border-rose-500/30 px-3 py-1.5 rounded-full flex items-center gap-1.5">
           <span className="text-sm">🔥</span>
-          <span className="text-sm font-bold text-rose-500">{compatibility}% {t("match", { percentage: "" }).replace("{percentage}%", "").trim()}</span>
+          <span className="text-sm font-bold text-rose-500">{t('match', { percentage: compatibility })}</span>
         </div>
       )}
       
@@ -145,26 +135,27 @@ export function BottleGrid({
                   backgroundColor: c,
                   borderColor: colorHex === c ? "currentColor" : "transparent",
                 }}
-                aria-label={`Select color ${c}`}
+                aria-label={`${t('select_color')}: ${c}`}
               />
             ))}
           </div>
         </div>
       )}
 
+      {viewerAnswers && overlap.length > 0 && <p className="text-center text-rose-500 mb-4">{overlap.map(label => localizeLabels ? ui(label) : label).join(" · ")}</p>}
       {/* Grid of Bottles grouped by sections */}
       <div className="space-y-12" id="bottle-export-container">
         {sections.map((section, idx) => (
           <div key={idx} className="space-y-6">
             <h3 className="text-lg font-semibold border-b pb-2 flex items-center gap-2">
               <span className="w-2 h-6 rounded-full" style={{ backgroundColor: colorHex }} />
-              {section.section_name}
+              {localizeLabels ? ui(section.section_name) : section.section_name}
             </h3>
             <div className="flex flex-wrap gap-x-6 gap-y-8 justify-center sm:justify-start">
               {section.labels.map((label) => (
                 <Bottle
                   key={label}
-                  label={label}
+                  label={localizeLabels ? ui(label) : label}
                   level={answers[label] || 0}
                   colorHex={colorHex}
                   isEditable={isEditable}

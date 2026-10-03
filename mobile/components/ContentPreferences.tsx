@@ -1,0 +1,54 @@
+import { useLanguage } from './Language';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { AppState, Text, TouchableOpacity, View } from 'react-native';
+import { usePathname } from 'expo-router';
+import { contentDecision, getMutedTags, getUserSettings } from '@otkr/api';
+import { supabase } from '../utils/supabase';
+
+import { Context, empty, type State, useContentPreferences } from './ContentPreferencesContext';
+export { useContentPreferences };
+export function ContentPreferencesProvider({ userId, children }: { userId?: string; children: ReactNode }) {
+  const [state, setState] = useState<State>(empty);
+  const generation = useRef(0);
+  const pathname = usePathname();
+  const refresh = useCallback(async () => {
+    const request = ++generation.current;
+    if (!userId) return false;
+    try {
+      const [prefs, settings] = await Promise.all([getMutedTags(supabase, userId), getUserSettings(supabase, userId)]);
+      if (request === generation.current) setState({ userId, prefs, settings, loaded: true, error: null });
+      return true;
+    } catch {
+      if (request === generation.current) setState(previous => ({ ...(previous.userId === userId ? previous : { ...empty, userId }), error: 'Could not load content preferences. Retry to read safely.' }));
+      return false;
+    }
+  }, [userId]);
+  useEffect(() => { let active = true; void Promise.resolve().then(() => { if (active) return refresh(); }); return () => { active = false; generation.current++; }; }, [refresh, pathname]);
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase.channel(`native-preferences-${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_settings', filter: `user_id=eq.${userId}` }, () => void refresh())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'user_tag_prefs', filter: `user_id=eq.${userId}` }, () => void refresh())
+      .subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
+    const listener = AppState.addEventListener('change', status => { if (status === 'active') void refresh(); });
+    return () => { listener.remove(); void supabase.removeChannel(channel); };
+  }, [refresh, userId]);
+  const current = !userId ? { ...empty, loaded: true } : state.userId === userId ? state : empty;
+  return <Context.Provider value={{ ...current, refresh }}>
+    {children}
+  </Context.Provider>;
+}
+export function useContentDecision(post: { tags?: string[] | null; is_nsfw?: boolean; trail_posts?: { tags?: string[] | null; is_nsfw?: boolean }[] }) {
+  const { prefs, settings, loaded } = useContentPreferences();
+  const decisions = [post, ...(post.trail_posts || [])].map(value => contentDecision(value, prefs, settings?.show_sensitive));
+  return { loaded, decision: decisions.includes('hide') ? 'hide' : decisions.includes('blur') ? 'blur' : 'show', token: JSON.stringify([post, prefs, settings?.show_sensitive]) };
+}
+export function ContentGate({ post, children }: { post: Parameters<typeof useContentDecision>[0]; children: ReactNode }) {
+  const { t } = useLanguage();
+  const { loaded, decision, token } = useContentDecision(post);
+  const [revealed, setRevealed] = useState<string | null>(null);
+  if (!loaded) return <View className="p-6"><Text className="text-muted-foreground">{t("Loading content preferences…")}</Text></View>;
+  if (decision === 'hide') return <View className="p-6"><Text className="text-muted-foreground">{t("Hidden by your content preferences.")}</Text></View>;
+  if (decision === 'blur' && revealed !== token) return <TouchableOpacity accessibilityRole="button" onPress={() => setRevealed(token)} className="p-8"><Text className="text-foreground">{t("Sensitive content · Tap to reveal")}</Text></TouchableOpacity>;
+  return children;
+}

@@ -1,6 +1,8 @@
 "use client";
+import { useInterfaceText, useInterfaceError } from "@/hooks/use-interface-text";
 
-import { useState, useTransition } from "react";
+
+import { useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +10,10 @@ import { Label } from "@/components/ui/label";
 import { updateSettings } from "./actions";
 
 export function SettingsForm({ initialMutedTags, initialBlurredTags }: { initialMutedTags: string[], initialBlurredTags: string[] }) {
+  const ui = useInterfaceText();
+  const errorText = useInterfaceError();
+  const busy = useRef(false);
+
   const t = useTranslations("Settings");
   const [isPending, startTransition] = useTransition();
   const [message, setMessage] = useState("");
@@ -15,6 +21,8 @@ export function SettingsForm({ initialMutedTags, initialBlurredTags }: { initial
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (busy.current) return;
+    busy.current = true;
     setError("");
     setMessage("");
     const formData = new FormData(e.currentTarget);
@@ -23,13 +31,12 @@ export function SettingsForm({ initialMutedTags, initialBlurredTags }: { initial
       try {
         const result = await updateSettings(formData);
         if (result?.error) {
-          setError(result.error);
+          setError(errorText(result.error));
         } else {
-          setMessage("Settings saved successfully.");
+          setMessage(t("saved"));
         }
-      } catch {
-        setError("Failed to save settings. Please try again.");
-      }
+      } catch (cause) { setError(errorText(cause)); }
+      finally { busy.current = false; }
     });
   };
 
@@ -39,39 +46,39 @@ export function SettingsForm({ initialMutedTags, initialBlurredTags }: { initial
         <div>
           <Label htmlFor="muted_tags" className="text-base font-semibold text-rose-500">{t("mutedTags")}</Label>
           <p className="text-sm text-muted-foreground mb-3">
-            Posts containing these tags will be <b>completely removed</b> from your feeds and searches.
+            {t("mutedTagsHint")}
           </p>
         </div>
         <Input
           id="muted_tags"
           name="muted_tags"
           defaultValue={initialMutedTags.join(", ")}
-          maxLength={200}
+          maxLength={12798}
           placeholder={t("mutedTagsPlaceholder")}
         />
       </div>
 
       <div className="grid gap-3 pt-4 border-t border-border/50">
         <div>
-          <Label htmlFor="blurred_tags" className="text-base font-semibold text-amber-500">Blurred Tags (Content Warning)</Label>
+          <Label htmlFor="blurred_tags" className="text-base font-semibold text-amber-500">{ui("Settings.blurredTags")}</Label>
           <p className="text-sm text-muted-foreground mb-3">
-            Posts containing these tags will be <b>blurred with a warning</b> in your feeds, requiring a click to reveal.
+            {t("blurredTagsHint")}
           </p>
         </div>
         <Input
           id="blurred_tags"
           name="blurred_tags"
           defaultValue={initialBlurredTags.join(", ")}
-          maxLength={200}
+          maxLength={12798}
           placeholder={t("blurredTagsPlaceholder")}
         />
       </div>
       
-      {error && <p className="text-sm text-destructive font-medium">{error}</p>}
+      {error && <p role="alert" className="text-sm text-destructive font-medium">{error}</p>}
       {message && <p className="text-sm text-green-500 font-medium">{message}</p>}
       
       <Button type="submit" disabled={isPending} className="w-full sm:w-auto">
-        {isPending ? "Saving..." : "Save Preferences"}
+        {t(isPending ? "saving" : "saveSettings")}
       </Button>
     </form>
   );

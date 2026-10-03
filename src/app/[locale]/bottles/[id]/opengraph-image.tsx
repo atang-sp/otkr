@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { createClient } from "@/lib/supabase/server";
+import { isLocale, translate } from '@otkr/i18n';
 
 export const alt = "Preference Bottle";
 export const size = {
@@ -9,8 +10,10 @@ export const size = {
 
 export const contentType = "image/png";
 
-export default async function Image({ params }: { params: Promise<{ id: string }> }) {
+export default async function Image({ params }: { params: Promise<{ id: string; locale: string }> }) {
   const resolvedParams = await params;
+  const locale = isLocale(resolvedParams.locale) ? resolvedParams.locale : 'en';
+  const ui = (key: string) => translate(locale, key);
   const supabase = await createClient();
   const { data: template } = await supabase
     .from("bottle_templates")
@@ -41,10 +44,10 @@ export default async function Image({ params }: { params: Promise<{ id: string }
               textShadow: "0 2px 10px rgba(0,0,0,0.1)",
             }}
           >
-            Preference Bottle
+            {ui('Bottle.page_title')}
           </div>
           <div style={{ fontSize: 40, color: "rgba(255,255,255,0.9)", marginTop: 20 }}>
-            Create your own bottle
+            {ui('Bottle.page_desc')}
           </div>
           <div style={{ position: "absolute", bottom: 40, fontSize: 32, color: "rgba(255,255,255,0.8)", fontWeight: "bold" }}>
             otkr

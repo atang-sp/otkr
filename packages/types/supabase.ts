@@ -14,6 +14,12 @@ export type Database = {
   }
   public: {
     Tables: {
+      user_settings: {
+        Row: { user_id: string; show_sensitive: boolean; default_post_visibility: Database['public']['Enums']['post_visibility']; locale: string }
+        Insert: { user_id: string; show_sensitive?: boolean; default_post_visibility?: Database['public']['Enums']['post_visibility']; locale?: string }
+        Update: { show_sensitive?: boolean; default_post_visibility?: Database['public']['Enums']['post_visibility']; locale?: string }
+        Relationships: []
+      }
       bottle_templates: {
         Row: {
           id: string
@@ -22,12 +28,13 @@ export type Database = {
           description: string | null
           schema: Json
           usage_count: number
+          archived_at: string | null
           is_public: boolean
           created_at: string
           updated_at: string
         }
-        Insert: Record<string, unknown>
-        Update: Record<string, unknown>
+        Insert: { id?: string; creator_id?: string | null; title: string; description?: string | null; schema: Json; is_public?: boolean; archived_at?: string | null }
+        Update: { title?: string; description?: string | null; schema?: Json; is_public?: boolean; archived_at?: string | null }
         Relationships: []
       }
       user_bottles: {
@@ -40,8 +47,8 @@ export type Database = {
           created_at: string
           updated_at: string
         }
-        Insert: Record<string, unknown>
-        Update: Record<string, unknown>
+        Insert: { user_id: string; template_id: string; answers: Json; color_hex?: string; updated_at?: string }
+        Update: { answers?: Json; color_hex?: string; updated_at?: string }
         Relationships: [
           {
             foreignKeyName: "user_bottles_template_id_fkey"
@@ -696,9 +703,29 @@ export type Database = {
       }
     }
     Functions: {
+      get_following_post_ids: {
+        Args: { p_limit?: number; p_before_time?: string; p_before_id?: string; p_tag?: string }
+        Returns: { id: string; created_at: string }[]
+      }
+      get_conversation_inbox: {
+        Args: { p_limit?: number; p_before_time?: string; p_before_id?: string }
+        Returns: { id: string; updated_at: string; other_user_id: string; username: string; avatar_url: string | null; last_message_content: string | null; unread_count: number }[]
+      }
+      send_text_message: { Args: { p_id: string; p_conversation_id: string; p_content: string }; Returns: Json }
+      reject_ask: { Args: { p_id: string }; Returns: string }
+      users_can_interact: { Args: { p_other: string }; Returns: boolean }
+      post_is_visible: { Args: { p_id: string }; Returns: boolean }
+      get_ask_profile: { Args: { p_username: string }; Returns: { id: string; username: string; avatar_url: string | null; allow_anonymous_asks: boolean }[] }
+      delete_own_post: { Args: { p_id: string }; Returns: Json }
+      publish_post: { Args: { p_post: Json; p_ask_ids?: string[] }; Returns: string }
+      replace_tag_preferences: { Args: { p_preferences: Json }; Returns: undefined }
       get_trending_tags: {
         Args: Record<PropertyKey, never>
         Returns: { tag: string; count: number }[]
+      }
+      get_own_blocks: {
+        Args: Record<string, never>
+        Returns: { blocker_id: string; blocked_id: string; created_at: string; blocked: { id: string; username: string; avatar_url: string | null } }[]
       }
       get_inbox_asks: {
         Args: {
@@ -930,8 +957,13 @@ export type Comment = Database["public"]["Tables"]["comments"]["Row"];
 // 带作者信息的 Post（join 查询用）
 export type PostWithAuthor = Post & {
   profiles: Pick<Profile, "username" | "avatar_url"> | null;
-  answered_asks?: Database['public']['Tables']['asks']['Row'][];
-  trail_posts?: any[];
+  // The security-invoker view projects only public answer fields. Anonymous
+  // answers intentionally have no asker identity; this is not an asks row.
+  answered_asks?: Pick<Database['public']['Views']['answered_asks']['Row'], 'id' | 'content' | 'is_anonymous' | 'asker_id'>[];
+  trail_posts?: PostWithAuthor[];
+  source_unavailable?: boolean;
+  initial_liked?: boolean;
+  initial_reposted?: boolean;
 };
 
 // 带作者信息的 Comment（join 查询用）

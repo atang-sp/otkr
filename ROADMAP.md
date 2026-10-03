@@ -1,5 +1,7 @@
 # OTKr MVP Roadmap
 
+> Web 与原生移动端的功能对齐及重构，按 [双端重构计划](MOBILE_WEB_PARITY.md) 推进（2026-10-03 源码核对）。下方为历史 MVP 路线图，勾选状态不代表移动端已实现或通过双端验收。
+
 ## 1. 🏗️ 前端基础骨架搭建（已完成）
 - [x] 初始化 Next.js (App Router) + TypeScript 项目
 - [x] 配置 Tailwind CSS + shadcn/ui
@@ -74,3 +76,8 @@
 - [x] **动态涂抹交互 (Framer Motion)**: 开发带丝滑动画的 SVG 互动瓶子组件，用户可通过滑动/点击改变瓶子内“液面高度”，并自定义液体颜色。
 - [x] **个人主页展示与社交契合度**: 在用户主页新增 [属性瓶子] Tab。系统基于 JSON 数据自动计算访客与主页主人的“XP 契合度 / 重合标签”并进行视觉高亮。
 - [x] **病毒式传播与一键海报**: 引入 `html-to-image`，支持一键将用户的瓶子网格、ID 及专属链接渲染成精美海报，方便在信息流及其他社交媒体进行分享。
+
+
+## 2026-10-03 Web / Expo / RN 续接核验
+
+本次实现与自动验证以 [最新验收证据](docs/acceptance/LATEST_2026-10-03.md) 和 [逐项矩阵](docs/acceptance/mobile-web-parity.md) 为准。旧勾选不代表真实双端或 Android 真机验收。新增九份迁移未应用生产，工作树未提交，本次不正式发版；真实账号、设备、历史公开媒体迁移和 master APK 尚缺，续接 goal 保持 active。

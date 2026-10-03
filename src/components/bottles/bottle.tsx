@@ -1,6 +1,8 @@
 "use client";
+import { useInterfaceText } from "@/hooks/use-interface-text";
 
-import { useRef, useState } from "react";
+
+import { useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 interface BottleProps {
@@ -20,6 +22,8 @@ export function Bottle({
   onChange,
   viewerLevel,
 }: BottleProps) {
+  const ui = useInterfaceText();
+
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -54,14 +58,24 @@ export function Bottle({
     e.currentTarget.releasePointerCapture(e.pointerId);
   };
 
-  // Replace spaces/special chars in label for valid SVG ID
-  const safeId = label.replace(/[^a-zA-Z0-9]/g, "_");
+  const safeId = useId().replace(/[^a-zA-Z0-9]/g, '');
 
   return (
     <div className="flex flex-col items-center gap-2 select-none group w-24">
       {/* SVG Container for the bottle */}
       <div
         ref={containerRef}
+        role={isEditable ? 'slider' : 'img'}
+        aria-label={label}
+        aria-valuemin={isEditable ? 0 : undefined}
+        aria-valuemax={isEditable ? 100 : undefined}
+        aria-valuenow={isEditable ? level : undefined}
+        tabIndex={isEditable ? 0 : undefined}
+        onKeyDown={event => {
+          if (!isEditable || !onChange) return;
+          const next = event.key === 'Home' ? 0 : event.key === 'End' ? 100 : ['ArrowUp', 'ArrowRight'].includes(event.key) ? Math.min(100, level + 5) : ['ArrowDown', 'ArrowLeft'].includes(event.key) ? Math.max(0, level - 5) : null;
+          if (next !== null) { event.preventDefault(); onChange(next); }
+        }}
         className={cn(
           "relative w-16 h-24 sm:w-20 sm:h-28 cursor-pointer transition-transform touch-none",
           isEditable && "group-hover:scale-105 active:scale-95"
@@ -158,8 +172,7 @@ export function Bottle({
         ) : (
           isMatch && (
             <span className="text-[10px] text-rose-500 font-bold bg-rose-500/10 px-1.5 rounded flex items-center gap-0.5 mt-0.5">
-              <span>💖</span> Match
-            </span>
+              <span>💖</span> {ui("Parity.matchLabel")}</span>
           )
         )}
       </div>

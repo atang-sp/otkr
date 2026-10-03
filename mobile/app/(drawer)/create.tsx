@@ -1,186 +1,144 @@
+import MarkdownEditor from "../../components/MarkdownEditor";
+import { useLanguage } from '../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image } from 'react-native';
-import { useState } from 'react';
+import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image, Switch } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../utils/supabase';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import * as LucideIcons from 'lucide-react-native';
-import { createPost } from '@otkr/api';
+import { parseAskIds, presentPosts, saveUserSettings, validatePostInput, VISIBILITIES, type Visibility } from '@otkr/api';
+import type { PostWithAuthor } from '@otkr/types';
+import { serverOperation } from '../../utils/server';
+import { appendPickedImage } from '../../utils/image-upload';
+import { ContentGate, useContentPreferences } from '../../components/ContentPreferences';
+import { PostImage } from '../../components/PostImage';
+import MarkdownContent from '../../components/MarkdownContent';
 
 export default function CreatePostScreen() {
+  const { ask_ids, parent_post_id } = useLocalSearchParams<{ ask_ids?: string; parent_post_id?: string }>();
+  return <Composer key={(ask_ids || '') + ':' + (parent_post_id || '')} ask_ids={ask_ids} parent_post_id={parent_post_id} />;
+}
+
+function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_id?: string }) {
+  const { t, errorText } = useLanguage();
   const [content, setContent] = useState('');
   const [title, setTitle] = useState('');
   const [tagsText, setTagsText] = useState('');
-  const [imageUri, setImageUri] = useState<string | null>(null);
+  const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [visibility, setVisibility] = useState<Visibility>('public');
+  const [isNsfw, setIsNsfw] = useState(true);
+  const [preview, setPreview] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [prefSaving, setPrefSaving] = useState(false);
+  const [asks, setAsks] = useState<{ id: string; content: string; is_anonymous: boolean; asker_username: string | null }[]>([]);
+  const [error, setError] = useState('');
+  const [contextError, setContextError] = useState('');
+  const [contextReady, setContextReady] = useState(!ask_ids && !parent_post_id);
+  const [contextAttempt, setContextAttempt] = useState(0);
+  const [source, setSource] = useState<PostWithAuthor | null>(null);
+  const inFlight = useRef(false);
+  const initializedPreference = useRef(false);
   const headerHeight = useHeaderHeight();
   const router = useRouter();
+  const { settings, refresh } = useContentPreferences();
+
+  useEffect(() => {
+    if (settings && !initializedPreference.current) {
+      setVisibility(settings.default_post_visibility);
+      initializedPreference.current = true;
+    }
+  }, [settings]);
+  useEffect(() => {
+    let active = true;
+    async function loadContext() {
+      setContextReady(false); setContextError('');
+      const ids = parseAskIds(ask_ids || '');
+      if (ids.length && parent_post_id) throw new Error(t('Mobile.questionsUnavailable'));
+      if (ids.length) {
+        const { data, error } = await supabase.rpc('get_inbox_asks', { p_ask_ids: ids });
+        if (error || data?.length !== ids.length || data.some(ask => ask.status !== 'PENDING')) throw new Error(t('Mobile.questionsUnavailable'));
+        if (active) setAsks(data);
+      }
+      if (parent_post_id) {
+        const { data: { user } } = await supabase.auth.getUser();
+        const { data, error } = await supabase.from('posts').select('*, profiles:author_id(username,avatar_url)').eq('id', parent_post_id).single();
+        if (!user || error || !data) throw new Error(t('Mobile.sourceUnavailable'));
+        const [post] = await presentPosts(supabase, [data], user.id);
+        if (!post || post.source_unavailable) throw new Error(t('Mobile.sourceUnavailable'));
+        if (active) setSource(post as PostWithAuthor);
+      }
+      if (active) setContextReady(true);
+    }
+    void loadContext().catch(error => { if (active) setContextError(error instanceof Error ? errorText(error) : t('Mobile.sourceUnavailable')); });
+    return () => { active = false; };
+  }, [ask_ids, parent_post_id, contextAttempt, t, errorText]);
 
   const pickImage = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      setImageUri(result.assets[0].uri);
-    }
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+      if (!result.canceled) setImage(result.assets[0]);
+    } catch { Alert.alert(t("Error"), t("Could not open your photo library. Please retry.")); }
   };
-
-  const handlePost = async () => {
-    if (!content.trim() && !imageUri && !title.trim()) {
-      Alert.alert('Error', 'Post must contain at least text or an image.');
-      return;
-    }
-
-    setLoading(true);
-
+  const changeVisibility = async (value: Visibility) => {
+    setVisibility(value);
+    initializedPreference.current = true;
+    setPrefSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      
-      if (!user) {
-        Alert.alert('Error', 'You must be logged in to post.');
-        setLoading(false);
-        return;
-      }
-
-      let uploadedImageUrl = null;
-
-      if (imageUri) {
-        const ext = imageUri.split('.').pop() || 'jpg';
-        const fileName = `${user.id}/${Date.now()}.${ext}`;
-        
-        const response = await fetch(imageUri);
-        const blob = await response.blob();
-        
-        const { data: uploadData, error: uploadError } = await supabase.storage
-          .from('posts')
-          .upload(fileName, blob, {
-            contentType: `image/${ext === 'png' ? 'png' : 'jpeg'}`,
-          });
-
-        if (uploadError) {
-          throw new Error(`Image upload failed: ${uploadError.message}`);
-        }
-
-        const { data: publicUrlData } = supabase.storage.from('posts').getPublicUrl(fileName);
-        uploadedImageUrl = publicUrlData.publicUrl;
-      }
-
-      const tags = tagsText.split(',')
-        .map(t => t.trim().toLowerCase())
-        .filter(t => t.length > 0);
-
-      const postData: any = {
-        author_id: user.id,
-        caption: content.trim(),
-        tags: tags,
-      };
-
-      if (title.trim()) postData.title = title.trim();
-      if (uploadedImageUrl) {
-        postData.image_url = uploadedImageUrl;
-        // The trigger or web uses compressed_image_url but we'll just set image_url
-      }
-
-      await createPost(supabase, postData as any);
-
-      Alert.alert('Success', 'Post created successfully!');
-      setContent('');
-      setTitle('');
-      setTagsText('');
-      setImageUri(null);
-      router.dismissTo('/(drawer)/(tabs)');
-    } catch (err: any) {
-      Alert.alert('Error', err.message);
-    } finally {
-      setLoading(false);
-    }
+      if (!user) throw new Error(t("Please sign in again."));
+      await saveUserSettings(supabase, user.id, { default_post_visibility: value });
+      await refresh();
+    } catch (error) { setError(errorText(error)); }
+    finally { setPrefSaving(false); }
+  };
+  const handlePost = async () => {
+    if (inFlight.current || !contextReady) return;
+    inFlight.current = true;
+    setLoading(true);
+    setError('');
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error(t("Please sign in again."));
+      const { data: profile, error: profileError } = await supabase.from('profiles').select('is_premium').eq('id', user.id).single();
+      if (profileError || !profile) throw new Error(t("Could not load your profile."));
+      const input = validatePostInput({ title, caption: content, tags: tagsText, visibility, is_nsfw: isNsfw }, { hasImage: !!image || !!source?.image_url, isPremium: profile.is_premium });
+      const form = new FormData();
+      form.append('title', input.title || '');
+      form.append('caption', input.caption || '');
+      form.append('tags', input.tags.join(','));
+      form.append('visibility', visibility);
+      form.append('is_nsfw', String(isNsfw));
+      if (parent_post_id) form.append('parent_post_id', parent_post_id);
+      form.append('ask_ids', parseAskIds(ask_ids || '').join(','));
+      if (image) await appendPickedImage(form, 'image', image);
+      const post = await serverOperation<{ id: string }>('/api/posts', { body: form });
+      router.dismissTo(`/post/${post.id}`);
+    } catch (error) { setError(errorText(error)); }
+    finally { setLoading(false); inFlight.current = false; }
   };
 
-  return (
-    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} 
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-background"
-    >
-      <ScrollView keyboardShouldPersistTaps="handled" className="flex-1 px-4 py-6">
-        <Text className="text-2xl font-bold text-foreground mb-6">Create New Post</Text>
-        
-        <View className="mb-4">
-          <TextInput
-            className="border-b border-border py-3 text-lg text-foreground font-bold"
-            placeholder="Title (Optional)"
-            placeholderTextColor="#666"
-            value={title}
-            onChangeText={setTitle}
-            editable={!loading}
-          />
-        </View>
-
-        <View className="mb-4">
-          <TextInput
-            className="bg-card rounded-lg px-4 py-3 text-base text-foreground"
-            placeholder="What's on your mind?"
-            placeholderTextColor="#666"
-            value={content}
-            onChangeText={setContent}
-            multiline={true}
-            numberOfLines={6}
-            style={{ minHeight: 120, textAlignVertical: 'top' }}
-            editable={!loading}
-          />
-        </View>
-
-        <View className="mb-4">
-          <TextInput
-            className="border-b border-border py-3 text-base text-foreground"
-            placeholder="Tags (comma separated, e.g. spanking, otk)"
-            placeholderTextColor="#666"
-            value={tagsText}
-            onChangeText={setTagsText}
-            editable={!loading}
-            autoCapitalize="none"
-          />
-        </View>
-        
-        <View className="mb-8">
-          <Text className="text-sm font-medium text-muted-foreground mb-2">Media</Text>
-          {imageUri ? (
-            <View className="relative">
-              <Image source={{ uri: imageUri }} className="w-full h-64 rounded-xl mb-2 bg-card" resizeMode="cover" />
-              <TouchableOpacity 
-                className="absolute top-2 right-2 bg-background/50 p-2 rounded-full"
-                onPress={() => setImageUri(null)}
-                disabled={loading}
-              >
-                <LucideIcons.X size={24} color="white" />
-              </TouchableOpacity>
-            </View>
-          ) : (
-            <TouchableOpacity 
-              className="bg-card border border-border rounded-xl h-40 justify-center items-center flex-row"
-              onPress={pickImage}
-              disabled={loading}
-            >
-              <LucideIcons.Image size={28} color="#9ca3af" />
-              <Text className="text-muted-foreground font-bold ml-2">Add Image</Text>
-            </TouchableOpacity>
-          )}
-        </View>
-
-        <TouchableOpacity 
-          className="bg-rose-500 py-4 rounded-full items-center shadow-sm mb-10"
-          onPress={handlePost}
-          disabled={loading}
-        >
-          {loading ? (
-            <ActivityIndicator color="white" />
-          ) : (
-            <Text className="text-foreground text-base font-bold">Publish Post</Text>
-          )}
-        </TouchableOpacity>
-      </ScrollView>
-    </KeyboardAvoidingView>
-  );
+  return <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
+    <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 64 }}>
+      <Text className="text-2xl font-bold text-foreground mb-4">{t("Create New Post")}</Text>
+      {!!contextError && <TouchableOpacity accessibilityRole="button" onPress={() => setContextAttempt(value => value + 1)} className="p-3"><Text className="text-red-400">{errorText(contextError)} {t('Mobile.retry')}</Text></TouchableOpacity>}
+      {!contextReady && !contextError && <ActivityIndicator color="white" />}
+      {source && <View className="bg-card p-3 rounded-lg mb-4"><Text className="text-rose-400">{t('Mobile.sourcePost')}</Text><ContentGate post={source}><Text className="text-foreground">@{source.profiles?.username}</Text><Text className="text-foreground font-bold">{source.title}</Text><MarkdownContent content={source.caption || ''} />{source.image_url && <PostImage uri={source.compressed_image_url || source.image_url} style={{ width: '100%', height: 160 }} contentFit="contain" />}</ContentGate></View>}
+      {asks.map(ask => <View key={ask.id} className="bg-card p-3 mb-2 rounded-lg"><Text className="text-rose-400">{ask.is_anonymous ? t("Anonymous") : ask.asker_username}</Text><Text className="text-foreground">{ask.content}</Text></View>)}
+      <TextInput testID="composer-title" accessibilityLabel={t("Title")} className="border-b border-border py-3 text-lg text-foreground font-bold mb-4" placeholder={t("Title (Optional)")} placeholderTextColor="#71717a" value={title} onChangeText={setTitle} editable={!loading} maxLength={200} />
+      <View className="flex-row mb-3">
+        <TouchableOpacity onPress={() => setPreview(false)} testID="composer-edit" accessibilityRole="button" className="p-3"><Text className={preview ? 'text-muted-foreground' : 'text-rose-400'}>{t("Edit Markdown")}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setPreview(true)} testID="composer-preview" accessibilityRole="button" className="p-3"><Text className={preview ? 'text-rose-400' : 'text-muted-foreground'}>{t("Preview")}</Text></TouchableOpacity>
+      </View>
+      {preview ? <MarkdownContent content={content || '…'} /> : <MarkdownEditor value={content} onChange={setContent} disabled={loading} />}
+      <Text className="text-muted-foreground text-xs mb-4">{content.length} · {t("Upload.readingTime", { minutes: Math.max(1, Math.ceil(content.length / 300)) })}</Text>
+      <TextInput testID="composer-tags" accessibilityLabel={t("Tags")} className="border-b border-border py-3 text-base text-foreground mb-4" placeholder={t("Tags: #sp, otk")} placeholderTextColor="#71717a" value={tagsText} onChangeText={setTagsText} editable={!loading} autoCapitalize="none" />
+      <Text className="text-foreground font-bold mb-2">{t("Who can read this post?")}</Text>
+      <View className="flex-row flex-wrap gap-2 mb-4">{VISIBILITIES.map(value => <TouchableOpacity key={value} testID={"composer-visibility-" + value} accessibilityRole="radio" accessibilityState={{ selected: value === visibility }} disabled={loading || prefSaving} onPress={() => void changeVisibility(value)} className={`p-3 rounded-lg ${visibility === value ? 'bg-rose-600' : 'bg-card'}`}><Text className="text-foreground">{({ public: t("Public"), followers_only: t("Followers"), mutuals_only: t("Mutuals"), private: t("Only me") })[value]}</Text></TouchableOpacity>)}</View>
+      <View className="flex-row items-center justify-between mb-4"><Text className="text-foreground flex-1">{t("Mark sensitive content")}</Text><Switch testID="composer-sensitive" accessibilityLabel={t("Mark sensitive content")} value={isNsfw} onValueChange={setIsNsfw} disabled={loading} /></View>
+      {image && <View className="mb-4"><Image source={{ uri: image.uri }} style={{ width: '100%', height: 240, borderRadius: 12 }} resizeMode="contain" /><TouchableOpacity onPress={() => setImage(null)} disabled={loading} className="p-3"><Text className="text-rose-400">{t("Remove image")}</Text></TouchableOpacity></View>}
+      {!parent_post_id && <TouchableOpacity testID="composer-image" disabled={loading} onPress={() => void pickImage()} className="bg-card p-4 rounded-xl items-center mb-4"><Text className="text-foreground">{image ? t("Change Image") : t("Add Image")}</Text></TouchableOpacity>}
+      {!!error && <Text accessibilityRole="alert" className="text-red-400 mb-4">{errorText(error)}</Text>}
+      <TouchableOpacity testID="composer-publish" accessibilityRole="button" onPress={() => void handlePost()} disabled={loading || !contextReady || (!content.trim() && !image && !source?.image_url)} className="bg-rose-500 p-4 rounded-full items-center">{loading ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold">{t("Publish Post")}</Text>}</TouchableOpacity>
+    </ScrollView>
+  </KeyboardAvoidingView>;
 }

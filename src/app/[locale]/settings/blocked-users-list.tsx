@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { useInterfaceText, useInterfaceError } from "@/hooks/use-interface-text";
 import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
@@ -30,15 +31,24 @@ export function BlockedUsersList({
   const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>(initialBlockedUsers);
   const [isPending, startTransition] = useTransition();
   const [unblockingId, setUnblockingId] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const busy = useRef(false);
+  const ui = useInterfaceText();
+  const errorText = useInterfaceError();
 
   const handleUnblock = (targetId: string) => {
+    if (busy.current) return;
+    busy.current = true;
+    setError("");
     setUnblockingId(targetId);
     startTransition(async () => {
-      const res = await unblockUser(targetId);
-      if (res.success) {
-        setBlockedUsers((prev) => prev.filter((u) => u.id !== targetId));
-      }
-      setUnblockingId(null);
+      try {
+        const res = await unblockUser(targetId);
+        if (res.error) setError(errorText(res.error));
+        else if ('success' in res && res.success) setBlockedUsers((prev) => prev.filter((u) => u.id !== targetId));
+        else setError(ui("Mobile.p31"));
+      } catch (cause) { setError(errorText(cause)); }
+      finally { busy.current = false; setUnblockingId(null); }
     });
   };
 
@@ -53,6 +63,7 @@ export function BlockedUsersList({
 
   return (
     <div className="divide-y divide-border/50 border border-border/60 rounded-xl overflow-hidden bg-card">
+      {error && <p role="alert" className="p-3 text-sm text-destructive">{error}</p>}
       {blockedUsers.map((user) => (
         <div
           key={user.id}
@@ -88,7 +99,7 @@ export function BlockedUsersList({
             type="button"
             variant="outline"
             size="sm"
-            disabled={isPending && unblockingId === user.id}
+            disabled={isPending}
             onClick={() => handleUnblock(user.id)}
             className="text-xs font-medium hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30 shrink-0"
           >

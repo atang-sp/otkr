@@ -1,8 +1,10 @@
+
+import { getInterfaceText } from "@/i18n/interface-text";
 import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 import { logout } from "@/app/auth/actions";
 import { NsfwToggle } from "@/components/nsfw-toggle";
-import { NotificationNav } from "@/components/notification-nav";
+import { NotificationNav, MessageNav } from "@/components/notification-nav";
 import {
   Home,
   Users,
@@ -11,7 +13,6 @@ import {
   User,
   LogOut,
   Inbox,
-  MessageCircle,
   Sparkles,
   Settings,
   Globe,
@@ -20,6 +21,8 @@ import { getTranslations } from "next-intl/server";
 import { LanguageSwitcher } from "./language-switcher";
 
 export async function Sidebar() {
+  const ui = await getInterfaceText();
+
   const supabase = await createClient();
   const {
     data: { user },
@@ -102,14 +105,7 @@ export async function Sidebar() {
                   <Inbox className="w-6 h-6" />
                   <span className="text-xl hidden xl:inline">{t("askBox")}</span>
                 </Link>
-                <Link
-                  href="/messages"
-                  title={t("messages")}
-                  className="inline-flex items-center justify-center xl:justify-start gap-5 p-3 xl:px-4 xl:py-3 rounded-full hover:bg-muted transition text-foreground w-max xl:w-full"
-                >
-                  <MessageCircle className="w-6 h-6" />
-                  <span className="text-xl hidden xl:inline">{t("messages")}</span>
-                </Link>
+                <MessageNav />
                 <NotificationNav />
                 <Link
                   href={profileHref}
@@ -258,7 +254,7 @@ export async function Sidebar() {
       {/* Mobile Bottom Navigation */}
       <nav
         data-site-navigation
-        aria-label="Mobile navigation"
+        aria-label={ui("Mobile.openMenu")}
         className="sm:hidden fixed inset-x-0 bottom-0 z-50 h-16 border-t border-border/70 bg-background/95 backdrop-blur-md flex items-center justify-around px-1 pb-safe"
       >
         <Link href="/" aria-label={t("ariaExplore")} className="p-3 text-foreground">
@@ -281,13 +277,7 @@ export async function Sidebar() {
               <Inbox className="w-6 h-6" />
             </Link>
             <NotificationNav isMobile />
-            <Link
-              href="/messages"
-              aria-label={t("messages")}
-              className="p-3 text-foreground"
-            >
-              <MessageCircle className="w-6 h-6" />
-            </Link>
+            <MessageNav isMobile />
           </>
         ) : (
           <>

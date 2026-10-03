@@ -1,0 +1,25 @@
+appId: com.otkr.app
+name: Android keyboard, deep link and back fallback
+---
+- launchApp:
+    clearState: false
+- openLink: otkr://create
+- assertVisible:
+    id: composer-body
+- tapOn:
+    id: composer-body
+- inputText: "Android acceptance draft: **Markdown**"
+- takeScreenshot: keyboard-open
+- pressKey: back
+- assertVisible:
+    id: composer-body
+- tapOn:
+    id: composer-preview
+- assertVisible: "Android acceptance draft:.*"
+- takeScreenshot: markdown-preview
+- pressKey: back
+- assertNotVisible:
+    id: composer-body
+- assertVisible:
+    id: navigation-menu
+- takeScreenshot: back-fallback

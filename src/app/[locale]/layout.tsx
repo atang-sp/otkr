@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "../globals.css";
 import { Sidebar } from "@/components/sidebar";
 import { RightSidebar } from "@/components/right-sidebar";
+import { UserPreferencesProvider } from '@/components/user-preferences';
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -58,11 +59,13 @@ export default async function RootLayout(props: { children: React.ReactNode; par
     >
       <body className="min-h-full flex justify-center w-full mx-auto max-w-[1265px] bg-background text-foreground">
         <NextIntlClientProvider locale={locale} messages={messages}>
+        <UserPreferencesProvider>
           <Sidebar />
           <main data-site-main className="w-full sm:w-[600px] shrink-0 border-x border-border/50 min-h-screen pb-20 pt-14 sm:pt-0 sm:pb-0">
             {props.children}
           </main>
           <RightSidebar />
+        </UserPreferencesProvider>
         </NextIntlClientProvider>
       </body>
     </html>

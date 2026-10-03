@@ -1,3 +1,4 @@
+import { useLanguage } from '../../../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform } from 'react-native';
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
@@ -8,44 +9,49 @@ import { getProfileByUsername, createAsk } from '@otkr/api';
 
 export default function AskScreen() {
   const { username } = useLocalSearchParams();
+  return <QuestionComposer key={String(username)} username={String(username)} />;
+}
+function QuestionComposer({ username }: { username: string }) {
+  const { t, errorText } = useLanguage();
   const headerHeight = useHeaderHeight();
   const router = useRouter();
   const [content, setContent] = useState('');
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [loading, setLoading] = useState(false);
   const [targetUserId, setTargetUserId] = useState<string | null>(null);
+  const [allowAnonymous, setAllowAnonymous] = useState(false);
+  const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    const fetchUser = async () => {
-      try {
-        const data = await getProfileByUsername(supabase, String(username));
-        if (data) setTargetUserId(data.id);
-      } catch (error) {
-        console.error(error);
-      }
-    };
-    fetchUser();
-  }, [username]);
+    let active = true;
+    void getProfileByUsername(supabase, String(username)).then(data => {
+      if (!active) return;
+      setTargetUserId(data.id); setAllowAnonymous(data.allow_anonymous_asks); setIsAnonymous(data.allow_anonymous_asks); setError('');
+    }).catch(() => { if (active) setError(t('Parity.unavailable')); });
+    return () => { active = false; };
+  }, [username, attempt, t]);
 
   const handleSubmit = async () => {
-    if (!content.trim()) return;
+    if (!content.trim() || loading || !targetUserId) return;
     if (!targetUserId) {
-      Alert.alert('Error', 'User not found.');
+      Alert.alert(t("Error"), t("User not found."));
       return;
     }
 
     setLoading(true);
 
-    const { data: userData } = await supabase.auth.getUser();
+    try {
+    const { data: userData, error: authError } = await supabase.auth.getUser();
+    if (authError) throw authError;
     const currentUserId = userData?.user?.id;
 
     if (!currentUserId) {
-      Alert.alert('Error', 'You must be logged in to send an ask.');
+      Alert.alert(t("Error"), t("You must be logged in to send an ask."));
       setLoading(false);
       return;
     }
 
-    try {
       await createAsk(supabase, {
         recipient_id: targetUserId,
         asker_id: currentUserId,
@@ -53,37 +59,39 @@ export default function AskScreen() {
         is_anonymous: isAnonymous,
       });
 
-      setLoading(false);
-      Alert.alert('Success', 'Your ask has been sent!');
+      Alert.alert(t("Success"), t("Your ask has been sent!"));
       router.back();
     } catch (error: any) {
-      setLoading(false);
-      Alert.alert('Error', error.message);
-    }
+      Alert.alert(t("Error"), errorText(error));
+    } finally { setLoading(false); }
   };
 
   return (
-    <KeyboardAvoidingView 
+    <KeyboardAvoidingView
       className="flex-1 bg-background"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       keyboardVerticalOffset={headerHeight}
     >
-      <Stack.Screen options={{ title: `Ask @${username}`, headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
-      
+      <Stack.Screen options={{ title: t('Parity.askTo', { username: String(username) }), headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
+
       <View className="flex-1 p-4">
-        <Text className="text-xl font-bold text-foreground mb-4">Send a question to @{username}</Text>
-        
+        <Text className="text-xl font-bold text-foreground mb-4">{t('Parity.askTo', { username: String(username) })}</Text>
+
+        {!!error && <TouchableOpacity accessibilityRole="button" onPress={() => setAttempt(value => value + 1)}><Text className="text-rose-400 p-3">{error} {t('Mobile.retry')}</Text></TouchableOpacity>}
         <TextInput
           className="bg-card text-foreground rounded-xl px-4 py-4 mb-4 text-base"
-          placeholder="Ask something..."
+          placeholder={t("Ask something...")}
           placeholderTextColor="#666"
           value={content}
           onChangeText={setContent}
           multiline
+          maxLength={500}
+          editable={!loading && !!targetUserId}
           style={{ minHeight: 150, textAlignVertical: 'top' }}
         />
 
-        <TouchableOpacity 
+        {allowAnonymous && <TouchableOpacity
+          accessibilityRole="checkbox" accessibilityState={{ checked: isAnonymous }} disabled={loading}
           className="flex-row items-center mb-6"
           onPress={() => setIsAnonymous(!isAnonymous)}
         >
@@ -92,20 +100,19 @@ export default function AskScreen() {
           ) : (
             <LucideIcons.Square size={24} color="#9ca3af" />
           )}
-          <Text className="text-foreground ml-2 text-base">Ask Anonymously</Text>
-        </TouchableOpacity>
+          <Text className="text-foreground ml-2 text-base">{t("Ask Anonymously")}</Text>
+        </TouchableOpacity>}
 
-        <TouchableOpacity 
+        <TouchableOpacity
           className={`py-4 rounded-full items-center ${content.trim() ? 'bg-rose-500' : 'bg-muted'}`}
           onPress={handleSubmit}
-          disabled={!content.trim() || loading}
+          disabled={!content.trim() || loading || !targetUserId}
         >
           {loading ? (
             <ActivityIndicator color="white" />
           ) : (
             <Text className={`font-bold text-base ${content.trim() ? 'text-foreground' : 'text-muted-foreground'}`}>
-              Send Ask
-            </Text>
+              {t("Send Ask")}</Text>
           )}
         </TouchableOpacity>
       </View>

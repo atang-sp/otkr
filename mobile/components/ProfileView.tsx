@@ -1,158 +1,148 @@
-/* eslint-disable */
-import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity, Alert } from 'react-native';
-import { useEffect, useState, useCallback } from 'react';
+import { useLanguage } from './Language';
+import { View, Text, ActivityIndicator, Image, TouchableOpacity, Alert } from 'react-native';
+import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '../utils/supabase';
 import PostItem from './PostItem';
-import PreferenceBottleGrid from './PreferenceBottleGrid';
+import { loadPostPage, loadProfileActivityPage, getOrCreateConversation, blockUser, type TimelineCursor } from '@otkr/api';
+import type { Database, Profile, PostWithAuthor } from '@otkr/types';
+import BottlePoster from './BottlePoster';
 import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
 import * as LucideIcons from 'lucide-react-native';
 import { MasonryList } from './MasonryList';
-import { useRouter, Link } from 'expo-router';
+import { useRouter, Link, useFocusEffect } from 'expo-router';
 
-export default function ProfileView({ username, isCurrentUser, currentUserId }: { username: string, isCurrentUser: boolean, currentUserId: string | null }) {
-  const [profile, setProfile] = useState<any>(null);
-  const [posts, setPosts] = useState<any[]>([]);
+type UserBottle = Database['public']['Tables']['user_bottles']['Row'];
+type ProfileBottle = UserBottle & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] | null };
+type ProfileProps = { username: string; currentUserId: string | null };
+export default function ProfileView(props: ProfileProps) {
+  return <ProfileContent key={props.username + '|' + props.currentUserId} {...props} />;
+}
+function ProfileContent({ username, currentUserId }: ProfileProps) {
+  const { t, errorText } = useLanguage();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [viewerBottles, setViewerBottles] = useState<UserBottle[]>([]);
+  const [bottles, setBottles] = useState<ProfileBottle[]>([]);
+  const [posts, setPosts] = useState<PostWithAuthor[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'likes' | 'bottles'>('posts');
   const [isFollowing, setIsFollowing] = useState(false);
-  const [isBlocked, setIsBlocked] = useState(false);
+  const isCurrentUser = profile?.id === currentUserId;
+  const [operationError, setOperationError] = useState('');
+  const [pending, setPending] = useState(false);
+  const operation = useRef<number | null>(null), operationSequence = useRef(0);
+  const focused = useRef(false);
   const router = useRouter();
+  const requestId = useRef(0);
+  const cursor = useRef<TimelineCursor | null>(null);
+  const pageBusy = useRef(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [counts, setCounts] = useState({ followers:0, following:0 });
 
-  const fetchProfileAndData = useCallback(async () => {
-    setLoading(true);
 
-    const { data: profileData } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('username', username)
-      .single();
-
-    if (profileData) {
-      setProfile(profileData);
-
-      if (currentUserId && !isCurrentUser) {
-        const { data: followData } = await supabase
-          .from('follows')
-          .select('*')
-          .eq('follower_id', currentUserId)
-          .eq('following_id', profileData.id);
-        setIsFollowing(!!(followData && followData.length > 0));
-
-        const { data: blockData } = await supabase
-          .from('blocks')
-          .select('*')
-          .eq('blocker_id', currentUserId)
-          .eq('blocked_id', profileData.id);
-        setIsBlocked(!!(blockData && blockData.length > 0));
-      }
-
-      await fetchTabData(activeTab, profileData.id);
-    }
-    setLoading(false);
-  }, [username, currentUserId, isCurrentUser, activeTab]);
-
-  const fetchTabData = async (tab: string, profileId: string) => {
-    let query = supabase.from('posts').select('*, profiles:author_id(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id)').order('created_at', { ascending: false }).limit(20);
-
-    if (tab === 'posts') {
-      query = query.eq('author_id', profileId);
-    } else if (tab === 'reposts') {
-      const { data: reposts } = await supabase.from('reposts').select('post_id').eq('user_id', profileId);
-      const postIds = reposts?.map(r => r.post_id) || [];
-      if (postIds.length > 0) {
-        query = query.in('id', postIds);
-      } else {
-        setPosts([]);
-        return;
-      }
-    } else if (tab === 'likes') {
-      const { data: likes } = await supabase.from('likes').select('post_id').eq('user_id', profileId);
-      const postIds = likes?.map(l => l.post_id) || [];
-      if (postIds.length > 0) {
-        query = query.in('id', postIds);
-      } else {
-        setPosts([]);
-        return;
-      }
-    } else if (tab === 'bottles') {
-      const { data: userBottles } = await supabase
-        .from('user_bottles')
-        .select('*, bottle_templates(*)')
-        .eq('user_id', profileId);
-      
-      if (userBottles) setPosts(userBottles);
-      else setPosts([]);
+  const fetchTabPage = useCallback(async (profileId: string, request: number, older = false) => {
+    if (activeTab === 'bottles') {
+      const [bottles, mine] = await Promise.all([
+        supabase.from('user_bottles').select('*, bottle_templates(*)').eq('user_id',profileId).order('updated_at',{ascending:false}),
+        currentUserId ? supabase.from('user_bottles').select('*').eq('user_id',currentUserId) : Promise.resolve({data:[],error:null}),
+      ]);
+      if (bottles.error || mine.error) throw new Error('Bottle read failed');
+      if (request !== requestId.current) return;
+      setBottles(bottles.data || []); setViewerBottles(mine.data || []); setHasMore(false);
       return;
     }
+    const options = {viewerId:currentUserId || '',before:older ? cursor.current || undefined : undefined};
+    const page = activeTab === 'posts' ? await loadPostPage(supabase,{...options,authorId:profileId})
+      : await loadProfileActivityPage(supabase,{...options,kind:activeTab,profileId});
+    if (request !== requestId.current) return;
+    setPosts(previous => older ? [...previous,...page.posts.filter(post=>!previous.some(existing=>existing.id===post.id))] : page.posts);
+    cursor.current=page.cursor; setHasMore(page.hasMore);
+  }, [activeTab,currentUserId]);
 
-    const { data: postsData } = await query;
-    if (postsData) setPosts(postsData);
-    else setPosts([]);
-  };
+  const fetchProfileAndData = useCallback(async () => {
+    const request=++requestId.current;
+    pageBusy.current=false; cursor.current=null; setHasMore(false);
+    setLoading(true);
+    let profileLoaded = false;
+    try {
+      const {data:next,error}=await supabase.from('profiles').select('*').eq('username',username).single();
+      if (error || !next) throw new Error('Profile unavailable');
+      const [follow,followers,following]=await Promise.all([
+        currentUserId && next.id !== currentUserId ? supabase.from('follows').select('follower_id').eq('follower_id',currentUserId).eq('following_id',next.id).maybeSingle() : Promise.resolve({data:null,error:null}),
+        supabase.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',next.id),
+        supabase.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',next.id),
+      ]);
+      if (follow.error || followers.error || following.error) throw new Error('Follow read failed');
+      if (request !== requestId.current) return;
+      setProfile(next); setIsFollowing(!!follow.data);
+      setCounts({followers:followers.count || 0,following:following.count || 0});
+      profileLoaded = true;
+      if (request === requestId.current) setLoadError('');
+    } catch { if (request === requestId.current) { setProfile(null); setPosts([]); setLoadError(t('Mobile.p30')); } }
+    finally { if (request === requestId.current) { if (!profileLoaded) setLoading(false); setLoadingMore(false); } }
+  }, [username,currentUserId,t]);
 
   useEffect(() => {
-    fetchProfileAndData();
-  }, [fetchProfileAndData]);
+    if (!profile) return;
+    const request = ++requestId.current;
+    cursor.current = null;
+    pageBusy.current = false;
+    void Promise.resolve().then(() => {
+      if (request !== requestId.current) return undefined;
+      setLoadingMore(true);
+      setLoadError('');
+      return fetchTabPage(profile.id, request);
+    }).then(() => {
+      if (request === requestId.current) { setLoading(false); setLoadingMore(false); }
+    }).catch(() => {
+      if (request === requestId.current) { setLoadError(t('Mobile.p30')); setLoading(false); setLoadingMore(false); }
+    });
+    return () => { requestId.current++; };
+  }, [activeTab, profile, fetchTabPage, t]);
 
-  const handleFollowToggle = async () => {
-    if (!currentUserId || !profile) return;
-    if (isFollowing) {
-      await supabase.from('follows').delete().eq('follower_id', currentUserId).eq('following_id', profile.id);
-      setIsFollowing(false);
-    } else {
-      await supabase.from('follows').insert({ follower_id: currentUserId, following_id: profile.id });
-      setIsFollowing(true);
-    }
+  useFocusEffect(useCallback(()=>{void fetchProfileAndData(); return ()=>{requestId.current++;};},[fetchProfileAndData]));
+  useFocusEffect(useCallback(() => {
+    focused.current = true;
+    operation.current = null; setPending(false); setOperationError('');
+    return () => { focused.current = false; operationSequence.current++; operation.current = null; };
+  }, []));
+  const loadOlder = async () => {
+    if (!profile || !hasMore || pageBusy.current || !cursor.current) return;
+    const request=requestId.current;
+    pageBusy.current=true; setLoadingMore(true);
+    try { await fetchTabPage(profile.id,request,true); if (request === requestId.current) setLoadError(''); }
+    catch { if (request === requestId.current) setLoadError(t('Mobile.p30')); }
+    finally { if (request === requestId.current) { pageBusy.current=false; setLoadingMore(false); } }
   };
-
-  const handleBlockToggle = async () => {
-    if (!currentUserId || !profile) return;
-    if (isBlocked) {
-      await supabase.from('blocks').delete().eq('blocker_id', currentUserId).eq('blocked_id', profile.id);
-      setIsBlocked(false);
-    } else {
-      Alert.alert('Block User', 'Are you sure you want to block this user?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Block', style: 'destructive', onPress: async () => {
-          await supabase.from('blocks').insert({ blocker_id: currentUserId, blocked_id: profile.id });
-          setIsBlocked(true);
-          setIsFollowing(false);
-        }}
-      ]);
-    }
+  const perform = async (task: (current: () => boolean) => Promise<void>) => {
+    if (!focused.current || !currentUserId || !profile || operation.current !== null) return;
+    const token = ++operationSequence.current;
+    operation.current = token; setPending(true); setOperationError('');
+    try {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (error || !user || user.id !== currentUserId) throw new Error('Please sign in again.');
+      if (operation.current === token) await task(() => focused.current && operation.current === token);
+    } catch (cause) { if (operation.current === token) setOperationError(errorText(cause)); }
+    finally { if (operation.current === token) { operation.current = null; setPending(false); } }
   };
-
-  const handleMessage = async () => {
+  const handleFollowToggle = () => perform(async current => {
     if (!currentUserId || !profile) return;
-    
-    // Check if conversation exists
-    const { data: existing } = await supabase
-      .from('conversations')
-      .select('id')
-      .or(`and(participant1_id.eq.${currentUserId},participant2_id.eq.${profile.id}),and(participant1_id.eq.${profile.id},participant2_id.eq.${currentUserId})`)
-      .single();
-      
-    if (existing) {
-      router.push(`/messages/${existing.id}`);
-    } else {
-      // Create new conversation
-      const { data: newConv, error } = await supabase
-        .from('conversations')
-        .insert({
-          participant1_id: currentUserId,
-          participant2_id: profile.id,
-          updated_at: new Date().toISOString()
-        })
-        .select('id')
-        .single();
-        
-      if (newConv) {
-        router.push(`/messages/${newConv.id}`);
-      } else {
-        console.error('Failed to create conversation', error);
-      }
-    }
+    const { error } = isFollowing ? await supabase.from('follows').delete().eq('follower_id', currentUserId).eq('following_id', profile.id)
+      : await supabase.from('follows').insert({ follower_id: currentUserId, following_id: profile.id });
+    if (error) throw error;
+    if (current()) await fetchProfileAndData();
+  });
+  const handleBlockToggle = () => {
+    if (!currentUserId || !profile || operation.current !== null) return;
+    Alert.alert(t("Block User"), t("Block this user? Manage blocked users in Settings."), [{ text: t("Cancel"), style: 'cancel' }, { text: t("Block"), style: 'destructive', onPress: async () => {
+      await perform(async current => { await blockUser(supabase, currentUserId, profile.id); if (current()) router.dismissTo('/(drawer)/(tabs)'); });
+    } }]);
   };
+  const handleMessage = () => perform(async current => {
+    if (!currentUserId || !profile) return;
+    const conversation=await getOrCreateConversation(supabase,profile.id); if (current()) router.push('/messages/'+conversation.id);
+  });
 
   if (loading) {
     return (
@@ -165,65 +155,71 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
   if (!profile) {
     return (
       <View className="flex-1 bg-background justify-center items-center">
-        <Text className="text-foreground">Profile not found.</Text>
+        <Text className="text-foreground">{t("Profile not found.")}</Text>
+        {!!loadError && <TouchableOpacity onPress={()=>void fetchProfileAndData()} className="p-4"><Text className="text-rose-400">{loadError} {t('Mobile.retry')}</Text></TouchableOpacity>}
       </View>
     );
   }
 
   return (
         <View className="flex-1 bg-background">
-      <MasonryList
+      <MasonryList<PostWithAuthor | ProfileBottle>
         key={activeTab}
-        data={posts}
+        data={activeTab === 'bottles' ? bottles : posts}
         numColumns={1}
         ListHeaderComponent={
 
           <View className="p-4 border-b border-border">
+            {!!loadError && <Text className="text-rose-400">{loadError}</Text>}
+            {!!operationError && <Text testID="profile-operation-error" accessibilityRole="alert" className="text-red-400">{operationError}</Text>}
             <View className="flex-row items-center justify-between flex-wrap gap-3 mb-4">
               {profile.avatar_url ? <Image
                 source={{ uri: profile.avatar_url }}
                 style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#18181b' }}
               /> : <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: '#f43f5e', alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ color: '#fff', fontSize: 32, fontWeight: '700' }}>{(profile.username || 'U')[0].toUpperCase()}</Text>
+                <Text style={{ color: '#fff', fontSize: 32, fontWeight: '700' }}>{(profile.username || t("U"))[0].toUpperCase()}</Text>
               </View>}
               {isCurrentUser && <Link href="/settings/edit-profile" asChild>
                 <TouchableOpacity accessibilityRole="button" className="border border-border rounded-full px-5 min-h-12 justify-center">
-                  <Text className="text-foreground font-bold">编辑个人资料</Text>
+                  <Text className="text-foreground font-bold">{t("编辑个人资料")}</Text>
                 </TouchableOpacity>
               </Link>}
               {!isCurrentUser && currentUserId && (
                 <View className="flex-row items-center flex-wrap gap-2 flex-shrink">
                   <Link href={`/profile/${username}/ask`} asChild>
                     <TouchableOpacity className="px-4 min-h-12 justify-center rounded-full bg-muted">
-                      <Text className="font-bold text-foreground">Ask</Text>
+                      <Text className="font-bold text-foreground">{t("Ask")}</Text>
                     </TouchableOpacity>
                   </Link>
-                  <TouchableOpacity 
+                  <TouchableOpacity
+                    accessibilityRole="button" disabled={pending}
                     className="px-4 min-h-12 justify-center rounded-full bg-muted"
                     onPress={handleMessage}
                   >
-                    <Text className="font-bold text-foreground">Message</Text>
+                    <Text className="font-bold text-foreground">{t("Message")}</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity 
+                  <TouchableOpacity
+                    accessibilityRole="button" disabled={pending}
                     className={`px-4 min-h-12 justify-center rounded-full ${isFollowing ? 'bg-muted' : 'bg-white'}`}
                     onPress={handleFollowToggle}
                   >
                     <Text className={`font-bold ${isFollowing ? 'text-foreground' : 'text-black'}`}>
-                      {isFollowing ? 'Following' : 'Follow'}
+                      {isFollowing ? t("Following") : t("Follow")}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity accessibilityRole="button" accessibilityLabel={isBlocked ? '取消屏蔽用户' : '屏蔽用户'}
+                  <TouchableOpacity accessibilityRole="button" disabled={pending} accessibilityLabel={t('Block User')}
                     className="w-12 h-12 items-center justify-center rounded-full bg-muted"
                     onPress={handleBlockToggle}
                   >
-                    <LucideIcons.MoreHorizontal size={18} color={isBlocked ? '#ef4444' : '#9ca3af'} />
+                    <LucideIcons.MoreHorizontal size={18} color="#9ca3af" />
                   </TouchableOpacity>
                 </View>
               )}
             </View>
-                        <Text className="text-xl font-bold text-foreground mb-1">{profile.display_name || profile.username}</Text>
-            <Text className="text-sm text-muted-foreground mb-3">@{profile.username}</Text>
+                        <Text className="text-xl font-bold text-foreground mb-1">{profile.username}</Text>
+            <Text className="text-sm text-muted-foreground mb-3">{t("@")}{profile.username}</Text>
 
+            <View className="flex-row gap-4 mb-3"><Text className="text-muted-foreground">{counts.following} {t('Profile.following')}</Text><Text className="text-muted-foreground">{counts.followers} {t('Profile.followers')}</Text></View>
             <View className="flex-row flex-wrap gap-2 mb-3">
               {!!profile.role && (
                 <View className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/20">
@@ -237,7 +233,7 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
               )}
               {!!profile.location_region && (
                 <View className="px-2 py-0.5 rounded-md bg-muted">
-                  <Text className="text-muted-foreground text-xs font-medium">📍 {profile.location_region}</Text>
+                  <Text className="text-muted-foreground text-xs font-medium">{t("📍")}{profile.location_region}</Text>
                 </View>
               )}
               {profile.kinks && profile.kinks.map((kink: string) => (
@@ -253,47 +249,49 @@ export default function ProfileView({ username, isCurrentUser, currentUserId }: 
                         <View className="flex-row border-b border-border">
               {(['posts', 'reposts', 'likes', 'bottles'] as const).map(tab => (
 
-                <TouchableOpacity 
+                <TouchableOpacity
                   key={tab}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: activeTab === tab }}
                   className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
                   onPress={() => setActiveTab(tab)}
                 >
-                  <Text numberOfLines={1} className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{({ posts: '动态', reposts: '转发', likes: '喜欢', bottles: '喜好瓶子' })[tab]}</Text>
+                  <Text numberOfLines={1} className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{({ posts: t("动态"), reposts: t("转发"), likes: t("喜欢"), bottles: t("喜好瓶子") })[tab]}</Text>
                 </TouchableOpacity>
               ))}
             </View>
           </View>
         }
-        
+
         renderItem={({ item }) => {
-          if (activeTab === 'bottles') {
+          if ('template_id' in item) {
             const template = item.bottle_templates;
             if (!template) return null;
             return (
               <View className="p-4 border-b border-border bg-background">
-                <Text className="text-xl font-bold text-foreground mb-2">{template.title}</Text>
-                {!!template.description && <Text className="text-muted-foreground mb-4">{template.description}</Text>}
-                
-                <PreferenceBottleGrid sections={bottleSections(template.schema)}
-                  answers={bottleAnswers(item.answers)} color={item.color_hex || '#9370DB'} />
+                <Text className="text-xl font-bold text-foreground mb-2">{template.creator_id ? template.title : t(template.title)}</Text>
+                {!!template.description && <Text className="text-muted-foreground mb-4">{template.creator_id ? template.description : t(template.description)}</Text>}
+
+                <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id} username={username} viewerAnswers={!isCurrentUser ? bottleAnswers(viewerBottles.find(bottle => bottle.template_id === item.template_id)?.answers, template.schema) : undefined} sections={bottleSections(template.schema)}
+                  answers={bottleAnswers(item.answers, template.schema)} color={item.color_hex || '#9370DB'} />
               </View>
             );
           }
           return (
-            <PostItem 
-              item={item} 
-              currentUserId={currentUserId || ''} 
-              initialLiked={false} 
-              initialReposted={false} 
+            <PostItem
+              item={item}
+              currentUserId={currentUserId || ''}
+              initialLiked={item.initial_liked || false}
+              initialReposted={item.initial_reposted || false}
+              onDeleted={() => void fetchProfileAndData()}
               compact={false}
             />
           );
         }}
+        ListFooterComponent={hasMore ? <TouchableOpacity disabled={loadingMore} onPress={()=>void loadOlder()} accessibilityRole="button" className="p-4 items-center"><Text className="text-rose-400">{loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
         ListEmptyComponent={
           <View className="py-10 items-center">
-            <Text className="text-muted-foreground">No {activeTab} yet.</Text>
+            <Text className="text-muted-foreground">{t("Mobile.emptyTab", { tab: t(({ posts: "Profile.postsTab", reposts: "Profile.repostsTab", likes: "Profile.likesTab", bottles: "SP Preference Bottles" })[activeTab]) })}</Text>
           </View>
         }
       />

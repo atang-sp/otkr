@@ -102,6 +102,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   matcher: [
     // 排除静态文件、图片优化、favicon 和常见静态扩展名
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api(?:/|$)|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

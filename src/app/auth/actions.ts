@@ -1,5 +1,7 @@
 "use server";
 
+import { validatePasswordChange } from "@otkr/api";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -111,12 +113,8 @@ export async function updatePassword(formData: FormData) {
   const password = String(formData.get("password") || "");
   const confirmation = String(formData.get("confirmation") || "");
 
-  if (password.length < 8) {
-    return { error: "Password must be at least 8 characters long." };
-  }
-  if (password !== confirmation) {
-    return { error: "Passwords do not match." };
-  }
+  try { validatePasswordChange(password,confirmation); }
+  catch (error) { return {error:error instanceof Error ? error.message : 'Invalid password.'}; }
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

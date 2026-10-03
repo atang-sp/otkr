@@ -1,10 +1,12 @@
 "use client";
+import { useInterfaceText } from "@/hooks/use-interface-text";
+
 
 import Image from "next/image";
 import { useState, useTransition } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EditProfileDialog } from "./edit-profile-dialog";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { toggleFollow, toggleBlock } from "./actions";
 import type { Profile } from "@otkr/types";
 import { useRouter, Link } from "@/i18n/routing";
@@ -25,13 +27,19 @@ export function ProfileHeader({
   initialIsBlocked = false,
   currentUserId,
 }: ProfileHeaderProps) {
+  const ui = useInterfaceText();
+
   const t = useTranslations("Profile");
+  const locale = useLocale();
   const router = useRouter();
   const [isFollowing, setIsFollowing] = useState(initialIsFollowing);
   const [isBlocked, setIsBlocked] = useState(initialIsBlocked);
   const [isPending, startTransition] = useTransition();
+  const [feedback, setFeedback] = useState('');
 
   const handleFollowToggle = () => {
+    if (isPending) return;
+    setFeedback('');
     if (!currentUserId) {
       router.push("/login");
       return;
@@ -41,44 +49,49 @@ export function ProfileHeader({
     setIsFollowing(nextState);
 
     startTransition(async () => {
-      const result = await toggleFollow(profile.id);
-      if (!result.success) {
-        setIsFollowing(!nextState);
-      }
+      try {
+        const result = await toggleFollow(profile.id);
+        if (!result.success) throw new Error();
+        router.refresh();
+      } catch { setIsFollowing(!nextState); setFeedback('Mobile.p31'); }
     });
   };
 
   const handleBlockToggle = () => {
+    if (isPending) return;
+    setFeedback('');
     if (!currentUserId) {
       router.push("/login");
       return;
     }
 
     const nextState = !isBlocked;
+    const previousFollow = isFollowing;
     setIsBlocked(nextState);
     if (nextState) setIsFollowing(false);
 
     startTransition(async () => {
-      const result = await toggleBlock(profile.id);
-      if (!result.success) {
-        setIsBlocked(!nextState);
-      }
+      try {
+        const result = await toggleBlock(profile.id);
+        if (!result.success) throw new Error();
+        router.refresh();
+      } catch { setIsBlocked(!nextState); setIsFollowing(previousFollow); setFeedback('Mobile.p31'); }
     });
   };
 
-    const handleCopyAskLink = () => {
-    const url = typeof window !== 'undefined' ? `${window.location.origin}/profile/${profile.username}/ask` : '';
-    navigator.clipboard.writeText(url);
-    alert('Ask Box link copied! Share it on Twitter to get questions.');
+  const handleCopyAskLink = async () => {
+    try { await navigator.clipboard.writeText(`${window.location.origin}/${locale}/profile/${profile.username}/ask`); setFeedback('Parity.copied'); }
+    catch { setFeedback('Parity.copyFailed'); }
   };
 
-  const joinDate = new Date(profile.created_at).toLocaleDateString("en-US", {
+  const joinDate = new Date(profile.created_at).toLocaleDateString(locale, {
     month: "long",
     year: "numeric",
   });
 
   return (
     <div className="flex flex-col md:flex-row gap-6 md:gap-10 items-start">
+      {feedback && <p role="status" className="text-rose-400">{ui(feedback)}</p>}
       <div className="shrink-0">
         {profile.avatar_url ? (
           <Image
@@ -117,7 +130,7 @@ export function ProfileHeader({
                 </Link>
                 <Button variant="outline" size="sm" onClick={handleCopyAskLink} className="gap-1.5 font-medium border-rose-500/30 text-rose-500 hover:bg-rose-500/10">
                   <LinkIcon className="w-4 h-4" />
-                  <span>Share Ask Box</span>
+                  <span>{ui("Parity.share")}</span>
                 </Button>
                 <Link
                   href="/settings"
@@ -135,7 +148,7 @@ export function ProfileHeader({
                   onClick={handleFollowToggle}
                   disabled={isPending || isBlocked}
                 >
-                  {isFollowing ? "Following" : "Follow"}
+                  {ui(isFollowing ? 'Profile.following' : 'Profile.follow')}
                 </Button>
                 <Button
                   variant="outline"
@@ -153,7 +166,7 @@ export function ProfileHeader({
                     <Button variant="outline" onClick={() => router.push(`/messages/new?to=${profile.id}`)}>{t("message")}</Button>
                     <Button variant="outline" className="gap-1.5 border-rose-500/30 text-rose-500 hover:bg-rose-500/10" onClick={() => router.push(`/profile/${profile.username}/ask`)}>
                       <MessageSquare className="w-4 h-4" />
-                      <span>Ask</span>
+                      <span>{ui("Parity.ask")}</span>
                     </Button>
                   </>
                 )}

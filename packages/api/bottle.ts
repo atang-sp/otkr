@@ -1,36 +1,42 @@
 import type { Client } from './profile';
-
-export async function getBottleTemplate(supabase: Client, id: string) {
-  const { data, error } = await supabase
-    .from('bottle_templates')
-    .select('*')
-    .eq('id', id)
-    .single();
-
-  if (error) {
-    throw error;
-  }
+import { BusinessError } from './rules';
+import { bottleSections, preserveHistoricalAnswers } from './preference-bottles';
+import { normalizeBottleInput, validateTemplate, validateTemplateMetadata } from './bottle-validation';
+export async function getBottleTemplate(client: Client, id: string) {
+  const { data, error } = await client.from('bottle_templates').select('*').eq('id', id).single();
+  if (error || !data) throw new BusinessError('not_found', 'Template is unavailable.');
   return data;
 }
-
-export async function saveUserBottle(
-  supabase: Client,
-  userId: string,
-  templateId: string,
-  answers: any,
-  color: string
-) {
-  const { error } = await supabase
-    .from('user_bottles')
-    .upsert({
-      user_id: userId,
-      template_id: templateId,
-      answers,
-      color_hex: color,
-      updated_at: new Date().toISOString()
-    }, { onConflict: 'user_id, template_id' } as any);
-
-  if (error) {
-    throw error;
-  }
+export async function saveUserBottle(client: Client, userId: string, templateId: string, answers: unknown, color: string) {
+  const template = await getBottleTemplate(client, templateId);
+  const input = normalizeBottleInput(template.schema, answers, color);
+  const { data: previous, error: readError } = await client.from('user_bottles').select('answers').eq('user_id', userId).eq('template_id', templateId).maybeSingle();
+  if (readError) throw new BusinessError('database', 'Existing preferences could not be loaded. Please retry.');
+  const preserved = preserveHistoricalAnswers(template.schema, previous?.answers, input.answers);
+  const { data, error } = await client.from('user_bottles').upsert({ user_id: userId, template_id: templateId, ...input, answers: preserved, updated_at: new Date().toISOString() }, { onConflict: 'user_id,template_id' }).select('*').single();
+  if (error || !data) throw new BusinessError('database', 'Preferences were not saved. Please retry.');
+  return data;
+}
+export async function saveBottleTemplate(client: Client, body: unknown, id?: string) {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const existing = id ? await getBottleTemplate(client, id) : null;
+  if (existing && existing.creator_id !== user.id) throw new BusinessError('forbidden', 'You can only manage your own templates.');
+  const proposed = body && typeof body === 'object' ? (body as Record<string, unknown>).schema : undefined;
+  const unchanged = existing && (proposed === undefined || JSON.stringify(proposed) === JSON.stringify(existing.schema)
+    || (existing.usage_count > 0 && JSON.stringify(bottleSections(proposed)) === JSON.stringify(bottleSections(existing.schema))));
+  const input = unchanged ? { ...validateTemplateMetadata(body), schema: existing.schema } : validateTemplate(body);
+  const schema = input.schema;
+  const query = id ? client.from('bottle_templates').update({ ...input, schema }).eq('id', id).eq('creator_id', user.id)
+    : client.from('bottle_templates').insert({ ...input, creator_id: user.id });
+  const { data, error } = await query.select('*').single();
+  if (error || !data) throw new BusinessError('conflict', 'Template was not saved. Used schemas cannot be changed.');
+  return data;
+}
+export async function archiveBottleTemplate(client: Client, id: string) {
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const { data, error } = await client.from('bottle_templates').update({ archived_at: new Date().toISOString() }).eq('id', id).eq('creator_id', user.id).select('id').single();
+  if (error || !data) throw new BusinessError('forbidden', 'Template was not deleted. You can only manage your own templates.');
+  return data;
 }

@@ -3,7 +3,7 @@
     "name": "OTKr",
     "slug": "otkr",
     "scheme": "otkr",
-    "version": "0.12.5",
+    "version": "0.13.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.otkr.app",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -29,6 +29,19 @@
       "eas": {
         "projectId": "51ccea57-597c-43c2-a5e4-c03064c699d1"
       }
-    }
+    },
+    "plugins": [
+      "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "允许 OTKr 保存喜好海报。",
+          "savePhotosPermission": "允许 OTKr 保存喜好海报到相册。",
+          "granularPermissions": [
+            "photo"
+          ]
+        }
+      ]
+    ]
   }
 }

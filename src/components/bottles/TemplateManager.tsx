@@ -1,116 +1,57 @@
 "use client";
-
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale } from "next-intl";
+import { translate, type Locale } from "@otkr/i18n";
+import { bottleSections } from "@otkr/api";
+import type { Database } from "@otkr/types";
 import { Button } from "@/components/ui/button";
-import { BottleBuilder, BottleBuilderSection } from "./BottleBuilder";
+import { BottleBuilder, type BottleBuilderSection } from "./BottleBuilder";
+type Template = Database['public']['Tables']['bottle_templates']['Row'];
 
-interface Template {
-  id: string;
-  title: string;
-  description: string;
-  schema: BottleBuilderSection[];
-  created_at: string;
-}
-
-interface TemplateManagerProps {
-  templates: Template[];
-}
-
-export function TemplateManager({ templates }: TemplateManagerProps) {
+export function TemplateManager({ templates }: { templates: Template[] }) {
   const router = useRouter();
-  const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this template?")) return;
-    setIsDeleting(true);
+  const locale = useLocale() as Locale;
+  const t = (key: string) => translate(locale, key);
+  const [editing, setEditing] = useState<Template | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const remove = async (id: string) => {
+    if (busy || !confirm(t('Bottles.archiveConfirm'))) return;
+    setBusy(true); setError('');
     try {
-      const res = await fetch(`/api/templates/${id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) throw new Error("Failed to delete template");
+      const res = await fetch('/api/templates/' + id, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Archive failed');
       router.refresh();
-    } catch (err) {
-      console.error(err);
-      alert("Error deleting template");
-    } finally {
-      setIsDeleting(false);
-    }
+    } catch { setError(t('Bottles.failure')); }
+    finally { setBusy(false); }
   };
-
-  const handleUpdate = async (schema: BottleBuilderSection[]) => {
-    if (!editingTemplate) return;
-    setIsSaving(true);
+  const save = async (schema?: BottleBuilderSection[]) => {
+    if (!editing || busy) return;
+    setBusy(true); setError('');
     try {
-      const res = await fetch(`/api/templates/${editingTemplate.id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: editingTemplate.title,
-          description: editingTemplate.description,
-          schema,
-        }),
+      const res = await fetch('/api/templates/' + editing.id, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: editing.title, description: editing.description, isPublic: editing.is_public, schema: editing.usage_count > 0 ? editing.schema : schema ?? editing.schema }),
       });
-      if (!res.ok) throw new Error("Failed to update template");
-      setEditingTemplate(null);
-      router.refresh();
-    } catch (err) {
-      console.error(err);
-      alert("Error updating template");
-    } finally {
-      setIsSaving(false);
-    }
+      if (!res.ok) throw new Error('Save failed');
+      setEditing(null); router.refresh();
+    } catch { setError(t('Bottles.failure')); }
+    finally { setBusy(false); }
   };
-
-  if (editingTemplate) {
-    return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold">Edit Template</h2>
-          <Button variant="outline" onClick={() => setEditingTemplate(null)}>
-            Cancel
-          </Button>
-        </div>
-        <BottleBuilder
-          initialSchema={editingTemplate.schema}
-          onSave={handleUpdate}
-          isSaving={isSaving}
-        />
-      </div>
-    );
-  }
-
-  if (templates.length === 0) {
-    return (
-      <div className="text-center py-12 text-muted-foreground">
-        You haven&apos;t created any templates yet.
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-4">
-      {templates.map((tpl) => (
-        <div key={tpl.id} className="p-4 rounded-xl border bg-card flex justify-between items-center">
-          <div>
-            <h3 className="font-bold text-lg">{tpl.title}</h3>
-            {tpl.description && <p className="text-sm text-muted-foreground mt-1">{tpl.description}</p>}
-            <p className="text-xs text-muted-foreground mt-2">
-              {new Date(tpl.created_at).toLocaleDateString()} • {tpl.schema.length} sections
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEditingTemplate(tpl)}>
-              Edit
-            </Button>
-            <Button variant="destructive" size="sm" onClick={() => handleDelete(tpl.id)} disabled={isDeleting}>
-              Delete
-            </Button>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
+  if (editing) return <div className="space-y-6">
+    <div className="flex justify-between items-center"><h2 className="text-xl font-bold">{t('Mobile.p39')}</h2><Button variant="outline" disabled={busy} onClick={() => { setEditing(null); setError(''); }}>{t('Cancel')}</Button></div>
+    {error && <p role="alert" className="text-destructive">{error}</p>}
+    <label className="block space-y-2">{t('Bottles.title')}<input className="w-full border rounded-lg p-3" value={editing.title} maxLength={100} disabled={busy} onChange={event => setEditing({ ...editing, title: event.target.value })} /></label>
+    <label className="block space-y-2">{t('Bottles.description')}<textarea className="w-full border rounded-lg p-3" value={editing.description || ''} maxLength={1000} disabled={busy} onChange={event => setEditing({ ...editing, description: event.target.value })} /></label>
+    <label className="flex gap-2 items-center"><input type="checkbox" checked={editing.is_public} disabled={busy} onChange={event => setEditing({ ...editing, is_public: event.target.checked })} />{t('Bottles.publicTemplate')}</label>
+    {editing.usage_count > 0 ? <><p className="text-muted-foreground">{t('Bottles.usedSchema')}</p><Button disabled={busy} onClick={() => void save()}>{t('Profile.saveChanges')}</Button></> : <BottleBuilder key={editing.id} initialSchema={bottleSections(editing.schema).map((section,index) => ({ ...section, id: 'section-' + index }))} onSave={save} isSaving={busy} />}
+  </div>;
+  return <div className="space-y-4">
+    {error && <p role="alert" className="text-destructive">{error}</p>}
+    {templates.map(template => <div key={template.id} className="p-4 rounded-xl border bg-card flex flex-wrap gap-4 justify-between items-center">
+      <div><h3 className="font-bold text-lg">{template.title}</h3>{template.description && <p className="text-sm text-muted-foreground mt-1">{template.description}</p>}<p className="text-xs text-muted-foreground mt-2">{new Date(template.created_at).toLocaleDateString(locale)}</p></div>
+      <div className="flex gap-2"><Button variant="outline" size="sm" disabled={busy} onClick={() => { setEditing(template); setError(''); }}>{t('Edit')}</Button><Button variant="destructive" size="sm" disabled={busy} onClick={() => void remove(template.id)}>{t('Delete')}</Button></div>
+    </div>)}
+  </div>;
 }

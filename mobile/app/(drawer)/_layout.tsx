@@ -1,3 +1,4 @@
+import { useLanguage } from '../../components/Language';
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,6 +7,7 @@ import { AppHeader, useAccountNavigation } from '../../components/AccountNavigat
 export const unstable_settings = { initialRouteName: '(tabs)' };
 
 export default function AppStackLayout() {
+  const { t } = useLanguage();
   const { session } = useAccountNavigation();
   const insets = useSafeAreaInsets();
   return <View style={{ flex: 1, backgroundColor: '#09090b', paddingBottom: insets.bottom }}>
@@ -22,9 +24,10 @@ export default function AppStackLayout() {
         <Stack.Screen name="profile/[username]" />
         <Stack.Screen name="profile/[username]/ask" />
         <Stack.Screen name="messages/[id]" />
-        <Stack.Screen name="reblog/[id]" options={{ title: '转发动态' }} />
+        <Stack.Screen name="reblog/[id]" options={{ title: t("转发动态") }} />
         <Stack.Screen name="bottles/templates" />
-        <Stack.Screen name="bottles/[id]" options={{ title: 'SP 喜好瓶子' }} />
+        <Stack.Screen name="bottles/template-editor" options={{ title: t("自定义模板") }} />
+        <Stack.Screen name="bottles/[id]" options={{ title: t("SP 喜好瓶子") }} />
         <Stack.Screen name="asks/inbox" />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/edit-profile" />

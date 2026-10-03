@@ -1,154 +1,44 @@
-import { View, Text, FlatList, ActivityIndicator, TouchableOpacity, TextInput } from 'react-native';
+import { useLanguage } from '../../../components/Language';
+import { View, Text, FlatList, ActivityIndicator, TouchableOpacity, Alert } from 'react-native';
 import { useState, useCallback } from 'react';
 import { supabase } from '../../../utils/supabase';
-import { useFocusEffect } from 'expo-router';
-import * as LucideIcons from 'lucide-react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { rejectAsk } from '@otkr/api';
+import type { Database } from '@otkr/types';
 
+type Ask = Database['public']['Functions']['get_inbox_asks']['Returns'][number];
 export default function AsksInboxScreen() {
-  const [asks, setAsks] = useState<any[]>([]);
+  const { t, errorText } = useLanguage();
+  const [asks, setAsks] = useState<Ask[]>([]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [userId, setUserId] = useState<string | null>(null);
-  const [answeringId, setAnsweringId] = useState<string | null>(null);
-  const [answerText, setAnswerText] = useState('');
-
-  const fetchAsks = async () => {
-    const { data: userData } = await supabase.auth.getUser();
-    if (!userData?.user) {
-      setLoading(false);
-      return;
-    }
-    setUserId(userData.user.id);
-
-    const { data } = await supabase
-      .from('asks')
-      .select('*, asker:asker_id(username, avatar_url)')
-      .eq('recipient_id', userData.user.id)
-      .eq('status', 'PENDING')
-      .order('created_at', { ascending: false });
-
-    if (data) setAsks(data);
-    setLoading(false);
-  };
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchAsks();
-    }, [])
-  );
-
-  const handleAnswer = async (ask: any) => {
-    if (!userId || !answerText.trim()) return;
-
-    // First create a post answering the ask
-    const { data: post, error } = await supabase
-      .from('posts')
-      .insert({
-        author_id: userId,
-        caption: answerText,
-        visibility: 'public'
-      })
-      .select('id')
-      .single();
-
-    if (!error && post) {
-      // Then update the ask status
-      await supabase
-        .from('asks')
-        .update({ status: 'ANSWERED', post_id: post.id })
-        .eq('id', ask.id);
-      
-      setAnsweringId(null);
-      setAnswerText('');
-      fetchAsks();
-    }
-  };
-
-  const handleIgnore = async (askId: string) => {
-    await supabase
-      .from('asks')
-      .update({ status: 'REJECTED' })
-      .eq('id', askId);
-    fetchAsks();
-  };
-
-  if (loading) {
-    return (
-      <View className="flex-1 justify-center items-center bg-background">
-        <ActivityIndicator size="large" color="#ffffff" />
-      </View>
-    );
-  }
-
-  return (
-    <View className="flex-1 bg-background">
-
-      <FlatList
-        data={asks}
-        keyExtractor={(item) => item.id}
-        renderItem={({ item }) => (
-          <View className="p-4 border-b border-border">
-            <View className="flex-row items-center mb-2">
-              <Text className="text-foreground font-bold text-base">
-                {item.is_anonymous ? 'Anonymous' : item.asker?.username || 'Unknown'}
-              </Text>
-              <Text className="text-muted-foreground text-sm ml-2">asked:</Text>
-            </View>
-            <Text className="text-foreground text-lg mb-4">{item.content}</Text>
-
-            {answeringId === item.id ? (
-              <View>
-                <TextInput
-                  className="bg-card text-foreground px-3 py-2 rounded-lg border border-border min-h-[100px]"
-                  placeholder="Type your answer..."
-                  placeholderTextColor="#6b7280"
-                  multiline
-                  value={answerText}
-                  onChangeText={setAnswerText}
-                  autoFocus
-                />
-                <View className="flex-row justify-end mt-2 space-x-3">
-                  <TouchableOpacity 
-                    className="px-4 py-2"
-                    onPress={() => {
-                      setAnsweringId(null);
-                      setAnswerText('');
-                    }}
-                  >
-                    <Text className="text-muted-foreground font-bold">Cancel</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity 
-                    className="bg-rose-500 px-4 py-2 rounded-full"
-                    onPress={() => handleAnswer(item)}
-                  >
-                    <Text className="text-foreground font-bold">Answer</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-            ) : (
-              <View className="flex-row space-x-3">
-                <TouchableOpacity 
-                  className="bg-white px-4 py-2 rounded-full"
-                  onPress={() => setAnsweringId(item.id)}
-                >
-                  <Text className="text-black font-bold">Answer</Text>
-                </TouchableOpacity>
-                <TouchableOpacity 
-                  className="bg-muted px-4 py-2 rounded-full"
-                  onPress={() => handleIgnore(item.id)}
-                >
-                  <Text className="text-muted-foreground font-bold">Ignore</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-          </View>
-        )}
-        ListEmptyComponent={
-          <View className="flex-1 justify-center items-center py-20">
-            <LucideIcons.MailOpen size={48} color="#4b5563" />
-            <Text className="text-muted-foreground mt-4 text-base">Your inbox is empty.</Text>
-          </View>
-        }
-      />
-    </View>
-  );
+  const [error, setError] = useState('');
+  const router = useRouter();
+  const fetchAsks = useCallback(async () => {
+    setError('');
+    try {
+      const { data, error } = await supabase.rpc('get_inbox_asks');
+      if (error) throw new Error(t("Could not load your question inbox."));
+      setAsks(data || []);
+      setSelected(previous => new Set([...previous].filter(id => data?.some(ask => ask.id === id))));
+    } catch { setError('Mobile.p30'); }
+    finally { setLoading(false); }
+  }, [t]);
+  useFocusEffect(useCallback(() => { void fetchAsks(); }, [fetchAsks]));
+  const toggle = (id: string) => setSelected(previous => { const next = new Set(previous); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  if (loading) return <View className="flex-1 justify-center items-center bg-background"><ActivityIndicator color="white" /></View>;
+  return <View className="flex-1 bg-background">
+    {!!error && <TouchableOpacity onPress={() => void fetchAsks()} className="p-4"><Text accessibilityRole="alert" className="text-red-400">{errorText(error)} {t("Tap to retry.")}</Text></TouchableOpacity>}
+    <View className="p-4 border-b border-border"><TouchableOpacity disabled={!selected.size} onPress={() => router.push({ pathname: '/create', params: { ask_ids: [...selected].join(',') } })} className="bg-rose-600 p-3 rounded-full items-center"><Text className="text-white font-bold">{t("Chat.answerSelected")} ({selected.size})</Text></TouchableOpacity></View>
+    <FlatList data={asks} keyExtractor={ask => ask.id} refreshing={false} onRefresh={() => void fetchAsks()} renderItem={({ item }) => <View className="p-4 border-b border-border">
+      <TouchableOpacity accessibilityRole="checkbox" accessibilityState={{ checked: selected.has(item.id) }} onPress={() => toggle(item.id)} className="mb-3">
+        <Text className="text-rose-400 mb-2">{selected.has(item.id) ? "☑" : "☐"} {item.is_anonymous ? t("Anonymous") : item.asker_username || t("User")}</Text>
+        <Text className="text-foreground text-lg">{item.content}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity onPress={() => Alert.alert(t("Dismiss question"), t("Dismiss this question?"), [{ text: t("Cancel"), style: 'cancel' }, { text: t("Dismiss"), style: 'destructive', onPress: async () => {
+        try { await rejectAsk(supabase, item.id); await fetchAsks(); }
+        catch (error) { Alert.alert(t("Error"), errorText(error)); }
+      } }])}><Text className="text-muted-foreground p-2">{t("Dismiss")}</Text></TouchableOpacity>
+    </View>} ListEmptyComponent={<Text className="text-muted-foreground p-8 text-center">{t("No pending questions.")}</Text>} />
+  </View>;
 }

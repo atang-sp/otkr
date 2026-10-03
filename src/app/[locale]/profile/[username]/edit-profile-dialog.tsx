@@ -1,4 +1,5 @@
 "use client";
+import { useInterfaceError } from "@/hooks/use-interface-text";
 
 import { useState, useTransition } from "react";
 import {
@@ -24,6 +25,7 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
   const [open, setOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [isPreparing, setIsPreparing] = useState(false);
+  const errorText = useInterfaceError();
   const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -51,7 +53,7 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
     startTransition(async () => {
       try {
         const result = await updateProfile(formData);
-        if (result?.error) {
+        if ('error' in result) {
           setError(result.error);
         } else {
           setOpen(false);
@@ -150,7 +152,7 @@ export function EditProfileDialog({ profile }: { profile: Profile }) {
               <p className="text-[10px] text-muted-foreground">{t("avatarDesc")}</p>
             </div>
             {error && (
-              <p className="text-sm text-destructive font-medium">{error}</p>
+              <p className="text-sm text-destructive font-medium">{errorText(error)}</p>
             )}
           </div>
           <div className="flex justify-end">

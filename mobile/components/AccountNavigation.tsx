@@ -1,3 +1,4 @@
+import { useLanguage } from './Language';
 import {
   createContext,
   useContext,
@@ -5,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Alert, Image, Text, TouchableOpacity, View } from "react-native";
+import { Alert, AppState, BackHandler, Platform, Image, Text, TouchableOpacity, View } from "react-native";
 import { useNavigation, usePathname, useRouter, type Href } from "expo-router";
 import {
   DrawerContentScrollView,
@@ -28,15 +29,17 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import type { Database } from "@otkr/types";
 import { supabase } from "../utils/supabase";
+import { unreadCounts } from '@otkr/api';
 
 type Profile = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
-  "id" | "username" | "avatar_url"
+  "id" | "username" | "avatar_url" | "is_premium"
 >;
 const AccountContext = createContext<{
   session: Session | null;
   profile: Profile | null;
-}>({ session: null, profile: null });
+  unread: { notifications: number; messages: number };
+}>({ session: null, profile: null, unread: { notifications: 0, messages: 0 } });
 
 export function AccountNavigationProvider({
   session,
@@ -46,14 +49,27 @@ export function AccountNavigationProvider({
   children: ReactNode;
 }) {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [unread, setUnread] = useState({ userId: '', notifications: 0, messages: 0 });
   const pathname = usePathname();
   const userId = session?.user.id;
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    const refresh = async () => {
+      try { const counts = await unreadCounts(supabase, userId); if (active) setUnread({ userId, ...counts }); }
+      catch { /* Keep known counts and retry on focus/reconnect. */ }
+    };
+    void refresh();
+    const channel = supabase.channel(`account-unread:${userId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refresh(); }).on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, () => { void refresh(); }).subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
+    const listener = AppState.addEventListener('change', status => { if (status === 'active') void refresh(); });
+    return () => { active = false; listener.remove(); void supabase.removeChannel(channel); };
+  }, [userId, pathname]);
   useEffect(() => {
     let active = true;
     if (!userId) return;
     supabase
       .from("profiles")
-      .select("id, username, avatar_url")
+      .select("id, username, avatar_url, is_premium")
       .eq("id", userId)
       .maybeSingle()
       .then(({ data }) => {
@@ -65,7 +81,7 @@ export function AccountNavigationProvider({
   }, [userId, pathname]);
   return (
     <AccountContext.Provider
-      value={{ session, profile: profile?.id === userId ? profile : null }}
+      value={{ session, profile: profile?.id === userId ? profile : null, unread: unread.userId === userId ? unread : { notifications: 0, messages: 0 } }}
     >
       {children}
     </AccountContext.Provider>
@@ -77,6 +93,7 @@ export function useAccountNavigation() {
 }
 
 export function AccountAvatar({ size = 32 }: { size?: number }) {
+  const { t } = useLanguage();
   const { profile } = useAccountNavigation();
   const style = { width: size, height: size, borderRadius: size / 2 };
   if (profile?.avatar_url)
@@ -93,7 +110,7 @@ export function AccountAvatar({ size = 32 }: { size?: number }) {
       ]}
     >
       <Text style={{ color: "#fff", fontWeight: "700", fontSize: size * 0.45 }}>
-        {(profile?.username || "U")[0].toUpperCase()}
+        {(profile?.username || t("U"))[0].toUpperCase()}
       </Text>
     </View>
   );
@@ -126,12 +143,13 @@ export function AppHeader({
   title?: string;
   action?: ReactNode;
 }) {
+  const { t } = useLanguage();
   const router = useRouter();
   const navigation = useNavigation("/");
   const pathname = usePathname();
   const { session } = useAccountNavigation();
   const insets = useSafeAreaInsets();
-  const label = titles[pathname] || title || "OTKr";
+  const label = titles[pathname] ? t(titles[pathname]) : title || "OTKr";
   const isTabRoot = ["/", "/bottles", "/notifications", "/messages"].includes(
     pathname,
   );
@@ -141,10 +159,20 @@ export function AppHeader({
     alignItems: "center" as const,
     justifyContent: "center" as const,
   };
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack() || pathname === '/' || pathname === '/login') return false;
+      router.replace(session ? '/(drawer)/(tabs)' : '/login');
+      return true;
+    });
+    return () => listener.remove();
+  }, [router,pathname,session]);
   const backButton = (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel="返回上一页"
+      testID="navigation-back"
+      accessibilityLabel={t("返回上一页")}
       onPress={() => {
         if (router.canGoBack()) router.back();
         else router.replace(session ? "/(drawer)/(tabs)" : "/login");
@@ -157,7 +185,8 @@ export function AppHeader({
   const menuButton = (
     <TouchableOpacity
       accessibilityRole="button"
-      accessibilityLabel="打开导航菜单"
+      testID="navigation-menu"
+      accessibilityLabel={t("打开导航菜单")}
       onPress={() => navigation.dispatch(DrawerActions.openDrawer())}
       style={buttonStyle}
     >
@@ -216,7 +245,8 @@ const menuItems = [
 ] as const;
 
 export function AccountDrawerContent(props: DrawerContentComponentProps) {
-  const { session, profile } = useAccountNavigation();
+  const { t, errorText } = useLanguage();
+  const { session, profile, unread } = useAccountNavigation();
   const router = useRouter();
   const pathname = usePathname();
   const navigate = (href: Href) => {
@@ -245,14 +275,14 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
         >
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel={session ? "打开个人主页" : "登录"}
+            accessibilityLabel={t(session ? "Parity.openProfile" : "登录")}
             onPress={() => navigate(session ? "/my-profile" : "/login")}
           >
             <AccountAvatar size={56} />
           </TouchableOpacity>
           <TouchableOpacity
             accessibilityRole="button"
-            accessibilityLabel="关闭导航菜单"
+            accessibilityLabel={t("关闭导航菜单")}
             onPress={() => props.navigation.closeDrawer()}
             style={{
               width: 48,
@@ -273,14 +303,14 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
             marginTop: 12,
           }}
         >
-          {profile?.username || "欢迎来到 OTKr"}
+          {profile?.username || t("欢迎来到 OTKr")}
         </Text>
         {profile?.username && (
           <Text
             numberOfLines={1}
             style={{ color: "#a1a1aa", fontSize: 15, marginTop: 4 }}
           >
-            @{profile.username}
+            {t("@")}{profile.username}
           </Text>
         )}
       </View>
@@ -313,7 +343,7 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
               marginLeft: 20,
             }}
           >
-            {label}
+            {t(label)}{path === "/notifications" && unread.notifications > 0 ? ` (${unread.notifications})` : path === "/messages" && unread.messages > 0 ? ` (${unread.messages})` : ''}
           </Text>
         </TouchableOpacity>
       ))}
@@ -321,14 +351,14 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
         <TouchableOpacity
           accessibilityRole="button"
           onPress={() =>
-            Alert.alert("退出登录", "确定要退出当前账号吗？", [
-              { text: "取消", style: "cancel" },
+            Alert.alert(t("退出登录"), t("确定要退出当前账号吗？"), [
+              { text: t("取消"), style: "cancel" },
               {
-                text: "退出登录",
+                text: t("退出登录"),
                 style: "destructive",
                 onPress: async () => {
                   const { error } = await supabase.auth.signOut();
-                  if (error) Alert.alert("退出失败", error.message);
+                  if (error) Alert.alert(t("退出失败"), errorText(error));
                   else props.navigation.closeDrawer();
                 },
               },
@@ -344,8 +374,7 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
         >
           <LogOut size={24} color="#f43f5e" />
           <Text style={{ color: "#f43f5e", fontSize: 17, marginLeft: 20 }}>
-            退出登录
-          </Text>
+            {t("退出登录")}</Text>
         </TouchableOpacity>
       )}
     </DrawerContentScrollView>

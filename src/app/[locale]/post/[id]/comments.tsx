@@ -1,8 +1,13 @@
 "use client";
+import { useInterfaceText } from "@/hooks/use-interface-text";
+
 
 import { useTranslations } from "next-intl";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useLocale } from 'next-intl';
+import { loadCommentPage, mergeComments, type TimelineCursor } from '@otkr/api';
+import { createClient } from '@/lib/supabase/client';
 import Image from "next/image";
 import { Link } from "@/i18n/routing";
 import { Button } from "@/components/ui/button";
@@ -14,48 +19,77 @@ export function Comments({
   postId,
   initialComments,
   currentUserId,
+  initialCursor,
+  initialHasMore,
+  initialError = false,
 }: {
   postId: string;
   initialComments: CommentWithAuthor[];
   currentUserId?: string;
+  initialCursor: TimelineCursor | null;
+  initialHasMore: boolean;
+  initialError?: boolean;
 }) {
+  const ui = useInterfaceText();
+
   const t = useTranslations("Post");
   const [comments, setComments] = useState(initialComments);
   const [newComment, setNewComment] = useState("");
   const [isPending, startTransition] = useTransition();
+  const locale = useLocale();
+  const [cursor, setCursor] = useState(initialCursor);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadError, setLoadError] = useState(initialError);
+  const [actionError, setActionError] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const historyBusy = useRef(false), actionBusy = useRef(false), alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const loadMore = async () => {
+    if (historyBusy.current) return;
+    historyBusy.current = true; setLoadingMore(true); setLoadError(false);
+    try {
+      const page = await loadCommentPage(createClient(), postId, { after: cursor });
+      if (alive.current) { setComments(current => mergeComments(current, page.comments)); setCursor(page.cursor); setHasMore(page.hasMore); }
+    } catch { if (alive.current) setLoadError(true); }
+    finally { historyBusy.current = false; if (alive.current) setLoadingMore(false); }
+  };
 
   const handleAddComment = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newComment.trim() || isPending) return;
+    if (!newComment.trim() || actionBusy.current) return;
+    actionBusy.current = true; setActionError(false);
+    const draft = newComment;
 
     startTransition(async () => {
-      const result = await addComment(postId, newComment);
-      if (result?.error) {
-        alert(result.error);
-      } else if (result?.comment) {
-        setComments((current) => [...current, result.comment]);
-        setNewComment("");
-      }
+      try {
+        const result = await addComment(postId, draft);
+        if (!alive.current) return;
+        if ('error' in result) setActionError(true);
+        else if (result?.comment) { setComments(current => mergeComments(current, [result.comment])); setNewComment(current => current === draft ? '' : current); }
+      } catch { if (alive.current) setActionError(true); }
+      finally { actionBusy.current = false; }
     });
   };
 
   const handleDeleteComment = (commentId: string) => {
-    if (!confirm("Delete this comment?")) return;
+    if (actionBusy.current || !confirm(ui("Mobile.p22"))) return;
+    actionBusy.current = true; setActionError(false);
 
     startTransition(async () => {
-      const result = await deleteComment(commentId);
-      if (result?.error) {
-        alert(result.error);
-      } else {
-        setComments((current) => current.filter((comment) => comment.id !== commentId));
-      }
+      try {
+        const result = await deleteComment(commentId);
+        if (!alive.current) return;
+        if ('error' in result) setActionError(true);
+        else setComments(current => current.filter(comment => comment.id !== commentId));
+      } catch { if (alive.current) setActionError(true); }
+      finally { actionBusy.current = false; }
     });
   };
 
   return (
     <div className="space-y-6">
       <h3 className="text-lg font-bold text-foreground">
-        Comments ({comments.length})
+        {t("comments")} ({comments.length})
       </h3>
 
       <div className="space-y-4">
@@ -95,7 +129,7 @@ export function Comments({
                     dateTime={comment.created_at}
                     className="text-[10px] text-muted-foreground"
                   >
-                    {new Intl.DateTimeFormat("en-US", {
+                    {new Intl.DateTimeFormat(locale, {
                       month: "short",
                       day: "numeric",
                       year: "numeric",
@@ -108,6 +142,8 @@ export function Comments({
                 </p>
                 {isOwner && (
                   <button
+                    aria-label={t('deleteComment')}
+                    disabled={isPending}
                     onClick={() => handleDeleteComment(comment.id)}
                     className="absolute top-2 right-2 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
                   >
@@ -119,6 +155,10 @@ export function Comments({
           );
         })}
       </div>
+
+      {loadError && <p role="alert" className="text-rose-400">{ui('Mobile.p30')}</p>}
+      {(hasMore || loadError) && <Button variant="outline" onClick={() => void loadMore()} disabled={loadingMore}>{ui(loadingMore ? 'Auth.checking' : loadError ? 'Mobile.p29' : 'Feed.loadMore')}</Button>}
+      {actionError && <p role="alert" className="text-rose-400">{ui('Mobile.p31')}</p>}
 
       {currentUserId ? (
         <form onSubmit={handleAddComment} className="mt-4 flex flex-col gap-3">
@@ -132,16 +172,15 @@ export function Comments({
           />
           <div className="flex justify-end">
             <Button type="submit" disabled={isPending || !newComment.trim()}>
-              {isPending ? "Posting..." : "Post Comment"}
+              {isPending ? ui("Auth.checking") : t("postComment")}
             </Button>
           </div>
         </form>
       ) : (
         <div className="text-sm text-muted-foreground bg-muted/20 p-4 rounded-lg text-center border border-dashed border-border/50">
           <Link href="/login" className="text-rose-400 hover:underline">
-            Sign in
-          </Link>{" "}
-          to leave a comment.
+            {ui("Auth.signInBtn")}</Link>{" "}
+          {ui("Post.addComment")}
         </div>
       )}
     </div>

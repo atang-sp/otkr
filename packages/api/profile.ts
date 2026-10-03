@@ -1,7 +1,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@otkr/types';
 
-export type Client = SupabaseClient<Database>;
+// Public operations only: do not couple consumers to SDK private class members
+// (SSR and native clients can resolve through different package instances).
+export type Client = Pick<SupabaseClient<Database>, 'from' | 'rpc' | 'auth' | 'storage' | 'channel' | 'removeChannel'>;
 
 export async function getProfile(supabase: Client, userId: string) {
   const { data, error } = await supabase

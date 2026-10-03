@@ -4,15 +4,17 @@ import { useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { generateInvite } from "./actions";
+import { useInterfaceText } from '@/hooks/use-interface-text';
 
 export function GenerateInviteButton({ disabled }: { disabled: boolean }) {
+  const ui = useInterfaceText();
   const [isPending, startTransition] = useTransition();
 
   const handleGenerate = () => {
     startTransition(async () => {
       const result = await generateInvite();
       if (result?.error) {
-        alert(result.error);
+        alert(ui('Invites.failure'));
       }
     });
   };
@@ -25,7 +27,7 @@ export function GenerateInviteButton({ disabled }: { disabled: boolean }) {
       className="bg-rose-500 hover:bg-rose-600 text-white"
     >
       <Plus className="w-4 h-4 mr-1" />
-      {isPending ? "Generating..." : "Generate Code"}
+      {ui(isPending ? 'Notifications.loading' : 'Parity.generate')}
     </Button>
   );
 }

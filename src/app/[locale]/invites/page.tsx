@@ -1,3 +1,7 @@
+
+import { getInterfaceText } from "@/i18n/interface-text";
+import { MAX_UNUSED_INVITES } from "@otkr/api";
+import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import Image from "next/image";
 import { Link } from "@/i18n/routing";
@@ -21,7 +25,10 @@ function firstRelated<T>(value: T | T[] | null): T | null {
 }
 
 export default async function InvitesPage() {
+  const ui = await getInterfaceText();
+
   const supabase = await createClient();
+  const t = await getTranslations("Invites");
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -66,18 +73,15 @@ export default async function InvitesPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
           <Ticket className="w-6 h-6 text-rose-500" />
-          Invites & Bloodline
-        </h1>
+          {ui("Parity.inviteTitle")}</h1>
         <p className="text-sm text-muted-foreground mt-1 mb-4">
-          Manage your invite codes and view your community tree.
-        </p>
+          {ui("Parity.inviteDesc")}</p>
         <div className="bg-rose-500/10 border border-rose-500/20 rounded-lg p-4 mb-4">
           <h3 className="text-sm font-bold text-rose-500 mb-1 flex items-center gap-2">
             <ShieldAlert className="w-4 h-4" />
-            The Ultimate Filter: Guilt By Association
-          </h3>
+            {ui("Parity.inviteTitle")}</h3>
           <p className="text-xs text-muted-foreground leading-relaxed">
-            Invite codes are intentionally scarce. Our &quot;Guilt by Association&quot; mechanism is not a punishment, but our ultimate weapon to maintain a high-quality, safe environment free of harassment and voyeurism. The people you invite represent your taste—we only welcome genuine like-minded individuals who respect the community rules. If your invitee is banned for violations, your account will be suspended as well. Choose wisely.
+            {t("communityRule")}
           </p>
         </div>
       </div>
@@ -90,13 +94,12 @@ export default async function InvitesPage() {
               <div>
                 <h2 className="text-lg font-semibold flex items-center gap-2">
                   <Ticket className="w-5 h-5 text-muted-foreground" />
-                  Your Invite Codes
-                </h2>
+                  {ui("Parity.inviteCodes")}</h2>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Early Access constraint: You can have up to 2 unused codes at a time. Each code is precious.
+                  {t("limit",{count:MAX_UNUSED_INVITES})}
                 </p>
               </div>
-              <GenerateInviteButton disabled={unusedInvites.length >= 2} />
+              <GenerateInviteButton disabled={unusedInvites.length >= MAX_UNUSED_INVITES} />
             </div>
 
             {unusedInvites.length > 0 ? (
@@ -110,15 +113,13 @@ export default async function InvitesPage() {
                       {invite.code}
                     </code>
                     <span className="text-[10px] uppercase font-bold tracking-wider text-green-500 bg-green-500/10 px-2 py-1 rounded">
-                      Available
-                    </span>
+                      {ui("Parity.available")}</span>
                   </div>
                 ))}
               </div>
             ) : (
               <div className="text-sm text-center py-6 text-muted-foreground bg-muted/20 rounded-lg border border-dashed border-border/50">
-                No unused invite codes.
-              </div>
+                {ui("Parity.noUnused")}</div>
             )}
           </div>
         </div>
@@ -128,14 +129,12 @@ export default async function InvitesPage() {
           <div className="bg-card border border-border/50 rounded-xl p-6 shadow-sm">
             <h2 className="text-lg font-semibold flex items-center gap-2 mb-6">
               <GitMerge className="w-5 h-5 text-muted-foreground" />
-              Community Bloodline
-            </h2>
+              {ui("Parity.inviteTitle")}</h2>
 
             {/* Who invited me */}
             <div className="mb-8 relative">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                Invited By
-              </h3>
+                {ui("Invites.invitedBy")}</h3>
               {profile?.invited_by_profile ? (
                 <Link
                   href={`/profile/${profile.invited_by_profile.username}`}
@@ -162,8 +161,7 @@ export default async function InvitesPage() {
                 </Link>
               ) : (
                 <div className="text-sm text-muted-foreground p-3">
-                  You are a seed user (Genesis).
-                </div>
+                  {ui("Invites.seed")}</div>
               )}
 
               {/* Connecting line */}
@@ -186,7 +184,7 @@ export default async function InvitesPage() {
                     {profile?.username.charAt(0).toUpperCase()}
                   </div>
                 )}
-                <div className="font-bold text-foreground">You</div>
+                <div className="font-bold text-foreground">{ui("Parity.you")}</div>
               </div>
               {/* Connecting line */}
               {usedInvites.length > 0 && (
@@ -197,8 +195,7 @@ export default async function InvitesPage() {
             {/* Users I invited */}
             <div className="ml-8 relative">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-                Users You Invited
-              </h3>
+                {ui("Parity.invitedUsers")}</h3>
               {usedInvites.length > 0 ? (
                 <div className="space-y-2 relative">
                   {/* Vertical line connecting children */}
@@ -233,16 +230,14 @@ export default async function InvitesPage() {
                         </Link>
                       ) : (
                         <div className="text-sm text-muted-foreground p-2">
-                          Unknown User
-                        </div>
+                          {ui("Notifications.someone")}</div>
                       )}
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="text-sm text-muted-foreground p-3 border border-dashed border-border/50 rounded-lg">
-                  You haven&apos;t invited anyone yet.
-                </div>
+                  {ui("Parity.noInvited")}</div>
               )}
             </div>
           </div>

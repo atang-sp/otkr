@@ -1,3 +1,5 @@
+
+import { getInterfaceText } from "@/i18n/interface-text";
 import { notFound } from "next/navigation";
 import { redirect } from "next/navigation";
 import Image from "next/image";
@@ -5,11 +7,12 @@ import { Link } from "@/i18n/routing";
 import { createClient } from "@/lib/supabase/server";
 import { PostActions } from "./post-actions";
 import { Comments } from "./comments";
-import type { CommentWithAuthor, PostWithAuthor } from "@otkr/types";
+import type { PostWithAuthor } from "@otkr/types";
 import { getTranslations } from "next-intl/server";
+import { PostContentGate } from "@/components/post-content-gate";
 import { SensitivePostImage } from "./sensitive-image";
 import { TrailRenderer } from "@/components/trail-renderer";
-import { getSensitiveTag } from "@/lib/content-warning";
+import { presentPosts, loadCommentPage } from "@otkr/api";
 import { Lock, Users, UserCheck, BookOpen } from "lucide-react";
 import { MarkdownContent } from "@/components/markdown-content";
 
@@ -20,6 +23,8 @@ interface PostPageProps {
 }
 
 export default async function PostPage({ params }: PostPageProps) {
+  const ui = await getInterfaceText();
+
   const { id } = await params;
   const supabase = await createClient();
   const {
@@ -29,7 +34,7 @@ export default async function PostPage({ params }: PostPageProps) {
     redirect(`/login?redirect=${encodeURIComponent(`/post/${id}`)}`);
   }
 
-  const { data: rawPost } = await supabase
+  const { data: rawPost, error: postError } = await supabase
     .from("posts")
     .select(
       `
@@ -41,47 +46,18 @@ export default async function PostPage({ params }: PostPageProps) {
     .eq("id", id)
     .maybeSingle();
 
+  if (postError) throw new Error('Could not load this post.');
   if (!rawPost) {
     notFound();
   }
 
-  const { data: rawComments } = await supabase
-    .from("comments")
-    .select(
-      `
-      *,
-      profiles:author_id (username, avatar_url)
-    `
-    )
-    .eq("post_id", id)
-    .order("created_at", { ascending: true });
+  const commentPage = await loadCommentPage(supabase, id)
+    .then(page => ({ ...page, loadError: false }))
+    .catch(() => ({ comments: [], cursor: null, hasMore: false, loadError: true }));
 
-  const post = rawPost as unknown as PostWithAuthor;
-
-  if (post.trail_ids && post.trail_ids.length > 0) {
-    const { data: trails } = await supabase
-      .from("posts")
-      .select("*, profiles:author_id (username, avatar_url)")
-      .in("id", post.trail_ids);
-      
-    if (trails) {
-      const trailMap = new Map(trails.map(t => [t.id, t]));
-      post.trail_posts = post.trail_ids.map(id => trailMap.get(id)).filter(Boolean);
-    }
-  }
-
-  const comments = (rawComments || []) as unknown as CommentWithAuthor[];
-  const isOwner = user?.id === post.author_id;
-
-  let currentUserMutedTags: string[] = [];
-  if (user) {
-    const { data: tagPrefs } = await supabase
-      .from("user_tag_prefs")
-      .select("tag, action")
-      .eq("user_id", user.id);
-    // If it's blurred or muted, we blur it on direct link access
-    currentUserMutedTags = tagPrefs?.map(p => p.tag) || [];
-  }
+  const [post] = await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], user.id);
+  const comments = commentPage.comments;
+  const isOwner = user.id === post.author_id;
 
   let canViewHighResolution = false;
   if (user) {
@@ -123,7 +99,7 @@ export default async function PostPage({ params }: PostPageProps) {
   if (!displayImageUrl) {
     // Focused reading layout for text-only posts & long-form articles
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+      <PostContentGate key={post.id} post={post}><div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 md:py-10">
         <div className="flex flex-col gap-6">
           {/* Asks (if any) */}
           {post.answered_asks && post.answered_asks.length > 0 && (
@@ -132,9 +108,9 @@ export default async function PostPage({ params }: PostPageProps) {
                 <div key={ask.id} className="bg-muted/40 border border-border/60 rounded-2xl p-5">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
                     <span className="font-bold text-foreground">
-                      {ask.is_anonymous ? "Anonymous" : "User"}
+                      {ui(ask.is_anonymous ? 'Chat.anonymous' : 'Notifications.someone')}
                     </span>
-                    <span>asked:</span>
+                    <span>{ui("Parity.asked")}</span>
                   </div>
                   <p className="text-[15px] leading-relaxed">{ask.content}</p>
                 </div>
@@ -167,9 +143,9 @@ export default async function PostPage({ params }: PostPageProps) {
                 </div>
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
                   {publishDate}
-                  {post.visibility === "private" && <span title="Private"><Lock size={12} className="text-muted-foreground" /></span>}
-                  {post.visibility === "followers_only" && <span title="Followers Only"><Users size={12} className="text-muted-foreground" /></span>}
-                  {post.visibility === "mutuals_only" && <span title="Mutuals Only"><UserCheck size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "private" && <span title={ui("Mobile.p5")}><Lock size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "followers_only" && <span title={ui("Profile.followers")}><Users size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "mutuals_only" && <span title={ui("Mobile.p6")}><UserCheck size={12} className="text-muted-foreground" /></span>}
                 </div>
               </div>
             </Link>
@@ -239,17 +215,21 @@ export default async function PostPage({ params }: PostPageProps) {
 
           {/* Comments */}
           <Comments
+            key={post.id}
             postId={post.id}
             initialComments={comments}
+            initialCursor={commentPage.cursor}
+            initialHasMore={commentPage.hasMore}
+            initialError={commentPage.loadError}
             currentUserId={user?.id}
           />
         </div>
-      </div>
+      </div></PostContentGate>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+    <PostContentGate key={post.id} post={post}><div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
       <div className="flex flex-col lg:flex-row gap-8 items-start">
         {/* Image Section - Takes up more space */}
         <div className="w-full lg:w-2/3 bg-stone-950 rounded-2xl overflow-hidden shadow-xl border border-border/20 flex items-center justify-center">
@@ -258,8 +238,8 @@ export default async function PostPage({ params }: PostPageProps) {
             alt={post.title || post.caption || "Post Image"}
             width={post.width || 1200}
             height={post.height || 1600}
-            isNsfw={post.is_nsfw || getSensitiveTag(post.tags, currentUserMutedTags) !== null}
-            sensitiveTag={getSensitiveTag(post.tags, currentUserMutedTags)}
+            isNsfw={false}
+            sensitiveTag={null}
           />
         </div>
 
@@ -272,9 +252,9 @@ export default async function PostPage({ params }: PostPageProps) {
                 <div key={ask.id} className="bg-muted/40 border border-border/60 rounded-2xl p-5">
                   <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
                     <span className="font-bold text-foreground">
-                      {ask.is_anonymous ? "Anonymous" : "User"}
+                      {ui(ask.is_anonymous ? 'Chat.anonymous' : 'Notifications.someone')}
                     </span>
-                    <span>asked:</span>
+                    <span>{ui("Parity.asked")}</span>
                   </div>
                   <p className="text-[15px] leading-relaxed">{ask.content}</p>
                 </div>
@@ -305,9 +285,9 @@ export default async function PostPage({ params }: PostPageProps) {
                 </div>
                 <div className="text-xs text-muted-foreground flex items-center gap-1">
                   {publishDate}
-                  {post.visibility === "private" && <span title="Private"><Lock size={12} className="text-muted-foreground" /></span>}
-                  {post.visibility === "followers_only" && <span title="Followers Only"><Users size={12} className="text-muted-foreground" /></span>}
-                  {post.visibility === "mutuals_only" && <span title="Mutuals Only"><UserCheck size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "private" && <span title={ui("Mobile.p5")}><Lock size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "followers_only" && <span title={ui("Profile.followers")}><Users size={12} className="text-muted-foreground" /></span>}
+                  {post.visibility === "mutuals_only" && <span title={ui("Mobile.p6")}><UserCheck size={12} className="text-muted-foreground" /></span>}
                 </div>
               </div>
             </Link>
@@ -372,12 +352,16 @@ export default async function PostPage({ params }: PostPageProps) {
           <hr className="border-border/40" />
 
           <Comments
+            key={post.id}
             postId={post.id}
             initialComments={comments}
+            initialCursor={commentPage.cursor}
+            initialHasMore={commentPage.hasMore}
+            initialError={commentPage.loadError}
             currentUserId={user?.id}
           />
         </div>
       </div>
-    </div>
+    </div></PostContentGate>
   );
 }

@@ -1,5 +1,8 @@
 import sharp from "sharp";
 import { deleteStoredImageUrls, getImageStorage } from "@/lib/storage";
+import { uploadImageVariants } from "./image-upload";
+import { encodePostImage } from "./image-encoding";
+import type { Client } from '@otkr/api';
 
 const MAX_INPUT_PIXELS = 40_000_000;
 
@@ -14,71 +17,20 @@ export interface ProcessedImages {
 export async function processAndUploadImage(
   userId: string,
   buffer: Buffer,
-  username?: string
+  username?: string,
+  client?: Client
 ): Promise<ProcessedImages> {
-  const rawMetadata = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
-  if (!rawMetadata.width || !rawMetadata.height) {
-    throw new Error("Could not parse image dimensions.");
-  }
-
-  const orientation = rawMetadata.orientation || 1;
-  const isRotated = orientation >= 5;
-  const width = isRotated ? rawMetadata.height : rawMetadata.width;
-  const height = isRotated ? rawMetadata.width : rawMetadata.height;
-
-  // Auto-rotate the image to its upright orientation before any further processing
-  let image = sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
-
-  if (username) {
-    // Use the post-rotation dimensions (width/height already account for EXIF orientation swap)
-    // so the watermark SVG is never larger than the rotated base image.
-    const S = Math.min(width, height);
-    const fontSize = Math.max(16, Math.floor(S * 0.03));
-    const svgWatermark = `
-      <svg width="${S}" height="${S}">
-        <text x="20" y="${S - 20}" font-family="sans-serif" font-weight="bold" font-size="${fontSize}px" fill="rgba(255, 255, 255, 0.6)" stroke="rgba(0, 0, 0, 0.6)" stroke-width="2">@${username}</text>
-      </svg>
-    `;
-    image = image.composite([{ input: Buffer.from(svgWatermark), gravity: 'southwest', blend: 'over' }]);
-  }
-
-  const [highResBuffer, lowResBuffer] = await Promise.all([
-    image.clone().resize({ width: 1920, withoutEnlargement: true })
-      .webp({ quality: 85, effort: 4 }).toBuffer(),
-    image.clone().resize({ width: 800, withoutEnlargement: true })
-      .webp({ quality: 60, effort: 4 }).toBuffer(),
-  ]);
-  const highResMeta = await sharp(highResBuffer).metadata();
-  if (!highResMeta.width || !highResMeta.height) {
-    throw new Error("Could not determine processed image dimensions.");
-  }
-
-  const storage = await getImageStorage();
-  // The first path segment is the owner ID required by Supabase Storage RLS.
-  const highResKey = `${userId}/posts/${crypto.randomUUID()}-hd.webp`;
-  const lowResKey = `${userId}/posts/${crypto.randomUUID()}-sd.webp`;
-  try {
-    const [originalUrl, compressedUrl] = await Promise.all([
-      storage.upload(highResKey, highResBuffer),
-      storage.upload(lowResKey, lowResBuffer),
-    ]);
-    return {
-      originalUrl,
-      compressedUrl,
-      width: highResMeta.width,
-      height: highResMeta.height,
-    };
-  } catch (error) {
-    // A parallel upload may have succeeded.
-    await storage.deleteKeys([highResKey, lowResKey]).catch(() => undefined);
-    throw error;
-  }
+  const { highResBuffer, lowResBuffer, width, height } = await encodePostImage(buffer, username);
+  const storage = await getImageStorage(client, 'post');
+  const urls = await uploadImageVariants(storage, userId, highResBuffer, lowResBuffer);
+  return { ...urls, width, height };
 }
 
 /** Upload one square avatar instead of creating an unused HD copy. */
 export async function processAndUploadAvatar(
   userId: string,
-  buffer: Buffer
+  buffer: Buffer,
+  client?: Client
 ): Promise<string> {
   const avatarBuffer = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
@@ -86,14 +38,21 @@ export async function processAndUploadAvatar(
     .webp({ quality: 80, effort: 4 })
     .toBuffer();
 
-  const storage = await getImageStorage();
+  const storage = await getImageStorage(client);
   const key = `${userId}/avatars/${Date.now()}-${crypto.randomUUID()}.webp`;
-  return storage.upload(key, avatarBuffer);
+  try {
+    return await storage.upload(key, avatarBuffer);
+  } catch (error) {
+    await storage.deleteKeys([key]).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Delete only URLs recognized by a configured storage provider. */
 export async function deleteStoredImages(
-  urls: Array<string | null | undefined>
+  urls: Array<string | null | undefined>,
+  client?: Client,
+  ownerId?: string
 ): Promise<void> {
-  await deleteStoredImageUrls(urls);
+  await deleteStoredImageUrls(urls, client, ownerId);
 }

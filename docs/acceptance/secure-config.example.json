@@ -1,0 +1,11 @@
+{
+  "supabaseUrl": "https://YOUR-ACCEPTANCE-PROJECT.supabase.co",
+  "anonKey": "CONFIGURE_LOCALLY_WITH_THE_EXISTING_PUBLIC_KEY",
+  "apiOrigin": "https://YOUR-APP-ACCEPTANCE-HOST",
+  "allowTestWrites": false,
+  "writeScope": "new-synthetic-posts-only",
+  "accounts": [
+    { "userId": "AUTHORIZED-TEST-ACCOUNT-A-ID", "sessionPath": "/secure/otkr/account-a-session.json", "authorizedForAcceptance": true },
+    { "userId": "AUTHORIZED-TEST-ACCOUNT-B-ID", "sessionPath": "/secure/otkr/account-b-session.json", "authorizedForAcceptance": true }
+  ]
+}

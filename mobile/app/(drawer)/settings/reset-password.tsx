@@ -1,31 +1,33 @@
+import { useLanguage } from '../../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, ActivityIndicator, Alert } from 'react-native';
+import { validatePasswordChange } from '@otkr/api';
 import { useState } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { useRouter } from 'expo-router';
 
 export default function ResetPasswordScreen() {
+  const { t } = useLanguage();
   const [password, setPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
   const [saving, setSaving] = useState(false);
   const headerHeight = useHeaderHeight();
   const router = useRouter();
 
   const handleUpdatePassword = async () => {
-    if (!password || password.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters');
-      return;
-    }
+    if (saving) return;
+    try { validatePasswordChange(password,confirmation); }
+    catch { Alert.alert(t('Error'),t(password.length < 8 ? 'Mobile.passwordMin' : 'Mobile.passwordMismatch')); return; }
     setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password });
-    
-    setSaving(false);
-    if (error) {
-      Alert.alert('Error', error.message);
-    } else {
-      Alert.alert('Success', 'Password updated successfully!', [
-        { text: 'OK', onPress: () => router.back() }
-      ]);
-    }
+    try {
+      const {error}=await supabase.auth.updateUser({password});
+      if (error) throw error;
+      const result=await supabase.auth.signOut();
+      if (result.error) { Alert.alert(t('Error'),t('Mobile.passwordSignOutError')); return; }
+      setPassword(''); setConfirmation('');
+      router.dismissAll(); router.replace('/login');
+    } catch { Alert.alert(t('Error'),t('Mobile.p31')); }
+    finally { setSaving(false); }
   };
 
   return (
@@ -33,24 +35,26 @@ export default function ResetPasswordScreen() {
 
       <View className="p-4">
         <Text className="text-muted-foreground mb-4 text-center">
-          Enter your new password below. You will be logged out of other devices.
-        </Text>
+          {t('Mobile.passwordInstructions')}</Text>
 
         <TextInput
           className="bg-card text-foreground px-4 py-3 rounded-lg border border-border mb-6 text-lg"
-          placeholder="New Password"
+          placeholder={t("New Password")}
           placeholderTextColor="#6b7280"
           secureTextEntry
+          autoCapitalize="none"
+          editable={!saving}
           value={password}
           onChangeText={setPassword}
         />
 
+        <TextInput className="bg-card text-foreground px-4 py-3 rounded-lg border border-border mb-6 text-lg" placeholder={t('Mobile.confirmPassword')} placeholderTextColor="#6b7280" secureTextEntry autoCapitalize="none" editable={!saving} value={confirmation} onChangeText={setConfirmation} />
         <TouchableOpacity 
           className="bg-rose-500 py-4 rounded-full items-center"
           onPress={handleUpdatePassword}
           disabled={saving}
         >
-          {saving ? <ActivityIndicator color="white" /> : <Text className="text-foreground font-bold text-lg">Update Password</Text>}
+          {saving ? <ActivityIndicator color="white" /> : <Text className="text-foreground font-bold text-lg">{t("Update Password")}</Text>}
         </TouchableOpacity>
       </View>
     </KeyboardAvoidingView>

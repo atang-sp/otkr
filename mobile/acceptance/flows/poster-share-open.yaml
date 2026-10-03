@@ -1,0 +1,13 @@
+appId: com.otkr.app
+name: Native poster sharing handoff
+---
+- launchApp:
+    clearState: false
+- openLink: otkr://bottles/mine
+- scrollUntilVisible:
+    element:
+      id: bottle-poster-share
+    direction: DOWN
+- tapOn:
+    id: bottle-poster-share
+- takeScreenshot: poster-share-sheet

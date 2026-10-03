@@ -1,5 +1,9 @@
 "use client";
+import { useInterfaceText } from "@/hooks/use-interface-text";
 
+
+import { useLocale } from "next-intl";
+import { translate, type Locale } from "@otkr/i18n";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -40,6 +44,7 @@ function SortableSectionItem({
   removeSection,
   moveSection,
   totalLength,
+  disabled,
 }: {
   section: BottleBuilderSection;
   index: number;
@@ -47,7 +52,13 @@ function SortableSectionItem({
   removeSection: (index: number) => void;
   moveSection: (index: number, direction: "up" | "down") => void;
   totalLength: number;
+  disabled: boolean;
 }) {
+  const ui = useInterfaceText();
+
+  const locale = useLocale() as Locale;
+  const t = (key: string) => translate(locale, key);
+  const [labelText, setLabelText] = useState(section.labels.join(", "));
   const {
     attributes,
     listeners,
@@ -55,7 +66,7 @@ function SortableSectionItem({
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: section.id });
+  } = useSortable({ id: section.id, disabled });
 
   const style = {
     transform: CSS.Transform.toString(transform),
@@ -76,38 +87,42 @@ function SortableSectionItem({
         <div {...attributes} {...listeners} className="cursor-grab mr-2 px-2 text-zinc-400 hover:text-zinc-600">
           ☰
         </div>
-        <Button size="sm" variant="ghost" onClick={() => moveSection(index, "up")} disabled={index === 0}>
+        <Button size="sm" variant="ghost" aria-label={t('Mobile.p48')} onClick={() => moveSection(index, "up")} disabled={disabled || index === 0}>
           ↑
         </Button>
-        <Button size="sm" variant="ghost" onClick={() => moveSection(index, "down")} disabled={index === totalLength - 1}>
+        <Button size="sm" variant="ghost" aria-label={t('Parity.moveDown')} onClick={() => moveSection(index, "down")} disabled={disabled || index === totalLength - 1}>
           ↓
         </Button>
-        <Button size="sm" variant="destructive" onClick={() => removeSection(index)}>
+        <Button size="sm" variant="destructive" aria-label={t('Mobile.p47')} disabled={disabled} onClick={() => removeSection(index)}>
           ✕
         </Button>
       </div>
 
       <div className="space-y-4 pr-32">
         <div>
-          <Label>Section Name</Label>
+          <Label>{t("Mobile.p44")}</Label>
           <Input
+            data-testid={`template-section-${index}`}
+            maxLength={100}
+            disabled={disabled}
             value={section.section_name}
             onChange={(e) => updateSection(index, { section_name: e.target.value })}
-            placeholder="e.g. Tools, Roles, Feelings"
+            placeholder={ui("Mobile.p44")}
             className="mt-1"
           />
         </div>
 
         <div>
-          <Label>Bottles (Labels, comma separated)</Label>
+          <Label>{t("Mobile.p45")}</Label>
           <Input
-            value={section.labels.join(", ")}
-            onChange={(e) =>
-              updateSection(index, {
-                labels: e.target.value.split(",").map((s) => s.trim()).filter(Boolean),
-              })
-            }
-            placeholder="e.g. Hand, Paddle, Cane"
+            data-testid={`template-labels-${index}`}
+            disabled={disabled}
+            value={labelText}
+            onChange={(e) => {
+              setLabelText(e.target.value);
+              updateSection(index, { labels: e.target.value.split(/[,，]/).map(value => value.trim()).filter(Boolean) });
+            }}
+            placeholder={ui("Mobile.p45")}
             className="mt-1"
           />
         </div>
@@ -117,12 +132,14 @@ function SortableSectionItem({
 }
 
 export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: BottleBuilderProps) {
+  const locale = useLocale() as Locale;
+  const t = (key: string) => translate(locale, key);
   const [schema, setSchema] = useState<BottleBuilderSection[]>(
     initialSchema.map((sec, idx) => ({
       ...sec,
       id: sec.id || `section_init_${idx}`,
-      section_name: sec.section_name || (sec as any).label || `Section ${idx + 1}`,
-      labels: sec.labels || (sec as any).options || [],
+      section_name: sec.section_name || '',
+      labels: sec.labels || [],
     }))
   );
 
@@ -136,8 +153,8 @@ export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: 
   const addSection = () => {
     const newSection: BottleBuilderSection = {
       id: `section_${Date.now()}`,
-      section_name: `New Section`,
-      labels: ["Bottle 1", "Bottle 2"],
+      section_name: "",
+      labels: [],
     };
     setSchema([...schema, newSection]);
   };
@@ -180,8 +197,8 @@ export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: 
   return (
     <div className="space-y-6 max-w-2xl mx-auto p-4">
       <div className="flex justify-end">
-        <Button onClick={addSection} variant="outline" type="button">
-          + Add Section
+        <Button onClick={addSection} disabled={isSaving} variant="outline" type="button">
+          {t("Mobile.p46")}
         </Button>
       </div>
 
@@ -197,6 +214,7 @@ export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: 
                 removeSection={removeSection}
                 moveSection={moveSection}
                 totalLength={schema.length}
+                disabled={isSaving}
               />
             ))}
           </div>
@@ -206,7 +224,7 @@ export function BottleBuilder({ initialSchema = [], onSave, isSaving = false }: 
       {schema.length > 0 && (
         <div className="pt-4 border-t">
           <Button onClick={() => onSave(schema)} disabled={isSaving} className="w-full">
-            {isSaving ? "Saving..." : "Save Template"}
+            {isSaving ? t("Profile.saving") : t("Mobile.p41")}
           </Button>
         </div>
       )}
