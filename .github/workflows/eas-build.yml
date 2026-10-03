@@ -47,4 +47,4 @@ jobs:
         working-directory: ./mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-        run: bunx eas-cli build --platform android --profile preview --non-interactive
+        run: bunx eas-cli build --platform android --profile preview --non-interactive --no-wait
