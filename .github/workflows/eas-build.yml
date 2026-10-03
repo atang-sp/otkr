@@ -1,15 +1,6 @@
 name: EAS Android Preview Build
 
 on:
-  push:
-    branches:
-      - master
-    paths:
-      - 'mobile/**'
-      - 'packages/**'
-      - 'package.json'
-      - 'bun.lock'
-      - '.github/workflows/eas-build.yml'
   workflow_dispatch:
 
 jobs:
