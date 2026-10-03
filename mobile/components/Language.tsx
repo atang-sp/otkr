@@ -18,10 +18,17 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const t = useCallback((key: string, values?: Record<string, string | number>) => translate(locale, key, values), [locale]);
   const errorText = useCallback((error: unknown) => translateError(locale, error), [locale]);
   const setLocale = async (value: Locale) => {
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
-    if (authError) throw new Error(translate(locale, 'Settings.languageSaveError'));
-    if (user) { await saveUserSettings(supabase, user.id, { locale: value }); if (!await refresh()) throw new Error(translate(locale, 'Settings.languageSaveError')); }
-    await AsyncStorage.setItem('otkr.locale', value); setLocal(value);
+    await AsyncStorage.setItem('otkr.locale', value);
+    setLocal(value);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session?.user) {
+      try {
+        await saveUserSettings(supabase, session.user.id, { locale: value });
+        await refresh();
+      } catch {
+        // Fallback to local only if sync fails
+      }
+    }
   };
   return <Context.Provider value={{ locale, t, errorText, setLocale }}>{error && <TouchableOpacity accessibilityRole="button" onPress={() => void refresh()} className="p-3 bg-card"><Text className="text-red-400">{translate(locale, "Loading failed. Please retry.")}</Text></TouchableOpacity>}{children}</Context.Provider>;
 }
