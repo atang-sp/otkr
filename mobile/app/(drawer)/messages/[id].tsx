@@ -59,7 +59,7 @@ function ChatConversation({ id }: { id: string }) {
       currentUser.current = auth.user.id;
       setUserId(auth.user.id);
       const { data: conv, error: convError } = await supabase.from('conversations')
-        .select('participant1_id, participant2_id, participant1:participant1_id(username), participant2:participant2_id(username)').eq('id', id).single();
+        .select('participant1_id, participant2_id, participant1:profiles!conversations_participant1_id_fkey(username), participant2:profiles!conversations_participant2_id_fkey(username)').eq('id', id).single();
       if (convError || !conv) throw new Error('Conversation unavailable');
       if (!valid(epoch)) return;
       setOtherUsername((conv.participant1_id === auth.user.id ? conv.participant2 : conv.participant1)?.username || null);

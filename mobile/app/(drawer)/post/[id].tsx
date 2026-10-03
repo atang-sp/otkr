@@ -39,7 +39,7 @@ function PostDetail({ id }: { id: string }) {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError && authError.name !== 'AuthSessionMissingError') throw authError;
       const { data: rawPost, error } = await supabase.from('posts')
-        .select('*, profiles:author_id(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id)').eq('id', id).maybeSingle();
+        .select('*, profiles(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id)').eq('id', id).maybeSingle();
       if (error) throw error;
       const displayed = rawPost ? (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], user?.id ?? ''))[0] : null;
       if (epoch.current !== ticket) return;

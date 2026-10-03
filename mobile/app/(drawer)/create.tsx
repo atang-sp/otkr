@@ -61,7 +61,7 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       }
       if (parent_post_id) {
         const { data: { user } } = await supabase.auth.getUser();
-        const { data, error } = await supabase.from('posts').select('*, profiles:author_id(username,avatar_url)').eq('id', parent_post_id).single();
+        const { data, error } = await supabase.from('posts').select('*, profiles(username,avatar_url)').eq('id', parent_post_id).single();
         if (!user || error || !data) throw new Error(t('Mobile.sourceUnavailable'));
         const [post] = await presentPosts(supabase, [data], user.id);
         if (!post || post.source_unavailable) throw new Error(t('Mobile.sourceUnavailable'));
