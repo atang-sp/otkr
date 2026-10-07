@@ -31,9 +31,9 @@ try {
   const digest=createHash('sha256').update(readFileSync(apk)).digest('hex');
   if (digest.toLowerCase()!==config.expectedApkSha256.toLowerCase()) throw new Error('Installed APK does not match the approved artifact.');
   report.apk={masterCommit:config.expectedMasterCommit,sha256:digest,identity:'matched'};
-  command(config.maestroPath || 'maestro',['--version']);
   if (process.argv.includes('--run')) {
     if (config.existingSessionAuthorized!==true) throw new Error('Log the authorized test account into the installed app before running flows.');
+    command(config.maestroPath || 'maestro',['--version']);
     for (const flow of ['keyboard-back','image-picker-open','poster-share-open']) {
       const result=spawnSync(config.maestroPath || 'maestro',['--device',config.serial,'test','--test-output-dir',output+'/'+flow,resolve('mobile/acceptance/flows/'+flow+'.yaml')],{encoding:'utf8',timeout:180000});
       writeFileSync(output+'/'+flow+'.log',(result.stdout || '')+(result.stderr || ''),{mode:0o600});

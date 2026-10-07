@@ -11,6 +11,8 @@
     "test:db": "bun scripts/test-parity-db.mjs",
     "dev": "next dev",
     "build": "next build",
+    "build:android:local": "bash scripts/build-android-apk.sh",
+    "acceptance:real": "bun scripts/acceptance/run.mjs",
     "db:status": "node scripts/db-migrate.mjs status",
     "db:apply": "node scripts/db-migrate.mjs apply",
     "start": "next start",

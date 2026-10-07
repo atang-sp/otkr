@@ -2,23 +2,36 @@
 
 续接 goal：`01a1001d-2c10-7bf0-b6f0-51a716f2378d`；原 goal：`01a0ff8b-dcbf-7ac3-9a6c-d865065346d1`。两者均未被宣称完成。本次代码不正式发版。
 
+2026-10-04 接手范围：用户已授权新建两个专用账号及其测试数据、双向互通与权限测试和归属核对清理；账号保留供手机验收。用户进一步明确测试邮箱可以是虚构邮箱，已在本机私有账号凭据清单准备 A/B 的唯一标记与随机强密码，不再要求受控邮箱。Android 真机由用户验收，本次不要求 USB、设备配置或 Maestro，也不将缺少设备列为阻塞。正常注册仍须合法邀请码；虚构邮箱账号需通过获授权管理能力确认，不更改全局邀请制、邮箱确认、触发器或 RLS。管理配置通过本机私有路径提供，聊天中只传路径。
+
+本次证据目录：`build/android/acceptance/handoff-20261004/`。线上状态、本地接口修复验证和账号预检分别记录；只读预检失败时不执行业务写入，不将 API / RLS 探针称为真实 Web / 原生 App UI 验收。
+
+当前执行结果（凭据补齐后）：A/B 均已通过管理建号、邀请码核销、普通密码登录与 profile 校验；`account-credentials.json`、`accounts.json` 和两个普通会话均保存在 `/home/atang/.config/otkr/acceptance/`。仅账号/场景准备及归属核对清理使用管理能力，业务断言全部使用普通会话。必要 schema/RPC 完整预检失败；通过单独表级只读检查后，另以明确授权的 `new-dedicated-accounts-only` 范围测试已有 schema 支持的数据行为，不绕过缺失 RPC 为当前应用写入兜底。
+
+目标环境有 11 个待应用迁移，当前发布/回答/私信 RPC、模板归档、完整资料列权限及偏好设置存在缺失。数据层已验证双向公开/私有读取、点赞取消、评论、关注范围、直接消息未读/已读、公开瓶子互读和仅 bio 的跨会话同步；同时复现私有帖评论、拉黑后资料/会话/关注/提问及关闭匿名后仍可提问的权限缺口。两个隔离 Web 上下文已验证密码登录、自己的资料页、私信历史及私有帖不显示；公开帖卡在内容偏好加载，当前 UI 发消息失败。未验证原生 App UI。
+
+已清理 37 个归属已核对的测试对象（含新账号自动产生的破冰问题），恢复双方资料/关系，并关闭写入探针。账号和已核销注册邀请记录保留。仅本地修复并验证登录页面未就绪时的 GET 表单风险：改用 POST 并等待 hydration 后允许提交；本次初期两账号密码已轮换并重新保存普通会话。模板/bottles 状态码修复仍仅本地 21/21 通过。完整迁移隔离 SQL 回归、TypeScript 与相关 lint 已通过。所有生产 schema、RLS、触发器、部署均未修改；详见证据报告。
+
 ## 环境准备与安全输入
 
 1. 明确获授权的验收 Supabase 项目及 Web / API origin，先审阅 [迁移说明](../../supabase/PARITY_MIGRATIONS.md)。隔离 SQL 回归不能替代目标项目的实际迁移；未经授权不运行生产迁移或历史媒体迁移。
 2. API 与两端使用同一个项目，原生 EXPO_PUBLIC_API_URL 指向该 API origin，禁止 placeholder。Auth redirect allowlist 包含 Web 密码恢复 / OAuth 回调及 `otkr://auth/callback`。恢复、退出和错误重试都要实际操作。
 3. 两个获授权账号 A / B 的会话只保存在本机私有文件，不在聊天、日志、截图或 Git 中传递。复制示例到安全目录后本地配置账号 ID / 会话路径及既有公开客户端配置；配置、会话文件均为 0600，目录 0700。默认不开启写入。过期会话由获授权登录流程刷新，脚本不会请求密码。
-4. 代码合入 master 后才允许 EAS 构建可验收 APK；记录 EAS artifact URL、构建 ID、master commit、APK SHA-256。当前改动未提交，当前没有包含这些改动的合规 APK。Android JS / Hermes 导出无法替代 APK 或真机验收。
-5. 安全设备配置记录单一获授权 adb serial、确认物理设备、已安装包 `com.otkr.app`、会话授权、APK digest 与 master commit。脚本只连接指定设备；检查已安装 base.apk 与批准 artifact 的哈希一致，并检查 commit 属于 master。
+4. 核对批准 APK 的来源 master commit、API origin、Supabase 项目和 SHA-256。现有 `build/android/OTKr-0.13.4-local-b5d9776c.apk` 来自 master `b5d9776c`，本地接口状态码修复尚未部署。Android JS / Hermes 导出无法替代 APK 或真机验收。本次不发布或部署。
+5. 本次使用 `--skip-android`，报告写明“Android 真机由用户验收”。仅在其他明确授权设备自动化的任务中使用下列 Android 脚本和私有设备配置。
 
 命令均从仓库根目录运行。配置路径通过本地环境变量传入，不把内容打印出来：
 
 ```sh
+rtk proxy bun scripts/acceptance/run.mjs --skip-android
 rtk proxy bun scripts/acceptance/real-data-preflight.mjs
 # 只有配置明确开启 allowTestWrites 和 new-synthetic-posts-only 才会写入：
 rtk proxy bun scripts/acceptance/bidirectional-data.mjs
 rtk proxy bun scripts/acceptance/android-physical.mjs
 rtk proxy bun scripts/acceptance/android-physical.mjs --run
 ```
+
+`--skip-android` 不读取设备配置，不执行设备预检；与 `--physical-flows` 互斥。已验证该参数的实际执行报告，以及缺少两账号身份时写入阶段保持关闭。现有 `--write-probe` 仍只允许 `allowTestWrites=true` 且 `writeScope=new-synthetic-posts-only`；评论、关系、私信等扩展测试必须另外明确范围与清理归属，不能移除写入保护。
 
 环境变量：`OTKR_ACCEPTANCE_CONFIG`、`OTKR_ANDROID_CONFIG`，可分别指定 `OTKR_ACCEPTANCE_OUTPUT` / `OTKR_ANDROID_OUTPUT`。默认报告位于 `/tmp/otkr-real-acceptance` 与 `/tmp/otkr-android-acceptance`，报告不包含 cookie、bearer 或 refresh token。报告和设备截图仍保留在私有目录。
 
@@ -52,4 +65,4 @@ Android runner 的三份 Maestro flow 只覆盖片段。flow-passed 不能自动
 - 海报保存后在相册打开生成文件，系统分享 chooser 取消与接收端实际收取；图片质量 / 内容需核对。
 - 发布 / 阅读 / 权限 / 拉黑 / 偏好 / 资料 / 问答 / 私信 / 通知 / 瓶子 / 删除的全部核心流程，前后台和网络切换。
 
-证据不足的项目记“未执行”或“失败”，填写具体原因。全部必做项完成后才允许更新总目标为 complete。本次没有真实安全会话或设备连接，三个脚本返回 78 / blocked，无真实写入、真实双端 UI、真机或 APK 构建结果。
+证据不足的项目记“未执行”或“失败”，填写具体原因。完整真实双端验收需对应证据；本次 Android 真机为用户独立验收项。接手初期因 UUID/会话为空未执行业务写入的记录是历史阶段，当前真实两账号结果见上方及证据目录。线上匿名边界仍为 13/21，8 项状态码不符，21 项均拒绝访问；这只描述匿名边界，不否定本次普通会话已复现的权限缺口。本地修复未部署。

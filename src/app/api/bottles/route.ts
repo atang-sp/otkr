@@ -8,5 +8,5 @@ export async function POST(req: Request) {
     if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
     const body = await req.json();
     return NextResponse.json(await saveUserBottle(client, user.id, body.templateId, body.answers, body.color ?? '#FF69B4'));
-  } catch (error) { const result = failure(error); return NextResponse.json(result, { status: result.code === 'unauthorized' ? 401 : 400 }); }
+  } catch (error) { const result = failure(error); return NextResponse.json(result, { status: result.code === 'unauthorized' ? 401 : result.code === 'forbidden' ? 403 : 400 }); }
 }

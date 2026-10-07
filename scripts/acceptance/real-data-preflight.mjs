@@ -7,7 +7,9 @@ const report={kind:'authorized-real-data-preflight',executedAt:new Date().toISOS
 try {
   if (!process.env.OTKR_ACCEPTANCE_CONFIG) throw new Error('Missing OT KR acceptance configuration path: set OTKR_ACCEPTANCE_CONFIG to a private local file containing two authorized session paths and test origins.');
   const context=await acceptanceContext(process.env.OTKR_ACCEPTANCE_CONFIG);
+  let missingSchema = false;
   for (const [index,account] of context.accounts.entries()) {
+    const names = ['own-profile', 'user-settings', 'template-archive-column', 'own-blocks-RPC', 'inbox-asks-RPC', 'conversation-inbox-RPC', 'following-feed-RPC', 'private-post-media-storage'];
     const results=await Promise.all([
       account.client.from('profiles').select('id,username').eq('id',account.userId).single(),
       account.client.from('user_settings').select('user_id,locale,default_post_visibility,show_sensitive').eq('user_id',account.userId),
@@ -18,13 +20,18 @@ try {
       account.client.rpc('get_following_post_ids',{p_limit:1}),
       account.client.storage.from('post-media').list(account.userId+'/posts',{limit:1}),
     ]);
-    if (results.some(result=>result.error)) throw new Error('Required schema or RLS reads are unavailable for an authorized test account. Review and apply the migrations in the approved acceptance environment.');
-    report.checks.push({account:index===0?'A':'B',verifiedIdentity:true,schemaAndOwnReads:'pass'});
+    const reads = results.map((result, position) => ({ name: names[position], status: result.error ? 'unavailable' : 'passed', ...(result.error ? { code: result.error.code || 'read-failed' } : {}) }));
+    if (results.some(result=>result.error)) missingSchema = true;
+    report.checks.push({account:index===0?'A':'B',verifiedIdentity:true,schemaAndOwnReads:reads.every(result=>result.status==='passed') ? 'pass' : 'blocked', reads});
   }
   const api=await fetch(context.apiOrigin+'/api/posts',{method:'POST',body:new FormData()});
   if (api.status!==401) throw new Error('The acceptance API does not enforce the expected unauthenticated boundary.');
   report.checks.push({unauthenticatedApi:'401'});
-  report.status='preflight-passed';
+  report.status=missingSchema ? 'schema-preflight-blocked' : 'preflight-passed';
+  if (missingSchema) {
+    report.reason='Required schema or RLS reads are unavailable. Per-account read evidence identifies the missing prerequisites; current-client writes remain blocked.';
+    process.exitCode=78;
+  }
 } catch(error) { report.reason=error.message; process.exitCode=78; }
 writeFileSync(output+'/preflight.json',JSON.stringify(report,null,2)+'\n',{mode:0o600});
 console.log(report.status.toUpperCase()+': '+(report.reason || 'Authorized reads verified; functional cross-platform and physical tests remain pending.'));

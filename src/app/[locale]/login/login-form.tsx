@@ -1,7 +1,7 @@
 "use client";
 import { useInterfaceError } from "@/hooks/use-interface-text";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,11 +13,16 @@ interface LoginFormProps {
   initialError?: string;
 }
 
+const subscribeToHydration = () => () => {};
+const hydratedSnapshot = () => true;
+const serverSnapshot = () => false;
+
 export function LoginForm({ redirectUrl = "/", initialError }: LoginFormProps) {
   const t = useTranslations("Auth");
   const errorText = useInterfaceError();
   const [error, setError] = useState<string | null>(initialError || null);
   const [isPending, startTransition] = useTransition();
+  const isHydrated = useSyncExternalStore(subscribeToHydration, hydratedSnapshot, serverSnapshot);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -31,7 +36,7 @@ export function LoginForm({ redirectUrl = "/", initialError }: LoginFormProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5">
+    <form method="post" onSubmit={handleSubmit} className="space-y-5">
       <input type="hidden" name="redirect" value={redirectUrl} />
 
       <div className="space-y-1.5">
@@ -69,7 +74,7 @@ export function LoginForm({ redirectUrl = "/", initialError }: LoginFormProps) {
       <Button
         type="submit"
         className="mt-2 h-12 w-full rounded-full bg-rose-400 text-[#240f19] font-bold hover:bg-rose-300"
-        disabled={isPending}
+        disabled={!isHydrated || isPending}
       >
         {isPending ? t("signingIn") : t("signInBtn")}
       </Button>
