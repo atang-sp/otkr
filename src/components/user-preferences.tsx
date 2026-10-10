@@ -20,7 +20,7 @@ export function UserPreferencesProvider({ children }: { children: ReactNode }) {
     const request = ++generation.current;
     try {
     const { data: { user }, error: authError } = await client.auth.getUser();
-    if (authError) throw authError;
+    if (authError && authError.name !== 'AuthSessionMissingError' && authError.status !== 400 && authError.status !== 401) throw authError;
     if (request !== generation.current) return;
     if (identity.current !== (user?.id ?? null)) { setPrefs([]); setSettings(null); setLoaded(false); identity.current = user?.id ?? null; }
     if (!user) { setPrefs([]); setSettings(null); setLoaded(true); setError(false); return; }
