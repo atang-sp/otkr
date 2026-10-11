@@ -30,7 +30,10 @@ export function SensitivePostImage({
   const isRevealed = !isNsfw || (showNsfw && !sensitiveTag) || locallyRevealed;
 
   return (
-    <div className="relative w-full flex items-center justify-center overflow-hidden">
+    <div
+      onContextMenu={(e) => e.preventDefault()}
+      className="relative w-full flex items-center justify-center overflow-hidden select-none"
+    >
       <PostImage
         src={src}
         alt={alt}

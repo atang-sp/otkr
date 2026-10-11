@@ -144,3 +144,11 @@ body:has([data-auth-screen]) [data-site-main] {
   border: 0;
   padding-bottom: 0;
 }
+
+/* Creator media protection: anti-theft on post images */
+[data-protected-media],
+img[data-protected-media] {
+  -webkit-touch-callout: none !important;
+  -webkit-user-drag: none !important;
+  user-select: none !important;
+}
