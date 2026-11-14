@@ -72,8 +72,8 @@ export async function discoverProfiles(
 
   // 3. Compute bottle compatibility for each candidate
   const candidateIds = candidates.map(p => p.id);
-  let viewerBottleMap = new Map<string, { answers: Record<string, number>; templateId: string }>();
-  let candidateBottleMap = new Map<string, UserBottle[]>();
+  const viewerBottleMap = new Map<string, { answers: Record<string, number>; templateId: string }>();
+  const candidateBottleMap = new Map<string, UserBottle[]>();
 
   if (candidateIds.length) {
     const [viewerBottlesRes, candidateBottlesRes] = await Promise.all([
