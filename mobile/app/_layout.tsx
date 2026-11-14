@@ -37,9 +37,7 @@ async function registerPushNotifications(userId: string) {
   }
   if (finalStatus !== 'granted') return;
   
-  const token = (await Notifications.getExpoPushTokenAsync()).data;
-  // Push tokens have been removed from the schema
-  // await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
+  const _token = (await Notifications.getExpoPushTokenAsync()).data;
 }
 
 export default function RootLayout() {

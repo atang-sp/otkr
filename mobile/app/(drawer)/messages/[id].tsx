@@ -6,7 +6,7 @@ import { useCallback, useState, useRef, useEffect } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { Send } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
-import { markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, type Message } from '@otkr/api';
+import { markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, getConversationParticipants, type Message } from '@otkr/api';
 import { observeForeground } from '../../../utils/foreground';
 
 export default function ChatScreen() {
@@ -58,9 +58,7 @@ function ChatConversation({ id }: { id: string }) {
       if (!valid(epoch)) return;
       currentUser.current = auth.user.id;
       setUserId(auth.user.id);
-      const { data: conv, error: convError } = await supabase.from('conversations')
-        .select('participant1_id, participant2_id, participant1:profiles!conversations_participant1_id_fkey(username), participant2:profiles!conversations_participant2_id_fkey(username)').eq('id', id).single();
-      if (convError || !conv) throw new Error('Conversation unavailable');
+      const conv = await getConversationParticipants(supabase, id);
       if (!valid(epoch)) return;
       setOtherUsername((conv.participant1_id === auth.user.id ? conv.participant2 : conv.participant1)?.username || null);
       if (newest) await catchUpMessages(supabase, id, newest, data => accept(data, epoch), () => valid(epoch));

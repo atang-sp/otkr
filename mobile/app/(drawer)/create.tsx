@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { parseAskIds, presentPosts, RequestOutcomeUnknownError, RequestTimeoutError, saveUserSettings, validatePostInput, VISIBILITIES, withRequestTimeout, getInboxAsks, getViewerPremium, type Visibility } from '@otkr/api';
+import { parseAskIds, presentPosts, RequestOutcomeUnknownError, RequestTimeoutError, saveUserSettings, validatePostInput, VISIBILITIES, withRequestTimeout, getInboxAsks, getViewerPremium, getPostWithAuthor, type Visibility } from '@otkr/api';
 import type { PostWithAuthor } from '@otkr/types';
 import { serverOperation } from '../../utils/server';
 import { appendPickedImage } from '../../utils/image-upload';
@@ -63,9 +63,10 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       }
       if (parent_post_id) {
         const { data: { user } } = await supabase.auth.getUser();
-        const { data, error } = await supabase.from('posts').select('*, profiles:author_id(username,avatar_url)').eq('id', parent_post_id).single();
-        if (!user || error || !data) throw new Error(t('Mobile.sourceUnavailable'));
-        const [post] = await presentPosts(supabase, [data], user.id);
+        if (!user) throw new Error(t('Mobile.sourceUnavailable'));
+        const raw = await getPostWithAuthor(supabase, parent_post_id);
+        if (!raw) throw new Error(t('Mobile.sourceUnavailable'));
+        const [post] = await presentPosts(supabase, [raw as unknown as PostWithAuthor], user.id);
         if (!post || post.source_unavailable) throw new Error(t('Mobile.sourceUnavailable'));
         if (active) setSource(post as PostWithAuthor);
       }

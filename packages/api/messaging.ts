@@ -91,3 +91,11 @@ export async function unreadCounts(client: Client, userId: string) {
   if (notifications.error || messages.error) throw new BusinessError('database', 'Could not refresh unread counts.');
   return { notifications: notifications.count ?? 0, messages: messages.count ?? 0 };
 }
+
+export async function getConversationParticipants(client: Client, conversationId: string) {
+  const { data, error } = await client.from('conversations')
+    .select('participant1_id, participant2_id, participant1:profiles!conversations_participant1_id_fkey(username), participant2:profiles!conversations_participant2_id_fkey(username)')
+    .eq('id', conversationId).single();
+  if (error || !data) throw new BusinessError('database', 'Conversation unavailable');
+  return data;
+}
