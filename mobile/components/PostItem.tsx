@@ -9,15 +9,15 @@ import { supabase } from '../utils/supabase';
 
 import { useContentDecision } from './ContentPreferences';
 import { serverOperation } from '../utils/server';
+import { formatRelativeTime } from '../utils/time';
 import MarkdownContent from './MarkdownContent';
 import { useAccountNavigation } from './AccountNavigation';
-import { RequestOutcomeUnknownError, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost } from '@otkr/api';
-import type { PostWithAuthor } from '@otkr/types';
-
-type PresentedPost = PostWithAuthor & { comments_count?: number };
+import { RequestOutcomeUnknownError, bottleAnswers, bottleSections, bottleCompatibility, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost } from '@otkr/api';
+import type { PostWithAuthor, TrailPost } from '@otkr/types';
+import PreferenceBottleGrid from './PreferenceBottleGrid';
 
 interface PostItemProps {
-  item: PresentedPost;
+  item: PostWithAuthor;
   currentUserId: string;
   initialLiked: boolean;
   initialReposted: boolean;
@@ -47,7 +47,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const profile = item.profiles;
   const username = profile?.username || 'Anonymous';
   const avatarSource = profile?.avatar_url ? { uri: profile.avatar_url } : require('../assets/icon.png');
-  const date = new Date(item.created_at).toLocaleDateString();
+  const date = formatRelativeTime(item.created_at);
 
   const toggleInteraction = async (table: 'likes' | 'reposts') => {
     if (!currentUserId || pending.current) return;
@@ -151,7 +151,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       {hiddenByWarning ? <TouchableOpacity accessibilityRole="button" onPress={event => { event.stopPropagation(); setRevealed(token); }} className="p-6 bg-card rounded-xl items-center mb-3"><LucideIcons.EyeOff size={28} color="#a1a1aa" /><Text className="text-foreground mt-2">{t("Sensitive Content")}</Text><Text className="text-muted-foreground">{t("Tap to reveal")}</Text></TouchableOpacity> : <>
       {!compact && item.trail_posts && item.trail_posts.length > 0 && (
         <View className="mb-3">
-          {item.trail_posts.map((t: any, i: number) => (
+          {item.trail_posts.map((t: TrailPost, i: number) => (
             <View key={t.id} className="mb-2">
               <Link href={`/profile/${t.profiles?.username}`} asChild>
                 <TouchableOpacity className="flex-row items-center mb-1">
@@ -225,6 +225,23 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
         </View>
       )}
 
+      {item.embedded_bottle?.bottle_templates && (() => {
+        const eb = item.embedded_bottle;
+        const tmpl = eb.bottle_templates!;
+        const sections = bottleSections(tmpl.schema);
+        const answers = bottleAnswers(eb.answers, tmpl.schema);
+        const localizeLabels = !tmpl.creator_id || tmpl.title === 'SP\u7eaf\u5c0f\u5708\u57fa\u7840\u5c5e\u6027\u6863\u6848';
+        const match = item.viewer_bottle_answers ? bottleCompatibility(answers, item.viewer_bottle_answers) : null;
+        return (
+          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push(`/profile/${username}`)} className="bg-card border border-border rounded-2xl p-4 mt-2 mb-3">
+            <Text className="text-foreground text-lg font-bold mb-2">{tmpl.creator_id ? tmpl.title : t(tmpl.title)}</Text>
+            {match && match.percentage !== null && (
+              <Text className="text-rose-400 mb-3">{t("Bottle.match", { percentage: match.percentage })} {match.overlap.length > 0 && <Text>{t("Parity.overlap", { labels: match.overlap.map(label => localizeLabels ? t(label) : label).join(", ") })}</Text>}</Text>
+            )}
+            <PreferenceBottleGrid sections={sections} answers={answers} color={eb.color_hex || '#9370DB'} localizeLabels={localizeLabels} />
+          </TouchableOpacity>
+        );
+      })()}
 
       </>}
       </Pressable>

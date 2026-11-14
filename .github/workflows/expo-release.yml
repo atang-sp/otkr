@@ -42,7 +42,7 @@ jobs:
 
       - name: Typecheck mobile app
         working-directory: ./mobile
-        run: bunx tsc --noEmit
+        run: node --stack-size=8192 ../node_modules/typescript/lib/_tsc.js --noEmit
 
       - name: Build Android app bundle
         working-directory: ./mobile

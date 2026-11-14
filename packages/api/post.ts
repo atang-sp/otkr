@@ -22,7 +22,7 @@ export async function getPost(supabase: Client, postId: string) {
 /** Resolve the author explicitly: posts has more than one profile relationship. */
 export async function getPostWithAuthor(client: Client, postId: string) {
   const { data, error } = await client.from('posts')
-    .select('*, profiles:author_id(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id)')
+    .select('*, profiles:author_id(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
     .eq('id', postId).maybeSingle();
   if (error) throw error;
   return data;
@@ -58,7 +58,7 @@ export async function loadPostPage(client: Client, options: { viewerId: string; 
     followingPage = result.data || [];
     if (!followingPage.length) return { posts: [], hasMore: false, cursor: null };
   }
-  let query = client.from('posts').select('*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id)')
+  let query = client.from('posts').select('*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
     .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(size+1);
   if (options.authorId) query=query.eq('author_id',options.authorId);
   if (options.authorIds) query=query.in('author_id',options.authorIds);
@@ -101,7 +101,7 @@ export async function loadPostDetail(client: Client, postId: string, viewerId: s
 
 export async function loadProfileActivityPage(client: Client, options: { kind: 'likes' | 'reposts'; profileId: string; viewerId: string; before?: TimelineCursor; size?: number; tag?: string | null }) {
   const size=Math.max(1,Math.min(100,Math.floor(options.size ?? 30)));
-  let query=client.from(options.kind).select(options.tag ? 'post_id,created_at,post:post_id!inner(*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id))' : 'post_id,created_at,post:post_id(*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id))')
+  let query=client.from(options.kind).select(options.tag ? 'post_id,created_at,post:post_id!inner(*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*)))' : 'post_id,created_at,post:post_id(*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*)))')
     .eq('user_id',options.profileId).order('created_at',{ascending:false}).order('post_id',{ascending:false}).limit(size+1);
   if (options.before) query=query.or(timelineCursorFilter(options.before,'lt','post_id'));
   if (options.tag) {

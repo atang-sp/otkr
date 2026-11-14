@@ -1,18 +1,18 @@
 import React from 'react';
 import { FlashList, FlashListProps } from '@shopify/flash-list';
 
-interface MasonryListProps<T> extends Omit<FlashListProps<T>, 'data' | 'renderItem'> {
+interface PostListProps<T> extends Omit<FlashListProps<T>, 'data' | 'renderItem'> {
   data: T[];
   renderItem: (info: { item: T; index: number }) => React.ReactElement | null;
   numColumns?: number;
 }
 
-export function MasonryList<T>({ 
+export function PostList<T>({ 
   data, 
   renderItem, 
-  numColumns = 2, 
+  numColumns = 1, 
   ...props 
-}: MasonryListProps<T>) {
+}: PostListProps<T>) {
   
   return (
     <FlashList

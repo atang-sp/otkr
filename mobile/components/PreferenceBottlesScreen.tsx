@@ -1,18 +1,18 @@
 import { useLanguage } from './Language';
-import { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { useCallback, useMemo, useState } from 'react';
+import { Alert, View, Text, ScrollView, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import type { Database } from '@otkr/types';
 import { supabase } from '../utils/supabase';
 import BottlePoster from './BottlePoster';
 import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
-import { getAllBottleTemplates, getUserBottlesWithTemplates } from '@otkr/api';
+import { getAllBottleTemplates, getUserBottlesWithTemplates, shareBottleToFeed, getBottleShareStatus } from '@otkr/api';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
 type SavedBottle = Database['public']['Tables']['user_bottles']['Row'];
 
 export default function PreferenceBottlesScreen() {
-  const { t } = useLanguage();
+  const { t, errorText } = useLanguage();
   const router = useRouter();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [saved, setSaved] = useState<SavedBottle[]>([]);
@@ -21,6 +21,8 @@ export default function PreferenceBottlesScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  const [sharedIds, setSharedIds] = useState<Set<string>>(new Set());
+  const [sharing, setSharing] = useState<string | null>(null);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -39,6 +41,8 @@ export default function PreferenceBottlesScreen() {
           setUserId(auth.user.id);
           setTemplates(templateData);
           setSaved(savedResult ?? []);
+          const shared = await getBottleShareStatus(supabase, (savedResult ?? []).map(b => b.id));
+          if (active) setSharedIds(shared);
         }
       } catch {
         if (active) setError('Mobile.p30');
@@ -49,6 +53,19 @@ export default function PreferenceBottlesScreen() {
     void load();
     return () => { active = false; };
   }, [reload]));
+
+  const activeTemplates = useMemo(() => templates.filter(tpl => !tpl.archived_at), [templates]);
+
+  const handleShare = async (bottle: SavedBottle) => {
+    if (!userId || sharing) return;
+    setSharing(bottle.id);
+    try {
+      await shareBottleToFeed(supabase, userId, bottle.id);
+      setSharedIds(prev => new Set([...prev, bottle.id]));
+      Alert.alert(t("已分享"), t("喜好瓶子已分享到主页动态。"));
+    } catch (err) { Alert.alert(t("分享失败"), errorText(err)); }
+    finally { setSharing(null); }
+  };
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerStyle={{ padding: 16, paddingBottom: 96 }}>
@@ -74,7 +91,7 @@ export default function PreferenceBottlesScreen() {
           </TouchableOpacity>
         </View>
       ) : tab === 'templates' ? (
-        templates.filter(template => !template.archived_at).length ? templates.filter(template => !template.archived_at).map((template) => (
+        activeTemplates.length ? activeTemplates.map((template) => (
           <TouchableOpacity key={template.id} accessibilityRole="button"
             onPress={() => router.push(`/bottles/${template.id}`)}
             className="bg-card border border-border rounded-2xl p-5 mb-4">
@@ -88,12 +105,18 @@ export default function PreferenceBottlesScreen() {
         saved.length ? saved.map((bottle) => {
           const template = templates.find((item) => item.id === bottle.template_id);
           if (!template) return null;
+          const alreadyShared = sharedIds.has(bottle.id);
           return <View key={bottle.id} className="bg-card border border-border rounded-2xl p-4 mb-4">
             <Text className="text-foreground text-xl font-bold mb-4">{template.creator_id ? template.title : t(template.title)}</Text>
             <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'} sections={bottleSections(template.schema)} answers={bottleAnswers(bottle.answers, template.schema)} color={bottle.color_hex || '#9370DB'} />
-            <TouchableOpacity onPress={() => router.push(`/bottles/${template.id}`)} accessibilityRole="button" className="py-3">
-              <Text className="text-purple-400 text-center font-bold">{t("编辑喜好")}</Text>
-            </TouchableOpacity>
+            <View className="flex-row justify-center mt-1">
+              <TouchableOpacity onPress={() => router.push(`/bottles/${template.id}`)} accessibilityRole="button" className="py-3 px-4">
+                <Text className="text-purple-400 font-bold">{t("编辑喜好")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity disabled={alreadyShared || sharing === bottle.id} onPress={() => void handleShare(bottle)} accessibilityRole="button" className="py-3 px-4">
+                <Text className={alreadyShared ? "text-muted-foreground font-bold" : "text-rose-400 font-bold"}>{sharing === bottle.id ? t("分享中…") : alreadyShared ? t("已分享到主页") : t("分享到主页")}</Text>
+              </TouchableOpacity>
+            </View>
           </View>;
         }) : <View className="items-center py-10">
           <Text className="text-muted-foreground mb-4">{t("你还没有填写喜好瓶子。")}</Text>

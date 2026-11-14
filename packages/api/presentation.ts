@@ -1,19 +1,25 @@
 import type { Client } from './profile';
-import type { PostWithAuthor } from '@otkr/types';
+import type { EmbeddedBottle, TrailPost } from '@otkr/types';
 import { BusinessError } from './rules';
 import { privatePostMediaKey, resolvePostMediaUrls } from './media';
+import { bottleAnswers } from './preference-bottles';
 
 /** Fetch shared trails and viewer state through the caller's RLS-bound client. */
-export async function presentPosts<T extends { id: string; author_id?: string; trail_ids?: string[] | null; image_url?: string | null; compressed_image_url?: string | null }>(client: Client, posts: T[], viewerId: string) {
+export async function presentPosts<T extends { id: string; author_id?: string; trail_ids?: string[] | null; image_url?: string | null; compressed_image_url?: string | null; embedded_bottle?: EmbeddedBottle | null }>(client: Client, posts: T[], viewerId: string) {
   if (!posts.length) return [];
   const ids = posts.map(post => post.id);
   const trailIds = [...new Set(posts.flatMap(post => post.trail_ids || []))];
-  const [trails, likes, reposts] = await Promise.all([
+  const [trails, likes, reposts, commentCounts] = await Promise.all([
     trailIds.length ? client.from('posts').select('*, profiles:author_id(username, avatar_url)').in('id', trailIds) : Promise.resolve({ data: [], error: null }),
     client.from('likes').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('reposts').select('post_id').eq('user_id', viewerId).in('post_id', ids),
+    client.from('comments').select('post_id').in('post_id', ids),
   ]);
-  if (trails.error || likes.error || reposts.error) throw new BusinessError('database', 'Could not refresh post interactions. Please retry.');
+  if (trails.error || likes.error || reposts.error || commentCounts.error) throw new BusinessError('database', 'Could not refresh post interactions. Please retry.');
+  const commentsCountMap = new Map<string, number>();
+  for (const row of commentCounts.data || []) {
+    commentsCountMap.set(row.post_id, (commentsCountMap.get(row.post_id) || 0) + 1);
+  }
   const combined = [...posts, ...(trails.data || [])];
   const foreignHD = combined.some(post => post.author_id !== viewerId && privatePostMediaKey(post.image_url)?.endsWith('-hd.webp'));
   let premium = false;
@@ -30,12 +36,28 @@ export async function presentPosts<T extends { id: string; author_id?: string; t
     ...(post.image_url ? { image_url: media.get(post.image_url) || post.image_url } : {}),
     ...(post.compressed_image_url ? { compressed_image_url: media.get(post.compressed_image_url) || post.compressed_image_url } : {}),
   });
-  const map = new Map((trails.data || []).map(post => [post.id, resolveMedia(available(post)) as PostWithAuthor]));
+  const map = new Map((trails.data || []).map(post => [post.id, resolveMedia(available(post)) as TrailPost]));
   const liked = new Set(likes.data?.map(row => row.post_id));
   const reposted = new Set(reposts.data?.map(row => row.post_id));
+
+  // Batch-resolve viewer's bottle answers for posts that embed a bottle.
+  const bottleTemplateIds = [...new Set(posts.flatMap(post =>
+    post.embedded_bottle?.bottle_templates ? [post.embedded_bottle.template_id] : []))];
+  let viewerBottleMap = new Map<string, Record<string, number>>();
+  if (bottleTemplateIds.length && viewerId) {
+    const { data: viewerBottles } = await client.from('user_bottles').select('template_id, answers')
+      .eq('user_id', viewerId).in('template_id', bottleTemplateIds);
+    for (const vb of viewerBottles || []) {
+      const template = posts.find(p => p.embedded_bottle?.template_id === vb.template_id)?.embedded_bottle?.bottle_templates;
+      viewerBottleMap.set(vb.template_id, bottleAnswers(vb.answers, template?.schema));
+    }
+  }
+
   return posts.map(post => ({ ...resolveMedia(available(post)),
     trail_posts: (post.trail_ids || []).flatMap(id => map.has(id) ? [map.get(id)!] : []),
     source_unavailable: (post.trail_ids || []).some(id => !map.has(id)),
     initial_liked: liked.has(post.id), initial_reposted: reposted.has(post.id),
+    comments_count: commentsCountMap.get(post.id) || 0,
+    viewer_bottle_answers: post.embedded_bottle ? (viewerBottleMap.get(post.embedded_bottle.template_id) ?? null) : undefined,
   }));
 }

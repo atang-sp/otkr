@@ -7,6 +7,7 @@ import { useColorScheme } from 'nativewind';
 import { markNotificationsRead, notificationTarget, notificationTextKey, loadNotificationPage, mergeMessages, type NotificationItem } from '@otkr/api';
 import { useFocusEffect } from 'expo-router';
 import { observeForeground } from '../../../utils/foreground';
+import { formatRelativeTime } from '../../../utils/time';
 
 export default function NotificationsScreen() {
   const { t } = useLanguage();
@@ -59,17 +60,20 @@ export default function NotificationsScreen() {
 
     return (
       <Link href={notificationTarget(item) as Href} asChild>
-        <TouchableOpacity className="flex-row items-center p-4 border-b border-border bg-background">
-          <Image 
-            source={actor?.avatar_url ? { uri: actor.avatar_url } : require('../../../assets/icon.png')}
-            className="w-12 h-12 rounded-full mr-3 bg-card"
-          />
+        <TouchableOpacity className={`flex-row items-center p-4 border-b border-border ${item.is_read ? 'bg-background' : 'bg-card'}`}>
+          <View className="mr-3 items-center">
+            {!item.is_read && <View className="w-2 h-2 rounded-full bg-rose-500 absolute -left-1 top-5 z-10" />}
+            <Image 
+              source={actor?.avatar_url ? { uri: actor.avatar_url } : require('../../../assets/icon.png')}
+              className="w-12 h-12 rounded-full bg-card"
+            />
+          </View>
           <View className="flex-1">
             <Text className="text-foreground text-base">
-              <Text className="font-bold">{actor?.username || t('Notifications.someone')} </Text>
+              <Text className={item.is_read ? "font-medium" : "font-bold"}>{actor?.username || t('Notifications.someone')} </Text>
               <Text className="text-muted-foreground">{message}</Text>
             </Text>
-            <Text className="text-xs text-muted-foreground mt-1">{new Date(item.created_at).toLocaleDateString()}</Text>
+            <Text className="text-xs text-muted-foreground mt-1">{formatRelativeTime(item.created_at)}</Text>
           </View>
         </TouchableOpacity>
       </Link>

@@ -8,7 +8,7 @@ import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from './BottlePoster';
 import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
 import * as LucideIcons from 'lucide-react-native';
-import { MasonryList } from './MasonryList';
+import { PostList } from './PostList';
 import { useRouter, Link, useFocusEffect } from 'expo-router';
 
 type UserBottle = Database['public']['Tables']['user_bottles']['Row'];
@@ -63,24 +63,40 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
     const request=++requestId.current;
     pageBusy.current=false; cursor.current=null; setHasMore(false);
     setLoading(true);
-    let profileLoaded = false;
     try {
       const next = await getProfileByUsername(supabase, username);
-      const [followStatus, followCounts] = await Promise.all([
+      if (request !== requestId.current) return;
+      const tabOptions = { viewerId: currentUserId || '', before: undefined };
+      const [followStatus, followCounts, tabResult] = await Promise.all([
         currentUserId && next.id !== currentUserId ? getFollowStatus(supabase, currentUserId, next.id) : Promise.resolve(false),
         getFollowCounts(supabase, next.id),
+        activeTab === 'bottles'
+          ? Promise.all([
+              getUserBottlesWithTemplates(supabase, next.id),
+              currentUserId ? getUserBottlesWithTemplates(supabase, currentUserId) : Promise.resolve([]),
+            ]).then(([b, m]) => ({ kind: 'bottles' as const, bottles: b, mine: m }))
+          : (activeTab === 'posts'
+              ? loadPostPage(supabase, { ...tabOptions, authorId: next.id })
+              : loadProfileActivityPage(supabase, { ...tabOptions, kind: activeTab, profileId: next.id })
+            ).then(page => ({ kind: 'posts' as const, page })),
       ]);
       if (request !== requestId.current) return;
       setProfile(next); setIsFollowing(followStatus);
       setCounts(followCounts);
-      profileLoaded = true;
-      if (request === requestId.current) setLoadError('');
+      if (tabResult.kind === 'bottles') {
+        setBottles(tabResult.bottles); setViewerBottles(tabResult.mine); setHasMore(false);
+      } else {
+        setPosts(tabResult.page.posts); cursor.current = tabResult.page.cursor; setHasMore(tabResult.page.hasMore);
+      }
+      setLoadError('');
     } catch { if (request === requestId.current) { setProfile(null); setPosts([]); setLoadError(t('Mobile.p30')); } }
-    finally { if (request === requestId.current) { if (!profileLoaded) setLoading(false); setLoadingMore(false); } }
-  }, [username,currentUserId,t]);
+    finally { if (request === requestId.current) { setLoading(false); setLoadingMore(false); } }
+  }, [username,currentUserId,activeTab,t]);
 
+  const prevTab = useRef(activeTab);
   useEffect(() => {
-    if (!profile) return;
+    if (!profile || activeTab === prevTab.current) { prevTab.current = activeTab; return; }
+    prevTab.current = activeTab;
     const request = ++requestId.current;
     cursor.current = null;
     pageBusy.current = false;
@@ -157,7 +173,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
 
   return (
         <View className="flex-1 bg-background">
-      <MasonryList<PostWithAuthor | ProfileBottle>
+      <PostList<PostWithAuthor | ProfileBottle>
         key={activeTab}
         data={activeTab === 'bottles' ? bottles : posts}
         numColumns={1}

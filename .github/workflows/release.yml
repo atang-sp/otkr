@@ -65,9 +65,16 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Ensure mobile-local tailwindcss symlink
+        run: |
+          mkdir -p mobile/node_modules
+          if [ ! -e mobile/node_modules/tailwindcss ]; then
+            ln -s ../../node_modules/tailwindcss mobile/node_modules/tailwindcss
+          fi
+
       - name: Typecheck mobile
         working-directory: ./mobile
-        run: npx tsc --noEmit
+        run: node --stack-size=8192 ../node_modules/typescript/lib/_tsc.js --noEmit
 
       - name: Export Expo web
         working-directory: ./mobile

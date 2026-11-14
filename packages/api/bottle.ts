@@ -57,6 +57,26 @@ export async function getUserTemplates(client: Client, userId: string) {
   return data || [];
 }
 
+export async function shareBottleToFeed(client: Client, userId: string, userBottleId: string, caption?: string) {
+  const { data: bottle, error: bottleError } = await client.from('user_bottles').select('*, bottle_templates(*)').eq('id', userBottleId).eq('user_id', userId).single();
+  if (bottleError || !bottle) throw new BusinessError('not_found', 'Bottle not found or does not belong to you.');
+  const { data: existing } = await client.from('posts').select('id').eq('user_bottle_id', userBottleId).maybeSingle();
+  if (existing) throw new BusinessError('conflict', 'This bottle has already been shared.');
+  const { data: post, error: postError } = await client.from('posts').insert({
+    author_id: userId,
+    caption: caption?.trim() || null,
+    user_bottle_id: userBottleId,
+  }).select('*').single();
+  if (postError || !post) throw new BusinessError('database', 'Could not share bottle. Please retry.');
+  return post;
+}
+
+export async function getBottleShareStatus(client: Client, userBottleIds: string[]) {
+  if (!userBottleIds.length) return new Set<string>();
+  const { data } = await client.from('posts').select('user_bottle_id').in('user_bottle_id', userBottleIds).not('user_bottle_id', 'is', null);
+  return new Set((data || []).map(row => row.user_bottle_id!));
+}
+
 export async function archiveBottleTemplate(client: Client, id: string) {
   const { data: { user } } = await client.auth.getUser();
   if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');

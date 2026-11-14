@@ -476,6 +476,7 @@ export type Database = {
           parent_post_id: string | null
           root_post_id: string | null
           trail_ids: string[] | null
+          user_bottle_id: string | null
         }
         Insert: {
           author_id: string
@@ -495,6 +496,7 @@ export type Database = {
           parent_post_id?: string | null
           root_post_id?: string | null
           trail_ids?: string[] | null
+          user_bottle_id?: string | null
         }
         Update: {
           author_id?: string
@@ -513,6 +515,7 @@ export type Database = {
           visibility?: Database["public"]["Enums"]["post_visibility"]
           parent_post_id?: string | null
           root_post_id?: string | null
+          user_bottle_id?: string | null
         }
         Relationships: [
           {
@@ -520,6 +523,13 @@ export type Database = {
             columns: ["author_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "posts_user_bottle_id_fkey"
+            columns: ["user_bottle_id"]
+            isOneToOne: false
+            referencedRelation: "user_bottles"
             referencedColumns: ["id"]
           },
         ]
@@ -540,6 +550,7 @@ export type Database = {
           kinks: string[] | null
           location_region: string | null
           muted_tags: string[] | null
+          push_token: string | null
         }
         Insert: {
           allow_anonymous_asks?: boolean
@@ -556,6 +567,7 @@ export type Database = {
           kinks?: string[] | null
           location_region?: string | null
           muted_tags?: string[] | null
+          push_token?: string | null
         }
         Update: {
           allow_anonymous_asks?: boolean
@@ -572,6 +584,7 @@ export type Database = {
           kinks?: string[] | null
           location_region?: string | null
           muted_tags?: string[] | null
+          push_token?: string | null
         }
         Relationships: [
           {
@@ -954,16 +967,28 @@ export type Like    = Database["public"]["Tables"]["likes"]["Row"];
 export type Follow  = Database["public"]["Tables"]["follows"]["Row"];
 export type Comment = Database["public"]["Tables"]["comments"]["Row"];
 
+// Trail post 不再递归引用自身，避免 TS 6.0 栈溢出
+export type TrailPost = Post & {
+  profiles: Pick<Profile, "username" | "avatar_url"> | null;
+};
+
 // 带作者信息的 Post（join 查询用）
+export type EmbeddedBottle = Database['public']['Tables']['user_bottles']['Row'] & {
+  bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] | null;
+};
+
 export type PostWithAuthor = Post & {
   profiles: Pick<Profile, "username" | "avatar_url"> | null;
   // The security-invoker view projects only public answer fields. Anonymous
   // answers intentionally have no asker identity; this is not an asks row.
   answered_asks?: Pick<Database['public']['Views']['answered_asks']['Row'], 'id' | 'content' | 'is_anonymous' | 'asker_id'>[];
-  trail_posts?: PostWithAuthor[];
+  trail_posts?: TrailPost[];
   source_unavailable?: boolean;
   initial_liked?: boolean;
   initial_reposted?: boolean;
+  comments_count?: number;
+  embedded_bottle?: EmbeddedBottle | null;
+  viewer_bottle_answers?: Record<string, number> | null;
 };
 
 // 带作者信息的 Comment（join 查询用）
