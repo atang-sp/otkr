@@ -1,7 +1,7 @@
-# Ubuntu 24.04 国内网络下构建 Expo Android APK
+# Ubuntu 24.04 / 26.04 本地构建 Expo Android APK
 
 脚本：[`scripts/ubuntu-android-docker.sh`](../scripts/ubuntu-android-docker.sh)。
-在 Ubuntu 24.04 项目根目录执行，默认先配置系统，再用 Docker 构建。宿主机无需安装 Android SDK、Java 或 Node；需要已有 Python 3、CA 证书和 sudo 权限。未安装 Docker 时使用 Ubuntu 的 `docker.io` 包，已有 Docker 保留。
+在 Ubuntu 24.04（noble）或 26.04（resolute）项目根目录执行，默认先配置系统，再用 Docker 构建。宿主机无需安装 Android SDK、Java 或 Node；需要已有 Python 3、CA 证书和 sudo 权限。未安装 Docker 时使用 Ubuntu 的 `docker.io` 包，已有 Docker 保留。
 
 ```bash
 # 普通 Expo 项目：APP_DIR 默认是当前目录
@@ -23,15 +23,79 @@ EXPO_PUBLIC_API_URL='https://你的实际Web域名' bun run build:android:local
 
 原有 `bash scripts/build-android-local.sh` 也转到同一入口，使用 Docker 中的 SDK，而不是 EAS 的宿主机 `--local` 构建。
 
-这条命令默认生成包含 `arm64-v8a,x86_64` 的 APK，可供 ARM64 手机与 x86_64 模拟器安装。若仅用于手机，可设置 `ANDROID_ABIS=arm64-v8a` 减小文件。成功后复制到 `build/android/OTKr-<version>-local-<commit>.apk`，同时保存 `.json` 构建记录；日志与状态记录在 `~/.cache/otkr-android-local/`，`latest-run` 文件指向最近一次构建目录。下载缓存在该目录的 `download-cache` 中复用；成功后移除临时 worktree，失败时保留源码供排查。它会执行真实本地编译；GitHub Actions 与 EAS 的自动触发规则不受影响。
+这条命令默认生成包含 `arm64-v8a,x86_64` 的 APK，可供 ARM64 手机与 x86_64 模拟器安装。若仅用于手机，可设置 `ANDROID_ABIS=arm64-v8a` 减小文件。成功后复制到 `build/android/OTKr-<version>-local-<commit>.apk`，同时保存 `.json` 构建记录、`.apk.signing.txt` 签名验证输出及 `.apk.badging.txt` 包信息；日志与状态记录在 `~/.cache/otkr-android-local/`，`latest-run` 文件指向最近一次构建目录。下载缓存在该目录的 `download-cache` 中复用；成功后移除临时 worktree，失败时保留源码供排查。它会执行真实本地编译；GitHub Actions 与 EAS 的自动触发规则不受影响。
 
-每个任务使用固定的容器构建脚本副本，避免运行途中修改构建脚本影响任务收尾。失败且源码仍对应最新 `master` 时，可用 `bun run build:android:local --resume <构建目录>` 复用已有工程进行重试。
+每个任务使用固定的容器构建脚本副本，避免运行途中修改构建脚本影响任务收尾。失败且源码仍对应最新 `master` 时，可用 `bun run build:android:local --resume <构建目录>` 复用已有工程进行重试。恢复前将旧日志、构建记录和 worker 保存到任务目录的 `previous-*` 子目录。
 
-通用脚本仍默认 npm，也可通过 `PACKAGE_MANAGER=bun` 使用主机 Bun 的只读挂载；sudo 时可设置 `BUN_BINARY` 为绝对路径。`ANDROID_ABIS` 可限制构建架构；`GRADLE_WORKERS` 默认 4。可通过 `ANDROID_CACHE_DIR` 将 Bun/npm/Gradle 缓存放在构建目录之外，供不同构建复用。SDK 使用按镜像 ID 区分的 `otkr-android-sdk-*` Docker volume 持久保存，自动继承镜像内 SDK。输出 APK 前执行 `apksigner verify` 验证签名。
+通用脚本仍默认 npm，也可通过 `PACKAGE_MANAGER=bun` 使用主机 Bun 的只读挂载；sudo 时可设置 `BUN_BINARY` 为绝对路径。`ANDROID_ABIS` 可限制构建架构；`GRADLE_WORKERS` 默认 4。可通过 `ANDROID_CACHE_DIR` 将 Bun/npm/Gradle 缓存放在构建目录之外，供不同构建复用。SDK 使用按镜像 ID 区分的 `otkr-android-sdk-*` Docker volume 持久保存，自动继承镜像内 SDK。输出 APK 前执行 `apksigner verify` 验证签名，用 `aapt` 读取包名和版本，用 `zipalign -c -P 16 4` 检查 16 KiB ZIP 对齐，并核对每个原生库的 ELF 架构及真实 native ABI。记录包含镜像 ID、实际 APK SHA-256、证书 SHA-256、签名类型和 worker 脚本 SHA-256；包名及版本必须与构建源码一致。
+
+
+## pn51 首次配置与日常命令
+
+2026-10-25/26 的真实 APK、工具版本、校验和及已知后端问题见 [pn51 验证记录](android-local-pn51-validation.md)。
+
+如需 pn51 已有的本地 HTTP CONNECT 代理，先导出下面变量；此地址只适用于运行该代理的 pn51：
+
+```bash
+export HTTP_PROXY=http://127.0.0.1:10808
+export HTTPS_PROXY="$HTTP_PROXY"
+```
+
+先安装固定版本 Bun（需要 curl、unzip；[官方安装说明](https://bun.com/docs/installation)）：
+
+```bash
+curl -fsSL https://bun.com/install -o /tmp/bun-install.sh
+bash /tmp/bun-install.sh bun-v1.3.14
+export PATH="$HOME/.bun/bin:$PATH"
+bun --version  # 必须是 1.3.14
+```
+
+安装和配置 Docker（会备份 APT、daemon 配置并重启 Docker；已有服务的机器应先检查运行中的容器）：
+
+```bash
+cd /home/atang/workspace/otkr
+sudo --preserve-env=HTTP_PROXY,HTTPS_PROXY bash scripts/ubuntu-android-docker.sh --setup-only
+sudo usermod -aG docker "$USER"
+```
+
+重新登录以加载 docker 组。当前尚未重新登录时，可用 `sg docker -c 'docker info'` 验证权限。
+私有仓库需要 `git fetch origin master` 成功；多 GitHub 账号应为这个仓库配置有权限的凭据，避免切换其他仓库的默认账号。
+无需在宿主机安装 Java / Android SDK，也无需 Expo 登录。
+
+在 pn51 的新登录终端中，一条命令构建（Web/API origin 已于 2026-10-25 根据生产部署配置及线上客户端 Supabase 项目核实）：
+
+```bash
+EXPO_PUBLIC_API_URL=https://otkr.vercel.app HTTP_PROXY=http://127.0.0.1:10808 HTTPS_PROXY=http://127.0.0.1:10808 bun run build:android:local
+```
+
+未重新登录时，将最后的 `bun run build:android:local` 换成 `sg docker -c 'bun run build:android:local'`。
+无代理需求时可省略两个代理变量。注意：2026-10-25，仓库及线上客户端引用的 Supabase 域名在 Google / Cloudflare 公共 DNS 均返回 NXDOMAIN；这个命令复现当前已部署配置，不代表登录或业务后端可用。后端恢复或更换有效客户端配置后需重新构建。API 域名或 Supabase 项目变更后应重新核实并构建；`EXPO_PUBLIC_*` 会被打进 APK，不可放服务端密钥。
+
+构建入口总是获取最新 `origin/master`；本地未提交的应用修改不进入 APK。容器 worker 使用调用入口所在工作树的脚本副本，并在记录中保存摘要。默认包含 arm64-v8a、x86_64；版本与 versionCode 来自 `mobile/app.json`，不使用 EAS 远程版本自增。
+
+查看状态及错误：
+
+```bash
+run_dir=$(cat ~/.cache/otkr-android-local/latest-run)
+tail -f "$run_dir/build.log"
+cat "$run_dir/build-info.json"
+```
+
+下载或编译失败时保留 worktree；确认没有仍在运行的构建后，使用相同 API、代理及 ABI 环境重试：
+
+```bash
+EXPO_PUBLIC_API_URL=https://otkr.vercel.app HTTP_PROXY=http://127.0.0.1:10808 HTTPS_PROXY=http://127.0.0.1:10808 bun run build:android:local --resume "$run_dir"
+```
+
+若 master 已变更，重新执行日常命令建立新任务。不要删除锁文件来绕过正在运行的构建，也不需要清理 Docker、SDK 或 Gradle 下载缓存。首次配置日志不由脚本自动保存，可在命令末尾重定向到私有日志文件。
+
+此入口未配置正式发布 keystore。Expo 生成项目通常使用公开 debug keystore 签署 release variant，验收记录会与该 keystore 的证书比对。`debug/test` APK 仅供本地测试和内部试装，不能当成正式发布签名；与已有正式签名应用不兼容时不要擅自卸载现有应用。正式发布需单独接入受保护的 keystore，本流程不下载或覆盖既有发布密钥。
+
+构建完成不等于设备运行通过。无获授权 ADB 设备时，记录“未验证真机安装和运行”。
 
 ## APT 和 Docker 镜像配置
 
-脚本同时探测阿里云、清华、中科大镜像，通过 noble/noble-security 元数据及最多 1 MiB 包索引采样，选择本次采样最快的候选。识别 amd64/i386 与 ubuntu-ports 架构，修改 `/etc/apt/sources.list.d/ubuntu.sources` 的 `URIs`，保留 DEB822 的其他字段和签名校验。可通过 `APT_MIRROR` 指定完整 HTTPS 仓库 URL。
+脚本同时探测阿里云、清华、中科大镜像，通过当前系统代号对应的发行版与 security 元数据、最多 1 MiB 包索引采样，选择本次采样最快的候选。24.04 仅接受 noble 条目，26.04 仅接受 resolute 条目；发现混合发行版会停止，绝不把 26.04 改成 noble。识别 amd64/i386 与 ubuntu-ports 架构，修改 `/etc/apt/sources.list.d/ubuntu.sources` 的 `URIs`，保留 DEB822 的其他字段和签名校验。可通过 `APT_MIRROR` 指定完整 HTTPS 仓库 URL。
 
 这里也将 security 条目改为国内源。镜像同步有延迟，需要最快安全更新的服务器可保留官方 security 源。[清华 Ubuntu 镜像说明](https://mirrors.tuna.tsinghua.edu.cn/help/ubuntu/)
 

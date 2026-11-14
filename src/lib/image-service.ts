@@ -17,8 +17,8 @@ export interface ProcessedImages {
 export async function processAndUploadImage(
   userId: string,
   buffer: Buffer,
-  username?: string,
-  client?: Client
+  username: string | undefined,
+  client: Client
 ): Promise<ProcessedImages> {
   const { highResBuffer, lowResBuffer, width, height } = await encodePostImage(buffer, username);
   const storage = await getImageStorage(client, 'post');
@@ -30,7 +30,7 @@ export async function processAndUploadImage(
 export async function processAndUploadAvatar(
   userId: string,
   buffer: Buffer,
-  client?: Client
+  client: Client
 ): Promise<string> {
   const avatarBuffer = await sharp(buffer, { limitInputPixels: MAX_INPUT_PIXELS })
     .rotate()
@@ -51,7 +51,7 @@ export async function processAndUploadAvatar(
 /** Delete only URLs recognized by a configured storage provider. */
 export async function deleteStoredImages(
   urls: Array<string | null | undefined>,
-  client?: Client,
+  client: Client,
   ownerId?: string
 ): Promise<void> {
   await deleteStoredImageUrls(urls, client, ownerId);

@@ -5,6 +5,7 @@ const contents = readFileSync(path, 'utf8');
 const required = [
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+  'CORS_ALLOWED_ORIGINS',
 ];
 const configured = new Map(contents.split('\n')
   .filter(line => line && !line.startsWith('#'))

@@ -3,7 +3,7 @@ import { View, Text, ActivityIndicator, Image, TouchableOpacity, Alert } from 'r
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '../utils/supabase';
 import PostItem from './PostItem';
-import { loadPostPage, loadProfileActivityPage, getOrCreateConversation, blockUser, type TimelineCursor } from '@otkr/api';
+import { loadPostPage, loadProfileActivityPage, getOrCreateConversation, blockUser, getProfileByUsername, getFollowStatus, getFollowCounts, getUserBottlesWithTemplates, toggleFollow as apiToggleFollow, type TimelineCursor } from '@otkr/api';
 import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from './BottlePoster';
 import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
@@ -43,13 +43,12 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
 
   const fetchTabPage = useCallback(async (profileId: string, request: number, older = false) => {
     if (activeTab === 'bottles') {
-      const [bottles, mine] = await Promise.all([
-        supabase.from('user_bottles').select('*, bottle_templates(*)').eq('user_id',profileId).order('updated_at',{ascending:false}),
-        currentUserId ? supabase.from('user_bottles').select('*').eq('user_id',currentUserId) : Promise.resolve({data:[],error:null}),
+      const [bottlesData, mineData] = await Promise.all([
+        getUserBottlesWithTemplates(supabase, profileId),
+        currentUserId ? getUserBottlesWithTemplates(supabase, currentUserId) : Promise.resolve([]),
       ]);
-      if (bottles.error || mine.error) throw new Error('Bottle read failed');
       if (request !== requestId.current) return;
-      setBottles(bottles.data || []); setViewerBottles(mine.data || []); setHasMore(false);
+      setBottles(bottlesData); setViewerBottles(mineData); setHasMore(false);
       return;
     }
     const options = {viewerId:currentUserId || '',before:older ? cursor.current || undefined : undefined};
@@ -66,17 +65,14 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
     setLoading(true);
     let profileLoaded = false;
     try {
-      const {data:next,error}=await supabase.from('profiles').select('*').eq('username',username).single();
-      if (error || !next) throw new Error('Profile unavailable');
-      const [follow,followers,following]=await Promise.all([
-        currentUserId && next.id !== currentUserId ? supabase.from('follows').select('follower_id').eq('follower_id',currentUserId).eq('following_id',next.id).maybeSingle() : Promise.resolve({data:null,error:null}),
-        supabase.from('follows').select('follower_id',{count:'exact',head:true}).eq('following_id',next.id),
-        supabase.from('follows').select('following_id',{count:'exact',head:true}).eq('follower_id',next.id),
+      const next = await getProfileByUsername(supabase, username);
+      const [followStatus, followCounts] = await Promise.all([
+        currentUserId && next.id !== currentUserId ? getFollowStatus(supabase, currentUserId, next.id) : Promise.resolve(false),
+        getFollowCounts(supabase, next.id),
       ]);
-      if (follow.error || followers.error || following.error) throw new Error('Follow read failed');
       if (request !== requestId.current) return;
-      setProfile(next); setIsFollowing(!!follow.data);
-      setCounts({followers:followers.count || 0,following:following.count || 0});
+      setProfile(next); setIsFollowing(followStatus);
+      setCounts(followCounts);
       profileLoaded = true;
       if (request === requestId.current) setLoadError('');
     } catch { if (request === requestId.current) { setProfile(null); setPosts([]); setLoadError(t('Mobile.p30')); } }
@@ -128,9 +124,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
   };
   const handleFollowToggle = () => perform(async current => {
     if (!currentUserId || !profile) return;
-    const { error } = isFollowing ? await supabase.from('follows').delete().eq('follower_id', currentUserId).eq('following_id', profile.id)
-      : await supabase.from('follows').insert({ follower_id: currentUserId, following_id: profile.id });
-    if (error) throw error;
+    await apiToggleFollow(supabase, profile.id);
     if (current()) await fetchProfileAndData();
   });
   const handleBlockToggle = () => {

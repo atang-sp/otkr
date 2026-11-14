@@ -16,6 +16,19 @@ export async function loadConversationPage(client: Client, before?: { id: string
   if (error) throw new BusinessError('database', 'Could not load conversations. Please retry.');
   return { items: (data || []).slice(0, limit), hasMore: (data?.length ?? 0) > limit };
 }
+type InboxAsk = Database['public']['Functions']['get_inbox_asks']['Returns'][number];
+type InboxAskWithProfile = InboxAsk & { profiles: { username: string; avatar_url: string | null } | null };
+
+export async function getInboxAsks(client: Client, askIds?: string[]): Promise<InboxAskWithProfile[]> {
+  const params = askIds?.length ? { p_ask_ids: askIds } : {};
+  const { data, error } = await client.rpc('get_inbox_asks', params);
+  if (error) throw new BusinessError('database', 'Could not load your question inbox.');
+  return (data || []).map((ask) => ({
+    ...ask,
+    profiles: ask.asker_username ? { username: ask.asker_username, avatar_url: ask.asker_avatar_url } : null,
+  }));
+}
+
 export async function loadNotificationPage(client: Client, userId: string, before?: TimelineCursor, size = 30) {
   const limit = Math.max(1, Math.min(100, Math.floor(size)));
   let query = client.from('notifications')

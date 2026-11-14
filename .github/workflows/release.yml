@@ -22,7 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # Build-time placeholders only. Production values are managed by Vercel.
       NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
     steps:
@@ -43,11 +42,46 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Build
+      - name: Build API server
         run: npm run build
 
-  deploy:
-    name: Deploy production
+  expo-web:
+    name: Export Expo web SPA
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder
+      EXPO_PUBLIC_API_URL: https://example.vercel.app
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck mobile
+        working-directory: ./mobile
+        run: npx tsc --noEmit
+
+      - name: Export Expo web
+        working-directory: ./mobile
+        run: npx expo export --platform web
+
+      - name: Upload web export
+        if: github.ref == 'refs/heads/master'
+        uses: actions/upload-artifact@v4
+        with:
+          name: expo-web-dist
+          path: mobile/dist/
+
+  deploy-api:
+    name: Deploy API server
     if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
     needs: quality
     runs-on: ubuntu-latest
@@ -96,3 +130,29 @@ jobs:
         env:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment-url }}
         run: node scripts/verify-deployment.mjs
+
+  deploy-web:
+    name: Deploy Expo web SPA
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    needs: expo-web
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download web export
+        uses: actions/download-artifact@v4
+        with:
+          name: expo-web-dist
+          path: mobile/dist/
+
+      - name: Deploy to Vercel (static)
+        env:
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID_WEB: ${{ vars.VERCEL_PROJECT_ID_WEB }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          npx --yes vercel@59.25.0 deploy mobile/dist/ --prod \
+            --token="$VERCEL_TOKEN" \
+            --scope="$VERCEL_ORG_ID" \
+            --meta "githubCommitSha=$GITHUB_SHA"

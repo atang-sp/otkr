@@ -13,7 +13,7 @@ function selectedProvider(): StorageProvider {
   return value;
 }
 
-export async function getImageStorage(client?: Client, purpose: 'avatar' | 'post' = 'avatar'): Promise<ImageStorage> {
+export async function getImageStorage(client: Client, purpose: 'avatar' | 'post' = 'avatar'): Promise<ImageStorage> {
   if (purpose === 'post') return createPrivatePostStorage(client);
   return selectedProvider() === "r2"
     ? createR2ImageStorage()
@@ -21,7 +21,7 @@ export async function getImageStorage(client?: Client, purpose: 'avatar' | 'post
 }
 
 /** Delete URLs from the active provider and any still-configured prior provider. */
-export async function deleteStoredImageUrls(urls: Array<string | null | undefined>, client?: Client, ownerId?: string) {
+export async function deleteStoredImageUrls(urls: Array<string | null | undefined>, client: Client, ownerId?: string) {
   const providers: ImageStorage[] = [await createSupabaseImageStorage(client), await createPrivatePostStorage(client)];
   if (hasR2Config()) providers.push(createR2ImageStorage());
 

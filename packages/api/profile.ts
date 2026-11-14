@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@otkr/types';
+import { BusinessError } from './rules';
 
 // Public operations only: do not couple consumers to SDK private class members
 // (SSR and native clients can resolve through different package instances).
@@ -47,4 +48,69 @@ export async function updateProfile(
     throw error;
   }
   return data;
+}
+
+export async function getFollowStatus(client: Client, followerId: string, followingId: string): Promise<boolean> {
+  if (followerId === followingId) return false;
+  const { data, error } = await client.from('follows').select('created_at').eq('follower_id', followerId).eq('following_id', followingId).maybeSingle();
+  if (error) throw new BusinessError('database', 'Could not check follow status.');
+  return !!data;
+}
+
+export async function getBlockStatus(client: Client, currentUserId: string, targetId: string): Promise<{ blockedByMe: boolean; blockedByThem: boolean }> {
+  if (currentUserId === targetId) return { blockedByMe: false, blockedByThem: false };
+  const { data, error } = await client.from('blocks').select('blocker_id')
+    .or(`and(blocker_id.eq.${currentUserId},blocked_id.eq.${targetId}),and(blocker_id.eq.${targetId},blocked_id.eq.${currentUserId})`);
+  if (error) throw new BusinessError('database', 'Could not check block status.');
+  return {
+    blockedByMe: (data || []).some(b => b.blocker_id === currentUserId),
+    blockedByThem: (data || []).some(b => b.blocker_id === targetId),
+  };
+}
+
+export async function getFollowCounts(client: Client, userId: string): Promise<{ followers: number; following: number }> {
+  const [followers, following] = await Promise.all([
+    client.from('follows').select('follower_id', { count: 'exact', head: true }).eq('following_id', userId),
+    client.from('follows').select('following_id', { count: 'exact', head: true }).eq('follower_id', userId),
+  ]);
+  if (followers.error || following.error) throw new BusinessError('database', 'Could not load follow counts.');
+  return { followers: followers.count ?? 0, following: following.count ?? 0 };
+}
+
+export async function getPostCount(client: Client, authorId: string): Promise<number> {
+  const { count, error } = await client.from('posts').select('id', { count: 'exact', head: true }).eq('author_id', authorId);
+  if (error) throw new BusinessError('database', 'Could not load post count.');
+  return count ?? 0;
+}
+
+export async function getRecommendedCreators(client: Client, excludeUserId: string, limit = 5) {
+  const { data, error } = await client.from('profiles').select('*').neq('id', excludeUserId).limit(limit);
+  if (error) throw new BusinessError('database', 'Could not load recommended creators.');
+  return data || [];
+}
+
+export async function getViewerPremium(client: Client, userId: string): Promise<boolean> {
+  const { data, error } = await client.from('profiles').select('is_premium').eq('id', userId).maybeSingle();
+  if (error) throw new BusinessError('database', 'Could not check premium status.');
+  return data?.is_premium === true;
+}
+
+export async function getProfileWithInviter(client: Client, userId: string) {
+  const { data, error } = await client.from('profiles')
+    .select('*, invited_by_profile:profiles!invited_by(username, avatar_url)')
+    .eq('id', userId).single();
+  if (error) throw new BusinessError('database', 'Could not load profile.');
+  const row = data as unknown as typeof data & { invited_by_profile: { username: string; avatar_url: string | null } | Array<{ username: string; avatar_url: string | null }> | null };
+  return { ...row, invited_by_profile: Array.isArray(row.invited_by_profile) ? row.invited_by_profile[0] ?? null : row.invited_by_profile };
+}
+
+export async function getAnonymousAsksAllowed(client: Client, userId: string): Promise<boolean> {
+  const { data, error } = await client.from('profiles').select('allow_anonymous_asks').eq('id', userId).single();
+  if (error) throw new BusinessError('database', 'Could not load ask settings.');
+  return data.allow_anonymous_asks;
+}
+
+export async function setAnonymousAsksAllowed(client: Client, userId: string, value: boolean): Promise<void> {
+  const { error } = await client.from('profiles').update({ allow_anonymous_asks: value }).eq('id', userId).select('id').single();
+  if (error) throw new BusinessError('database', 'Setting was not saved. Please retry.');
 }

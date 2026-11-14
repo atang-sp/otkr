@@ -5,7 +5,7 @@ import { supabase } from '../../../utils/supabase';
 import { Stack,useFocusEffect,Link } from 'expo-router';
 import { Copy } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
-import { getInvites,createInviteCode,MAX_UNUSED_INVITES } from '@otkr/api';
+import { getInvites,createInviteCode,MAX_UNUSED_INVITES,getProfileWithInviter } from '@otkr/api';
 
 export default function InvitesScreen() {
   const {t}=useLanguage();
@@ -21,11 +21,9 @@ export default function InvitesScreen() {
     try {
       const {data:{user},error:authError}=await supabase.auth.getUser();
       if(authError || !user) throw new Error('Authentication unavailable');
-      const [next,profile]=await Promise.all([getInvites(supabase,user.id),supabase.from('profiles').select('invited_by_profile:profiles!invited_by(username,avatar_url)').eq('id',user.id).single()]);
-      if(profile.error) throw profile.error;
+      const [next,profileWithInviter]=await Promise.all([getInvites(supabase,user.id),getProfileWithInviter(supabase,user.id)]);
       if(request!==generation.current) return;
-      const inviterProfile=profile.data.invited_by_profile;
-      setInvites(next);setInviter(Array.isArray(inviterProfile)?inviterProfile[0]??null:inviterProfile);setError('');
+      setInvites(next);setInviter(profileWithInviter.invited_by_profile);setError('');
     } catch {if(request===generation.current) setError(t('Mobile.p30'));}
     finally {if(request===generation.current) setLoading(false);}
   },[t]);

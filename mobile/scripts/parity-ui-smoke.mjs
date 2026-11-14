@@ -19,7 +19,7 @@ const profile = { id: userId, username: 'parity_reader', bio: 'Original biograph
 const other = { ...profile, id: otherId, username: 'other_reader' };
 const source = { id: sourceId, author_id: otherId, title: 'Protected source title', caption: 'Protected source body', tags: ['sensitive-fixture'], is_nsfw: true, image_url: null, compressed_image_url: null, trail_ids: [], profiles: other, created_at: '2026-10-03T00:00:00Z', visibility: 'public', likes_count: 0, reposts_count: 0, comments_count: 0 };
 const post = { ...source, id: postId, title: 'Whole card protected title', caption: 'Whole card protected body', is_nsfw: false, tags: ['ordinary'], trail_ids: [sourceId] };
-const state = { settings: { user_id: userId, locale: 'zh', show_sensitive: false, default_post_visibility: 'public' }, prefs: [], missingSource: false, missingAsk: false, likeFailure: true, sendFailure: true, commentsFailure: true, commentSendFailure: true, profileFailure: true, myProfileFailure: true, followFailure: true, followed: false, blocksReadFailure: true, unblockFailure: true, prefsReadFailure: false, prefsWriteFailure: false };
+const state = { settings: { user_id: userId, locale: 'zh', show_sensitive: false, default_post_visibility: 'public' }, prefs: [], missingSource: false, missingAsk: false, likeFailure: true, sendFailure: true, publishFailure: false, commentsFailure: true, commentSendFailure: true, profileFailure: true, myProfileFailure: true, followFailure: true, followed: false, blocksReadFailure: true, unblockFailure: true, prefsReadFailure: false, prefsWriteFailure: false };
 state.blocks = [other, { ...other, id: uuid('10000000', 3), username: 'second_blocked' }].map(blocked => ({ blocker_id: userId, blocked_id: blocked.id, created_at: '2026-10-03T00:00:00Z', blocked: { id: blocked.id, username: blocked.username, avatar_url: null } }));
 const templateId = uuid('90000000',1);
 const customTemplate = { id:templateId,creator_id:userId,title:'Custom template title',description:'Custom description',schema:[{section_name:'Hand',labels:['Hand','Paddle']}],usage_count:1,is_public:true,archived_at:null,created_at:'2026-10-03T00:00:00Z' };
@@ -72,7 +72,8 @@ await context.route('**/placeholder.supabase.co/**', async route => {
   }
   else if (path.endsWith('/posts')) {
     const id = url.searchParams.get('id');
-    if (id === 'eq.' + sourceId && state.missingSource) { status = 503; data = { message: 'Synthetic unavailable source' }; }
+    if (url.searchParams.get('select')?.includes('profiles(')) { status = 300; data = { code: 'PGRST201', message: 'Synthetic ambiguous profile relationship' }; }
+    else if (id === 'eq.' + sourceId && state.missingSource) { status = 503; data = { message: 'Synthetic unavailable source' }; }
     else data = id === 'eq.' + sourceId || id?.startsWith('in.') ? source : id?.startsWith('eq.') ? post : [post];
   } else if (path.endsWith('/rpc/get_inbox_asks')) {
     data = [{ id: ask1, content: 'Anonymous fixture question', is_anonymous: true, asker_id: null, asker_username: null, asker_avatar_url: null, recipient_id: userId, status: 'PENDING' }];
@@ -119,8 +120,18 @@ await context.route('**/parity-api.example.invalid/**', async route => {
     await route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ data: { username: profile.username } }) });
   } else {
     writes.publishes.push(Object.fromEntries(form));
-    await route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ data: { id: postId } }) });
+    if (state.publishFailure) await route.fulfill({ status: 503, headers: cors, contentType: 'application/json', body: JSON.stringify({ error: 'Synthetic uncertain response', code: 'database' }) });
+    else await route.fulfill({ headers: cors, contentType: 'application/json', body: JSON.stringify({ data: { id: postId } }) });
   }
+});
+// Keep synthetic tests independent of external DNS and acknowledge joins;
+// no real realtime delivery is exercised by this fixture.
+await context.routeWebSocket('wss://placeholder.supabase.co/**', socket => {
+  socket.onMessage(message => {
+    if (typeof message !== 'string') return;
+    const [joinRef, ref, topic, event] = JSON.parse(message);
+    if (event === 'phx_join' || event === 'heartbeat') socket.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status: 'ok', response: {} }]));
+  });
 });
 const page = await context.newPage();
 page.on('pageerror', error => runtime.push(error.message));
@@ -203,6 +214,16 @@ try {
   assert.equal(await editor.inputValue(), 'a**bc**def');
   await page.getByTestId('composer-visibility-private').click();
   await passed('Markdown selection survives toolbar and preview; visibility is remembered');
+  state.publishFailure = true;
+  await page.getByTestId('composer-publish').click();
+  await page.getByText(t('Upload.publishOutcomeUnknown'), { exact: true }).waitFor();
+  assert.equal(await page.getByTestId('composer-publish').isDisabled(), true);
+  assert.equal(await editor.inputValue(), 'a**bc**def');
+  assert.equal(writes.publishes.at(-1).visibility, 'private');
+  await page.getByRole('button', { name: t('Upload.publishRetryAfterCheck'), exact: true }).click();
+  assert.equal(await page.getByTestId('composer-publish').isEnabled(), true);
+  state.publishFailure = false;
+  await passed('uncertain publish retains the draft and requires an explicit check before retry');
   state.missingSource = true;
   await go('/create?parent_post_id=' + sourceId);
   await page.getByText(t('Mobile.sourceUnavailable'), { exact: false }).waitFor();
@@ -226,6 +247,12 @@ try {
   assert.equal(writes.publishes.at(-1).ask_ids, ask1 + ',' + ask2);
   assert.equal(writes.publishes.at(-1).visibility, 'private');
   await passed('question selection is complete before publishing, and both associations are sent');
+  const publishCount = writes.publishes.length;
+  await page.reload({ waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.getByText(t('Post.revealContent'), { exact: true }).click();
+  await page.getByText(t('Comments'), { exact: true }).waitFor();
+  assert.equal(writes.publishes.length, publishCount);
+  await passed('detail refresh reads the explicit author relationship without publishing again');
   await page.getByText(t('Mobile.p30'), { exact: true }).waitFor();
   assert.equal(await page.getByText(t('No comments yet. Be the first to reply!'), { exact: true }).count(), 0);
   state.commentsFailure = false;
@@ -310,7 +337,13 @@ try {
   await go('/notifications');
   await page.getByText('Actor 45', { exact: false }).waitFor();
   await page.getByText(t('Chat.loadOlder'), { exact: true }).click();
-  await scrollHistory('notification-history');
+  for (let i = 0; i < 100 && !writes.readNotifications.some(filter => filter?.includes(notifications[44].id)); i++) await page.waitForTimeout(100);
+  assert(writes.readNotifications.some(filter => filter?.includes(notifications[44].id)));
+  await page.getByText(t('Chat.loadOlder'), { exact: true }).waitFor({ state: 'detached' });
+  for (let i = 0; i < 12 && !await page.getByText('Actor 1', { exact: true }).isVisible(); i++) {
+    await scrollHistory('notification-history');
+    await page.waitForTimeout(250);
+  }
   await page.getByText('Actor 1', { exact: true }).waitFor();
   assert(writes.readNotifications.some(filter => filter?.includes(notifications[0].id)));
   assert(writes.readNotifications.some(filter => filter?.includes(notifications[44].id)));

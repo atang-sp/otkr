@@ -33,6 +33,30 @@ export async function saveBottleTemplate(client: Client, body: unknown, id?: str
   if (error || !data) throw new BusinessError('conflict', 'Template was not saved. Used schemas cannot be changed.');
   return data;
 }
+export async function getUserBottlesWithTemplates(client: Client, userId: string) {
+  const { data, error } = await client.from('user_bottles').select('*, bottle_templates(*)').eq('user_id', userId).order('updated_at', { ascending: false });
+  if (error) throw new BusinessError('database', 'Could not load preference bottles.');
+  return data || [];
+}
+
+export async function getSavedBottle(client: Client, userId: string, templateId: string) {
+  const { data, error } = await client.from('user_bottles').select('*').eq('user_id', userId).eq('template_id', templateId).maybeSingle();
+  if (error) throw new BusinessError('database', 'Could not load saved bottle.');
+  return data;
+}
+
+export async function getAllBottleTemplates(client: Client) {
+  const { data, error } = await client.from('bottle_templates').select('*').order('created_at', { ascending: false });
+  if (error) throw new BusinessError('database', 'Could not load templates.');
+  return data || [];
+}
+
+export async function getUserTemplates(client: Client, userId: string) {
+  const { data, error } = await client.from('bottle_templates').select('*').is('archived_at', null).eq('creator_id', userId).order('created_at', { ascending: false });
+  if (error) throw new BusinessError('database', 'Could not load your templates.');
+  return data || [];
+}
+
 export async function archiveBottleTemplate(client: Client, id: string) {
   const { data: { user } } = await client.auth.getUser();
   if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');

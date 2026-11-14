@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import ProfileView from '../../components/ProfileView';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAccountNavigation } from '../../components/AccountNavigation';
+import { getProfile } from '@otkr/api';
 
 export default function MyProfileScreen() {
   const { t } = useLanguage();
@@ -22,8 +23,7 @@ export default function MyProfileScreen() {
       if (!userId) return;
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError || !user || user.id !== userId) throw new Error('Session unavailable');
-      const { data: profile, error } = await supabase.from('profiles').select('username').eq('id', user.id).single();
-      if (error || !profile) throw new Error('Profile unavailable');
+      const profile = await getProfile(supabase, user.id);
       if (request === generation.current) setUsername(profile.username);
     } catch { if (request === generation.current) setFailed(true); }
     finally { if (request === generation.current) setLoading(false); }

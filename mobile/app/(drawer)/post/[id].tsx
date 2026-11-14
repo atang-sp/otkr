@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../utils/supabase';
 import PostItem from '../../../components/PostItem';
 import { ContentGate } from '../../../components/ContentPreferences';
-import { addComment, removeComment, presentPosts, loadCommentPage, mergeComments, type TimelineCursor } from '@otkr/api';
+import { addComment, removeComment, presentPosts, getPostWithAuthor, loadCommentPage, mergeComments, type TimelineCursor } from '@otkr/api';
 import type { CommentWithAuthor, PostWithAuthor } from '@otkr/types';
 
 export default function PostScreen() {
@@ -38,9 +38,7 @@ function PostDetail({ id }: { id: string }) {
     try {
       const { data: { user }, error: authError } = await supabase.auth.getUser();
       if (authError && authError.name !== 'AuthSessionMissingError') throw authError;
-      const { data: rawPost, error } = await supabase.from('posts')
-        .select('*, profiles(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id)').eq('id', id).maybeSingle();
-      if (error) throw error;
+      const rawPost = await getPostWithAuthor(supabase, id);
       const displayed = rawPost ? (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], user?.id ?? ''))[0] : null;
       if (epoch.current !== ticket) return;
       setUserId(user?.id ?? null); setPost(displayed);

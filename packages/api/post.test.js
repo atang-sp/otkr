@@ -1,7 +1,18 @@
 import { expect,test } from 'bun:test';
-import { loadPostPage,loadProfileActivityPage } from './post';
+import { getPostWithAuthor,loadPostPage,loadProfileActivityPage } from './post';
 import { presentPosts } from './presentation';
 const row={id:'00000000-0000-4000-8000-000000000001',created_at:'2026-10-03T00:00:00.123456+00:00',trail_ids:[]};
+test('detail selects the author relationship explicitly and propagates read errors', async () => {
+ const calls=[];
+ let response={data:{...row,profiles:{username:'author'}},error:null};
+ const query={select(value){calls.push(value);return this;},eq(key,value){calls.push([key,value]);return this;},maybeSingle(){return Promise.resolve(response);}};
+ const client={from(table){expect(table).toBe('posts');return query;}};
+ expect((await getPostWithAuthor(client,row.id)).profiles.username).toBe('author');
+ expect(calls[0]).toContain('profiles:author_id(');
+ expect(calls[1]).toEqual(['id',row.id]);
+ response={data:null,error:new Error('read failed')};
+ await expect(getPostWithAuthor(client,row.id)).rejects.toThrow('read failed');
+});
 function fixture(responses) {
  const calls=[];
  return {calls,client:{from:table=>{

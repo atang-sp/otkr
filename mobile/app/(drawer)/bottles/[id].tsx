@@ -3,7 +3,7 @@ import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } fr
 import { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { Database } from '@otkr/types';
-import { getBottleTemplate, saveUserBottle } from '@otkr/api';
+import { getBottleTemplate, saveUserBottle, getSavedBottle } from '@otkr/api';
 import { supabase } from '../../../utils/supabase';
 import PreferenceBottleGrid from '../../../components/PreferenceBottleGrid';
 import { bottleAnswers, bottleSections } from '../../../utils/preference-bottles';
@@ -33,18 +33,17 @@ export default function FillBottleScreen() {
         const { data: auth, error: authError } = await supabase.auth.getUser();
         if (authError) throw authError;
         if (!auth.user) throw new Error("Mobile.p32");
-        const [data, savedResult] = await Promise.all([
+        const [data, savedData] = await Promise.all([
           getBottleTemplate(supabase, id),
-          supabase.from('user_bottles').select('*').eq('user_id', auth.user.id).eq('template_id', id).maybeSingle(),
+          getSavedBottle(supabase, auth.user.id, id),
         ]);
-        if (savedResult.error) throw savedResult.error;
         if (!active) return;
         const sections = bottleSections(data.schema);
         if (!sections.some((section) => section.labels.length)) throw new Error("Parity.bottleUnsupported");
         const initialAnswers = Object.fromEntries(sections.flatMap((section) => section.labels.map((label) => [label, 0])));
         setTemplate(data);
-        setAnswers({ ...initialAnswers, ...bottleAnswers(savedResult.data?.answers, data.schema) });
-        setColor(savedResult.data?.color_hex || '#9370DB');
+        setAnswers({ ...initialAnswers, ...bottleAnswers(savedData?.answers, data.schema) });
+        setColor(savedData?.color_hex || '#9370DB');
       } catch {
         if (active) setError('Mobile.p30');
       } finally {

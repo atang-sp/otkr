@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { parseAskIds, presentPosts, saveUserSettings, validatePostInput, VISIBILITIES, type Visibility } from '@otkr/api';
+import { parseAskIds, presentPosts, RequestOutcomeUnknownError, RequestTimeoutError, saveUserSettings, validatePostInput, VISIBILITIES, withRequestTimeout, getInboxAsks, getViewerPremium, type Visibility } from '@otkr/api';
 import type { PostWithAuthor } from '@otkr/types';
 import { serverOperation } from '../../utils/server';
 import { appendPickedImage } from '../../utils/image-upload';
@@ -32,6 +32,8 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
   const [prefSaving, setPrefSaving] = useState(false);
   const [asks, setAsks] = useState<{ id: string; content: string; is_anonymous: boolean; asker_username: string | null }[]>([]);
   const [error, setError] = useState('');
+  const [outcomeUnknown, setOutcomeUnknown] = useState(false);
+  const [publishedId, setPublishedId] = useState<string | null>(null);
   const [contextError, setContextError] = useState('');
   const [contextReady, setContextReady] = useState(!ask_ids && !parent_post_id);
   const [contextAttempt, setContextAttempt] = useState(0);
@@ -55,13 +57,13 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       const ids = parseAskIds(ask_ids || '');
       if (ids.length && parent_post_id) throw new Error(t('Mobile.questionsUnavailable'));
       if (ids.length) {
-        const { data, error } = await supabase.rpc('get_inbox_asks', { p_ask_ids: ids });
-        if (error || data?.length !== ids.length || data.some(ask => ask.status !== 'PENDING')) throw new Error(t('Mobile.questionsUnavailable'));
+        const data = await getInboxAsks(supabase, ids);
+        if (data.length !== ids.length || data.some((ask: any) => ask.status !== 'PENDING')) throw new Error(t('Mobile.questionsUnavailable'));
         if (active) setAsks(data);
       }
       if (parent_post_id) {
         const { data: { user } } = await supabase.auth.getUser();
-        const { data, error } = await supabase.from('posts').select('*, profiles(username,avatar_url)').eq('id', parent_post_id).single();
+        const { data, error } = await supabase.from('posts').select('*, profiles:author_id(username,avatar_url)').eq('id', parent_post_id).single();
         if (!user || error || !data) throw new Error(t('Mobile.sourceUnavailable'));
         const [post] = await presentPosts(supabase, [data], user.id);
         if (!post || post.source_unavailable) throw new Error(t('Mobile.sourceUnavailable'));
@@ -92,16 +94,15 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
     finally { setPrefSaving(false); }
   };
   const handlePost = async () => {
-    if (inFlight.current || !contextReady) return;
+    if (inFlight.current || !contextReady || outcomeUnknown || publishedId) return;
     inFlight.current = true;
     setLoading(true);
     setError('');
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user } } = await withRequestTimeout(supabase.auth.getUser());
       if (!user) throw new Error(t("Please sign in again."));
-      const { data: profile, error: profileError } = await supabase.from('profiles').select('is_premium').eq('id', user.id).single();
-      if (profileError || !profile) throw new Error(t("Could not load your profile."));
-      const input = validatePostInput({ title, caption: content, tags: tagsText, visibility, is_nsfw: isNsfw }, { hasImage: !!image || !!source?.image_url, isPremium: profile.is_premium });
+      const isPremium = await getViewerPremium(supabase, user.id);
+      const input = validatePostInput({ title, caption: content, tags: tagsText, visibility, is_nsfw: isNsfw }, { hasImage: !!image || !!source?.image_url, isPremium });
       const form = new FormData();
       form.append('title', input.title || '');
       form.append('caption', input.caption || '');
@@ -111,9 +112,11 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       if (parent_post_id) form.append('parent_post_id', parent_post_id);
       form.append('ask_ids', parseAskIds(ask_ids || '').join(','));
       if (image) await appendPickedImage(form, 'image', image);
-      const post = await serverOperation<{ id: string }>('/api/posts', { body: form });
+      const post = await serverOperation<{ id: string }>('/api/posts', { body: form, trackOutcome: true });
+      if (!post || typeof post.id !== 'string' || !post.id) throw new RequestOutcomeUnknownError();
+      setPublishedId(post.id);
       router.dismissTo(`/post/${post.id}`);
-    } catch (error) { setError(errorText(error)); }
+    } catch (error) { if (error instanceof RequestOutcomeUnknownError) setOutcomeUnknown(true); else if (error instanceof RequestTimeoutError) setError(t('Upload.publishPreflightTimeout')); else setError(errorText(error)); }
     finally { setLoading(false); inFlight.current = false; }
   };
 
@@ -138,7 +141,9 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       {image && <View className="mb-4"><Image source={{ uri: image.uri }} style={{ width: '100%', height: 240, borderRadius: 12 }} resizeMode="contain" /><TouchableOpacity onPress={() => setImage(null)} disabled={loading} className="p-3"><Text className="text-rose-400">{t("Remove image")}</Text></TouchableOpacity></View>}
       {!parent_post_id && <TouchableOpacity testID="composer-image" disabled={loading} onPress={() => void pickImage()} className="bg-card p-4 rounded-xl items-center mb-4"><Text className="text-foreground">{image ? t("Change Image") : t("Add Image")}</Text></TouchableOpacity>}
       {!!error && <Text accessibilityRole="alert" className="text-red-400 mb-4">{errorText(error)}</Text>}
-      <TouchableOpacity testID="composer-publish" accessibilityRole="button" onPress={() => void handlePost()} disabled={loading || !contextReady || (!content.trim() && !image && !source?.image_url)} className="bg-rose-500 p-4 rounded-full items-center">{loading ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold">{t("Publish Post")}</Text>}</TouchableOpacity>
+      {outcomeUnknown && <View className="mb-4"><Text accessibilityRole="alert" className="text-red-400">{t('Upload.publishOutcomeUnknown')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => setOutcomeUnknown(false)} className="p-3"><Text className="text-rose-400">{t('Upload.publishRetryAfterCheck')}</Text></TouchableOpacity></View>}
+      {publishedId && <TouchableOpacity accessibilityRole="button" onPress={() => router.dismissTo(`/post/${publishedId}`)} className="p-3"><Text className="text-rose-400">{t('Upload.openPublishedPost')}</Text></TouchableOpacity>}
+      <TouchableOpacity testID="composer-publish" accessibilityRole="button" onPress={() => void handlePost()} disabled={loading || outcomeUnknown || !!publishedId || !contextReady || (!content.trim() && !image && !source?.image_url)} className="bg-rose-500 p-4 rounded-full items-center">{loading ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold">{t("Publish Post")}</Text>}</TouchableOpacity>
     </ScrollView>
   </KeyboardAvoidingView>;
 }

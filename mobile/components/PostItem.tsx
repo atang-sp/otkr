@@ -11,6 +11,7 @@ import { useContentDecision } from './ContentPreferences';
 import { serverOperation } from '../utils/server';
 import MarkdownContent from './MarkdownContent';
 import { useAccountNavigation } from './AccountNavigation';
+import { RequestOutcomeUnknownError, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost } from '@otkr/api';
 
 interface PostItemProps {
   item: any;
@@ -34,7 +35,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const [repostCount, setRepostCount] = useState(item.reposts_count || 0);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deletePending, setDeletePending] = useState(false);
-  const [deleteError, setDeleteError] = useState(false);
+  const [deleteError, setDeleteError] = useState<'unknown' | 'failed' | null>(null);
   const { loaded, decision, token } = useContentDecision(item);
   const pending = useRef(false);
 
@@ -48,15 +49,14 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const toggleInteraction = async (table: 'likes' | 'reposts') => {
     if (!currentUserId || pending.current) return;
     pending.current = true;
-    const wasSelected = table === 'likes' ? liked : reposted;
     try {
-      const query = wasSelected
-        ? supabase.from(table).delete({ count: 'exact' }).eq('post_id', item.id).eq('user_id', currentUserId)
-        : supabase.from(table).insert({ post_id: item.id, user_id: currentUserId });
-      const { error, count } = await query;
-      if (error || (wasSelected && count === 0)) throw new Error(t("The action was not saved. Refresh and retry."));
-      if (table === 'likes') { setLiked(!wasSelected); setLikeCount((value: number) => Math.max(0, value + (wasSelected ? -1 : 1))); }
-      else { setReposted(!wasSelected); setRepostCount((value: number) => Math.max(0, value + (wasSelected ? -1 : 1))); }
+      if (table === 'likes') {
+        const { liked: nowLiked } = await apiToggleLike(supabase, item.id);
+        setLiked(nowLiked); setLikeCount((value: number) => Math.max(0, value + (nowLiked ? 1 : -1)));
+      } else {
+        const { reposted: nowReposted } = await apiToggleRepost(supabase, item.id);
+        setReposted(nowReposted); setRepostCount((value: number) => Math.max(0, value + (nowReposted ? 1 : -1)));
+      }
     } catch (error) { Alert.alert(t("Error"), errorText(error)); }
     finally { pending.current = false; }
   };
@@ -64,12 +64,12 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const handleQuickRepost = () => toggleInteraction('reposts');
   const handleDelete = async () => {
     if (pending.current || deletePending) return;
-    pending.current = true; setDeletePending(true); setDeleteError(false);
+    pending.current = true; setDeletePending(true); setDeleteError(null);
     try {
-      await serverOperation(`/api/posts/${item.id}`, { method: 'DELETE' });
+      await serverOperation(`/api/posts/${item.id}`, { method: 'DELETE', trackOutcome: true });
       if (isDetail) router.dismissTo('/(drawer)/(tabs)');
       else onDeleted?.();
-    } catch { setDeleteError(true); }
+    } catch (error) { setDeleteError(error instanceof RequestOutcomeUnknownError ? 'unknown' : 'failed'); }
     finally { pending.current = false; setDeletePending(false); }
   };
 
@@ -224,7 +224,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
 
       </>}
       </Pressable>
-      {deleteError && <Text accessibilityRole="alert" className="text-rose-400 py-2">{t('Operation failed. Please retry.')}</Text>}
+      {deleteError && <Text accessibilityRole="alert" className="text-rose-400 py-2">{t(deleteError === 'unknown' ? 'Post.deleteOutcomeUnknown' : 'Operation failed. Please retry.')}</Text>}
       <View className="flex-row items-center justify-between mt-1">
         <Link href={`/post/${item.id}`} asChild>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("评论动态")} className="flex-1 min-h-12 flex-row items-center">

@@ -56,6 +56,11 @@ if [[ -n "$resume" ]]; then
   [[ "$(git -C "$run/source" rev-parse HEAD)" == "$commit" ]] || { printf '构建源码与最新 master 不一致，请运行新构建。\n' >&2; exit 1; }
   git -C "$run/source" diff --quiet
   git -C "$run/source" diff --cached --quiet
+  # Keep the previous attempt's evidence before replacing the worker and log.
+  previous="$(mktemp -d "$run/previous-$(date +%Y%m%d-%H%M%S).XXXX")"
+  for record in build.log build-info.json worker.sh; do
+    if [[ -f "$run/$record" ]]; then cp -p -- "$run/$record" "$previous/$record"; fi
+  done
 else
   run="$(mktemp -d "$cache/$(date +%Y%m%d-%H%M%S)-${commit:0:8}.XXXX")"
   git -C "$repo" worktree add --detach "$run/source" "$commit"
@@ -78,6 +83,7 @@ path.write_text(''.join(f'{key}={value}\n' for key, value in env.items()))
     'api_origin': env['EXPO_PUBLIC_API_URL'],
     'started_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
     'log': str(run / 'build.log'),
+    'previous_attempts': [str(path) for path in sorted(run.glob('previous-*')) if path.is_dir()],
 }, indent=2) + '\n')
 PY
 finish() {
@@ -126,12 +132,22 @@ with zipfile.ZipFile(apks[0]) as archive:
     names = set(archive.namelist())
     if 'AndroidManifest.xml' not in names or not any(name.endswith('.dex') for name in names):
         sys.exit('APK 缺少 AndroidManifest.xml 或 DEX。')
+verification = json.loads(pathlib.Path(str(apks[0]) + '.verification.json').read_text())
+expected = json.loads((run / 'source/mobile/app.json').read_text())['expo']
+if (verification['package_name'] != expected['android']['package'] or
+        verification['version_name'] != expected['version'] or
+        verification['version_code'] != expected['android'].get('versionCode', 1)):
+    sys.exit('APK 包名或版本与源码 app.json 不一致。')
+data.update(verification)
+data['worker_sha256'] = hashlib.sha256((run / 'worker.sh').read_bytes()).hexdigest()
 target = output / f"OTKr-{data['version']}-local-{data['source_commit'][:8]}.apk"
 temporary = target.with_suffix('.apk.tmp')
 shutil.copyfile(apks[0], temporary)
 temporary.replace(target)
 data.update(apk=str(target), apk_bytes=target.stat().st_size,
             apk_sha256=hashlib.sha256(target.read_bytes()).hexdigest())
+for suffix in ('.signing.txt', '.badging.txt'):
+    shutil.copyfile(str(apks[0]) + suffix, str(target) + suffix)
 metadata.write_text(json.dumps(data, indent=2) + '\n')
 print(f'APK：{target}')
 print(f"SHA-256：{data['apk_sha256']}")

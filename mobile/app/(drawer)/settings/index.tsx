@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { languages } from "@otkr/i18n";
 import { useLanguage } from "../../../components/Language";
 import { supabase } from '../../../utils/supabase';
+import { getAnonymousAsksAllowed, setAnonymousAsksAllowed } from '@otkr/api';
 
 function SettingItem ({ IconComponent, title, route }: { IconComponent: typeof LucideIcons.User, title: string, route: Href }) {
   const router = useRouter();
@@ -32,9 +33,8 @@ export default function SettingsScreen() {
     let active = true;
     void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
-      const { data, error } = await supabase.from('profiles').select('allow_anonymous_asks').eq('id', user.id).single();
-      if (error) throw error;
-      if (active) { setAnonymousAllowed(data.allow_anonymous_asks); setAskSettingsReady(true); }
+      const allowed = await getAnonymousAsksAllowed(supabase, user.id);
+      if (active) { setAnonymousAllowed(allowed); setAskSettingsReady(true); }
     }).catch(() => Alert.alert(t('Error'), t('Loading failed. Please retry.')));
     return () => { active = false; };
   }, [t]);
@@ -44,8 +44,7 @@ export default function SettingsScreen() {
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Please sign in again.');
-      const { error } = await supabase.from('profiles').update({ allow_anonymous_asks: value }).eq('id', user.id).select('id').single();
-      if (error) throw error;
+      await setAnonymousAsksAllowed(supabase, user.id, value);
       setAnonymousAllowed(value);
     } catch { Alert.alert(t('Error'), t('Operation failed. Please retry.')); }
     finally { setSavingAskSettings(false); }

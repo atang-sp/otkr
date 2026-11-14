@@ -1,6 +1,6 @@
 import { useLanguage } from '../../../components/Language';
 import { View, Text, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
-import { loadPostPage, normalizeTags, type TimelineCursor } from '@otkr/api';
+import { loadPostPage, normalizeTags, getTrendingTags, type TimelineCursor } from '@otkr/api';
 import { FlashList } from '@shopify/flash-list';
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '../../../utils/supabase';
@@ -46,8 +46,7 @@ export default function FeedScreen() {
       cursor.current = page.cursor;
       setHasMore(page.hasMore); setErrorMessage(null);
       if (!older) {
-        const result = await supabase.rpc('get_trending_tags');
-        if (request === requestId.current && !result.error) setTrending((result.data || []).map(row=>row.tag));
+        try { const tags = await getTrendingTags(supabase); if (request === requestId.current) setTrending(tags); } catch { /* Trending tags are non-critical. */ }
       }
     } catch { if (request === requestId.current) setErrorMessage(t('Feed.loadError')); }
     finally {

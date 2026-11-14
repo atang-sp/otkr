@@ -6,6 +6,7 @@ import type { Database } from '@otkr/types';
 import { supabase } from '../utils/supabase';
 import BottlePoster from './BottlePoster';
 import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
+import { getAllBottleTemplates } from '@otkr/api';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
 type SavedBottle = Database['public']['Tables']['user_bottles']['Row'];
@@ -30,16 +31,13 @@ export default function PreferenceBottlesScreen() {
         const { data: auth, error: authError } = await supabase.auth.getUser();
         if (authError) throw authError;
         if (!auth.user) throw new Error("Mobile.p32");
-        const [templateResult, savedResult] = await Promise.all([
-          supabase.from('bottle_templates').select('*').order('created_at', { ascending: false }),
-          supabase.from('user_bottles').select('*').eq('user_id', auth.user.id).order('updated_at', { ascending: false }),
-        ]);
-        if (templateResult.error) throw templateResult.error;
-        if (savedResult.error) throw savedResult.error;
+        const { data: savedResult, error: savedError } = await supabase.from('user_bottles').select('*').eq('user_id', auth.user.id).order('updated_at', { ascending: false });
+        if (savedError) throw savedError;
+        const templateData = await getAllBottleTemplates(supabase);
         if (active) {
           setUserId(auth.user.id);
-          setTemplates(templateResult.data ?? []);
-          setSaved(savedResult.data ?? []);
+          setTemplates(templateData);
+          setSaved(savedResult ?? []);
         }
       } catch {
         if (active) setError('Mobile.p30');

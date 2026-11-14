@@ -3,7 +3,7 @@ import { View, Text, FlatList, ActivityIndicator, TouchableOpacity, Alert } from
 import { useState, useCallback } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { rejectAsk } from '@otkr/api';
+import { rejectAsk, getInboxAsks } from '@otkr/api';
 import type { Database } from '@otkr/types';
 
 type Ask = Database['public']['Functions']['get_inbox_asks']['Returns'][number];
@@ -17,8 +17,7 @@ export default function AsksInboxScreen() {
   const fetchAsks = useCallback(async () => {
     setError('');
     try {
-      const { data, error } = await supabase.rpc('get_inbox_asks');
-      if (error) throw new Error(t("Could not load your question inbox."));
+      const data = await getInboxAsks(supabase);
       setAsks(data || []);
       setSelected(previous => new Set([...previous].filter(id => data?.some(ask => ask.id === id))));
     } catch { setError('Mobile.p30'); }

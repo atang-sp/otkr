@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Ubuntu 24.04: domestic APT/Docker mirrors + optional HTTP proxy + Expo APK.
+# Ubuntu 24.04/26.04: domestic APT/Docker mirrors + optional HTTP proxy + Expo APK.
 set -Eeuo pipefail
 
 die() { printf '错误：%s\n' "$*" >&2; exit 1; }
@@ -44,7 +44,12 @@ setup() (
   [[ $EUID -eq 0 ]] || die '配置系统需要 sudo；也可先 --setup-only，再以普通用户 --build-only。'
   # shellcheck disable=SC1091
   source /etc/os-release
-  [[ "$ID" == ubuntu && "$VERSION_ID" == 24.04 ]] || die '本脚本的系统配置仅支持 Ubuntu 24.04。'
+  [[ "$ID" == ubuntu ]] || die '本脚本的系统配置仅支持 Ubuntu。'
+  case "$VERSION_ID:${VERSION_CODENAME:-}" in
+    24.04:noble|26.04:resolute) ;;
+    *) die '本脚本的系统配置仅支持 Ubuntu 24.04 (noble) / 26.04 (resolute)。' ;;
+  esac
+  export UBUNTU_ANDROID_SUITE="$VERSION_CODENAME"
   command -v python3 >/dev/null || die '请先安装 python3。'
   [[ -f /etc/apt/sources.list.d/ubuntu.sources ]] || die '缺少 DEB822 ubuntu.sources。'
   [[ -f /usr/share/keyrings/ubuntu-archive-keyring.gpg ]] || die '缺少 Ubuntu 官方签名密钥环。'
@@ -80,6 +85,7 @@ setup() (
   apt_url="$(python3 - "$(dpkg --print-architecture)" <<'PY_APT_SELECT'
 import concurrent.futures, os, sys, time, urllib.request
 arch = sys.argv[1]
+suite = os.environ['UBUNTU_ANDROID_SUITE']
 repo = 'ubuntu' if arch in ('amd64', 'i386') else 'ubuntu-ports'
 candidates = [os.environ['APT_MIRROR'].rstrip('/')] if os.environ['APT_MIRROR'] else [
     f'https://mirrors.aliyun.com/{repo}',
@@ -94,12 +100,12 @@ def measure(base):
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     start = time.monotonic()
     try:
-        for suite in ('noble', 'noble-security'):
-            with opener.open(f'{base}/dists/{suite}/InRelease', timeout=8) as response:
+        for distribution in (suite, suite + '-security'):
+            with opener.open(f'{base}/dists/{distribution}/InRelease', timeout=8) as response:
                 if not response.read(64).startswith(b'-----BEGIN PGP SIGNED MESSAGE-----'):
                     return None
         request = urllib.request.Request(
-            f'{base}/dists/noble/main/binary-{arch}/Packages.xz',
+            f'{base}/dists/{suite}/main/binary-{arch}/Packages.xz',
             headers={'Range': 'bytes=0-1048575'})
         with opener.open(request, timeout=8) as response:
             data = response.read(1048576)
@@ -121,7 +127,8 @@ PY_APT_SELECT
   )"
   printf '选择 APT 源：%s\n' "$apt_url"
   python3 - "$apt_url" <<'PY_APT_WRITE'
-import pathlib, re, sys
+import os, pathlib, re, sys
+suite = os.environ['UBUNTU_ANDROID_SUITE']
 path = pathlib.Path('/etc/apt/sources.list.d/ubuntu.sources')
 parts = re.split(r'(\n[ \t]*\n)', path.read_text())
 count = 0
@@ -130,8 +137,8 @@ for i in range(0, len(parts), 2):
     suites = re.search(r'^Suites:[ \t]*(.*(?:\n[ \t]+[^\n]*)*)', stanza, re.M)
     if not suites:
         continue
-    if not all(re.fullmatch(r'noble(?:-(updates|security|backports|proposed))?', s) for s in suites[1].split()):
-        sys.exit('ubuntu.sources 含非 noble 条目，停止修改。')
+    if not all(re.fullmatch(re.escape(suite) + r'(?:-(updates|security|backports|proposed))?', s) for s in suites[1].split()):
+        sys.exit(f'ubuntu.sources 含非 {suite} 条目，停止修改。')
     stanza, replaced = re.subn(r'^URIs:[^\n]*(?:\n[ \t]+[^\n]*)*',
                               'URIs: ' + sys.argv[1], stanza, flags=re.M)
     if replaced != 1:
@@ -231,18 +238,21 @@ build() {
   # Host networking on Ubuntu lets containers reach a localhost HTTP proxy.
   # Use the invoking user's UID so host source, caches and APK aren't root-owned.
   docker -H unix:///var/run/docker.sock run --rm --init --interactive --network host \
+    --cpus="${DOCKER_CPUS:-6}" \
     --user "${SUDO_UID:-$(id -u)}:${SUDO_GID:-$(id -g)}" \
     --volume "$project_dir:/workspace" --workdir /workspace \
     --volume "$sdk_volume:/opt/android" \
     "${extra_mounts[@]}" \
     --env CI=1 --env APP_DIR="$app_relative" \
+    --env ANDROID_BUILD_IMAGE_ID="$image_id" --env ANDROID_BUILD_IMAGE="$image" \
     --env HTTP_PROXY --env HTTPS_PROXY --env NO_PROXY \
     --env http_proxy --env https_proxy --env no_proxy \
     --env NPM_REGISTRY="${NPM_REGISTRY:-https://registry.npmmirror.com}" \
     --env PACKAGE_MANAGER="$package_manager" \
     --env ANDROID_ABIS="${ANDROID_ABIS:-}" \
     --env GRADLE_WORKERS="${GRADLE_WORKERS:-4}" \
-    --env JAVA_TOOL_OPTIONS='-Dsun.net.client.defaultConnectTimeout=15000 -Dsun.net.client.defaultReadTimeout=60000' \
+    --env CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-4}" \
+    --env JAVA_TOOL_OPTIONS='-Duser.home=/tmp/android-build-home -Dsun.net.client.defaultConnectTimeout=15000 -Dsun.net.client.defaultReadTimeout=60000' \
     --entrypoint bash "$image" -se <<'CONTAINER'
 set -Eeuo pipefail
 mkdir -p /tmp/android-build-home /workspace/.android-docker-cache/{npm,bun,gradle}
@@ -251,6 +261,12 @@ export GRADLE_USER_HOME=/workspace/.android-docker-cache/gradle
 export npm_config_cache=/workspace/.android-docker-cache/npm
 export npm_config_registry="$NPM_REGISTRY"
 export BUN_INSTALL_CACHE_DIR=/workspace/.android-docker-cache/bun
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+export MAKEFLAGS="-j${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+printf 'Build image: %s (%s)\n' "$ANDROID_BUILD_IMAGE" "$ANDROID_BUILD_IMAGE_ID"
+java -version
+node --version
+if [[ "$PACKAGE_MANAGER" == bun ]]; then bun --version; fi
 # Create Java properties without printing credentials. HTTP_PROXY alone does
 # not configure Java/Gradle. Keep properties outside source and clear on exit.
 proxy_properties="$GRADLE_USER_HOME/gradle.properties"
@@ -331,7 +347,59 @@ signers=("$ANDROID_HOME"/build-tools/*/apksigner)
 (( ${#signers[@]} )) || { printf '找不到 apksigner，无法验收 APK 签名。\n' >&2; exit 1; }
 signer="${signers[${#signers[@]}-1]}"
 for apk in "${apks[@]}"; do
-  "$signer" verify --verbose --print-certs "$apk"
+  "$(dirname "$signer")/zipalign" -c -P 16 4 "$apk"
+  "$signer" verify --verbose --print-certs "$apk" | tee "$apk.signing.txt"
+  "$(dirname "$signer")/aapt" dump badging "$apk" >"$apk.badging.txt"
+  python3 - "$apk" <<'PY_VERIFY'
+import hashlib, json, os, pathlib, re, sys, zipfile
+apk = pathlib.Path(sys.argv[1])
+badging = pathlib.Path(str(apk) + '.badging.txt').read_text()
+signing = pathlib.Path(str(apk) + '.signing.txt').read_text()
+package = re.search(r"^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'", badging, re.M)
+if not package:
+    sys.exit('无法从 APK 读取包名和版本。')
+with zipfile.ZipFile(apk) as archive:
+    libraries = [name for name in archive.namelist() if name.startswith('lib/') and name.endswith('.so')]
+    abis = sorted({name.split('/')[1] for name in libraries})
+    machines = {'arm64-v8a': 183, 'x86_64': 62, 'armeabi-v7a': 40, 'x86': 3}
+    for name in libraries:
+        with archive.open(name) as library:
+            header = library.read(20)
+        abi = name.split('/')[1]
+        if (len(header) != 20 or header[:4] != b'\x7fELF' or header[5] not in (1, 2)
+                or int.from_bytes(header[18:20], 'little' if header[5] == 1 else 'big') != machines.get(abi)):
+            sys.exit(f'原生库 ELF 架构与 APK 目录不一致：{name}')
+expected = sorted(filter(None, os.environ.get('ANDROID_ABIS', '').split(',')))
+if expected and abis != expected:
+    sys.exit(f'APK 架构不匹配：{abis} != {expected}')
+certificate = re.search(r'^(?:Signer #1|V\d(?:\.\d+)? Signer):? certificate SHA-256 digest: (.+)$', signing, re.M)
+if not certificate:
+    sys.exit('无法读取 APK 签名证书摘要。')
+def is_debug_signature(signing_output, debug_digest):
+    count = re.search(r'^Number of signers: (\d+)\s*$', signing_output, re.M)
+    digests = re.findall(r'^(?:Signer #\d+|V\d(?:\.\d+)? Signer):? certificate SHA-256 digest: (.+)$', signing_output, re.M)
+    normalize = lambda value: value.strip().replace(':', '').lower()
+    return bool(count and int(count[1]) == 1 and digests and
+                all(normalize(value) == normalize(debug_digest) for value in digests))
+info = {
+    'package_name': package[1], 'version_code': int(package[2]), 'version_name': package[3],
+    'abis': abis, 'native_elf_architectures_verified': True,
+    'zip_alignment_16k_verified': True, 'signature_verified': True,
+    'signer_certificate_sha256': certificate[1],
+    'signer_certificate_dn': re.search(r'^(?:Signer #1|V\d(?:\.\d+)? Signer):? certificate DN: (.+)$', signing, re.M)[1],
+    'image': os.environ['ANDROID_BUILD_IMAGE'], 'image_id': os.environ['ANDROID_BUILD_IMAGE_ID'],
+    'apk_sha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
+}
+# Compare with the public Android debug key generated by Expo; never infer
+# release signing merely from a certificate's self-declared subject name.
+import subprocess
+result = subprocess.run(['keytool', '-exportcert', '-keystore', 'app/debug.keystore',
+                         '-alias', 'androiddebugkey', '-storepass', 'android'], capture_output=True)
+info['signing_type'] = ('debug/test' if result.returncode == 0 and
+    is_debug_signature(signing, hashlib.sha256(result.stdout).hexdigest()) else 'custom or unknown (verify signing provenance separately)')
+pathlib.Path(str(apk) + '.verification.json').write_text(json.dumps(info, indent=2) + '\n')
+print(json.dumps(info, indent=2))
+PY_VERIFY
 done
 printf 'APK 已保存在宿主机项目目录：\n'
 printf '  %s\n' "${apks[@]}"

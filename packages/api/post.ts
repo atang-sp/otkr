@@ -2,7 +2,9 @@ import { timelineCursorFilter, type TimelineCursor } from './pagination';
 import { presentPosts } from './presentation';
 import { normalizeTags, BusinessError } from './rules';
 import type { Client } from './profile';
-import type { Database } from '@otkr/types';
+import { getViewerPremium } from './profile';
+import { loadCommentPage } from './comments';
+import type { Database, PostWithAuthor } from '@otkr/types';
 
 export async function getPost(supabase: Client, postId: string) {
   const { data, error } = await supabase
@@ -14,6 +16,15 @@ export async function getPost(supabase: Client, postId: string) {
   if (error) {
     throw error;
   }
+  return data;
+}
+
+/** Resolve the author explicitly: posts has more than one profile relationship. */
+export async function getPostWithAuthor(client: Client, postId: string) {
+  const { data, error } = await client.from('posts')
+    .select('*, profiles:author_id(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id)')
+    .eq('id', postId).maybeSingle();
+  if (error) throw error;
   return data;
 }
 
@@ -63,6 +74,29 @@ export async function loadPostPage(client: Client, options: { viewerId: string; 
   const rows=(data || []).slice(0,size);
   const cursorRows = followingPage?.slice(0,size) || rows;
   return { posts: await presentPosts(client,rows,options.viewerId), hasMore:(followingPage?.length ?? data?.length ?? 0)>size, cursor:cursorRows.length ? { id:cursorRows[cursorRows.length-1].id,created_at:cursorRows[cursorRows.length-1].created_at } : null };
+}
+
+export async function getLikeStatus(client: Client, postId: string, userId: string): Promise<boolean> {
+  const { data, error } = await client.from('likes').select('post_id').eq('post_id', postId).eq('user_id', userId).maybeSingle();
+  if (error) throw new BusinessError('database', 'Could not check like status.');
+  return !!data;
+}
+
+export async function getTrendingTags(client: Client): Promise<string[]> {
+  const { data, error } = await client.rpc('get_trending_tags');
+  if (error) throw new BusinessError('database', 'Could not load trending tags.');
+  return (data || []).map((row: { tag: string }) => row.tag);
+}
+
+export async function loadPostDetail(client: Client, postId: string, viewerId: string) {
+  const raw = await getPostWithAuthor(client, postId);
+  if (!raw) return null;
+  const commentPage = await loadCommentPage(client, postId).catch(() => ({ comments: [], cursor: null, hasMore: false, loadError: true }));
+  const [post] = await presentPosts(client, [raw as unknown as PostWithAuthor], viewerId);
+  const isLiked = await getLikeStatus(client, postId, viewerId);
+  const isPremium = await getViewerPremium(client, viewerId);
+  const displayImageUrl = isPremium ? post.image_url : (post.compressed_image_url || post.image_url);
+  return { post, comments: commentPage.comments, commentCursor: commentPage.cursor, commentHasMore: commentPage.hasMore, commentLoadError: 'loadError' in commentPage ? (commentPage as { loadError: boolean }).loadError : false, isLiked, isPremium, displayImageUrl, isOwner: viewerId === post.author_id };
 }
 
 export async function loadProfileActivityPage(client: Client, options: { kind: 'likes' | 'reposts'; profileId: string; viewerId: string; before?: TimelineCursor; size?: number; tag?: string | null }) {
