@@ -26,7 +26,7 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
   const [tagsText, setTagsText] = useState('');
   const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
   const [visibility, setVisibility] = useState<Visibility>('public');
-  const [isNsfw, setIsNsfw] = useState(true);
+  const [isNsfw, setIsNsfw] = useState(false);
   const [preview, setPreview] = useState(false);
   const [loading, setLoading] = useState(false);
   const [prefSaving, setPrefSaving] = useState(false);
@@ -124,7 +124,7 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
   return <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 64 }}>
       <Text className="text-2xl font-bold text-foreground mb-4">{t("Create New Post")}</Text>
-      {!!contextError && <TouchableOpacity accessibilityRole="button" onPress={() => setContextAttempt(value => value + 1)} className="p-3"><Text className="text-red-400">{errorText(contextError)} {t('Mobile.retry')}</Text></TouchableOpacity>}
+      {!!contextError && <TouchableOpacity accessibilityRole="button" onPress={() => setContextAttempt(value => value + 1)} className="p-3"><Text className="text-red-400">{contextError} {t('Mobile.retry')}</Text></TouchableOpacity>}
       {!contextReady && !contextError && <ActivityIndicator color="white" />}
       {source && <View className="bg-card p-3 rounded-lg mb-4"><Text className="text-rose-400">{t('Mobile.sourcePost')}</Text><ContentGate post={source}><Text className="text-foreground">@{source.profiles?.username}</Text><Text className="text-foreground font-bold">{source.title}</Text><MarkdownContent content={source.caption || ''} />{source.image_url && <PostImage uri={source.compressed_image_url || source.image_url} style={{ width: '100%', height: 160 }} contentFit="contain" />}</ContentGate></View>}
       {asks.map(ask => <View key={ask.id} className="bg-card p-3 mb-2 rounded-lg"><Text className="text-rose-400">{ask.is_anonymous ? t("Anonymous") : ask.asker_username}</Text><Text className="text-foreground">{ask.content}</Text></View>)}

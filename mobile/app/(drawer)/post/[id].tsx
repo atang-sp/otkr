@@ -86,7 +86,7 @@ function PostDetail({ id }: { id: string }) {
   if (loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator size="large" /></View>;
   if (loadError) return <View className="flex-1 bg-background justify-center items-center"><Text className="text-foreground">{t('Loading failed. Please retry.')}</Text>{retry}</View>;
   if (!post) return <View className="flex-1 bg-background justify-center items-center"><Text className="text-foreground">{t('Post not found.')}</Text>{retry}</View>;
-  return <ContentGate post={post}><KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
+  return <ContentGate post={post}><KeyboardAvoidingView className="flex-1 bg-background" behavior="padding" keyboardVerticalOffset={headerHeight}>
     <Stack.Screen options={{ title: t('Post'), headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
     <FlatList testID="comment-history" data={comments} keyExtractor={row => row.id}
       ListHeaderComponent={<View className="mb-4"><PostItem item={post} currentUserId={userId ?? ''} initialLiked={post.initial_liked ?? false} initialReposted={post.initial_reposted ?? false} warningRevealed /><Text className="text-foreground font-bold text-lg px-4 mt-4 mb-2">{t('Comments')}</Text></View>}

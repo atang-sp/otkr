@@ -230,7 +230,7 @@ export function AppHeader({
           {label}
         </Text>
         {action}
-        {isTabRoot ? backButton : menuButton}
+        {isTabRoot ? <View style={buttonStyle} /> : menuButton}
       </View>
     </View>
   );
@@ -362,7 +362,7 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
                 onPress: async () => {
                   const { error } = await supabase.auth.signOut();
                   if (error) Alert.alert(t("退出失败"), errorText(error));
-                  else props.navigation.closeDrawer();
+                  else { props.navigation.closeDrawer(); router.replace('/login'); }
                 },
               },
             ])

@@ -12,9 +12,12 @@ import { serverOperation } from '../utils/server';
 import MarkdownContent from './MarkdownContent';
 import { useAccountNavigation } from './AccountNavigation';
 import { RequestOutcomeUnknownError, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost } from '@otkr/api';
+import type { PostWithAuthor } from '@otkr/types';
+
+type PresentedPost = PostWithAuthor & { comments_count?: number };
 
 interface PostItemProps {
-  item: any;
+  item: PresentedPost;
   currentUserId: string;
   initialLiked: boolean;
   initialReposted: boolean;
@@ -126,6 +129,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
                 { text: t("Delete"), style: 'destructive', onPress: () => { void handleDelete(); } },
               ]) }] : []),
               { text: t("Report Post"), style: "destructive", onPress: async () => {
+                if (!currentUserId) { Alert.alert(t("Error"), t("Please sign in again.")); return; }
                 const { error } = await (supabase as any).from('reports').insert({
                   reporter_id: currentUserId,
                   target_type: 'post',

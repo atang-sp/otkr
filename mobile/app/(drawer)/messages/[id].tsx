@@ -8,6 +8,7 @@ import { Send } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
 import { markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, getConversationParticipants, type Message } from '@otkr/api';
 import { observeForeground } from '../../../utils/foreground';
+import { useColorScheme } from 'nativewind';
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -16,6 +17,7 @@ export default function ChatScreen() {
 
 function ChatConversation({ id }: { id: string }) {
   const { t } = useLanguage();
+  const { colorScheme } = useColorScheme();
   const headerHeight = useHeaderHeight();
   const [messages, setMessages] = useState<Message[]>([]);
   const messageRef = useRef<Message[]>([]);
@@ -126,10 +128,10 @@ function ChatConversation({ id }: { id: string }) {
     finally { sendBusy.current = false; setSending(false); }
   };
 
-  return <KeyboardAvoidingView className="flex-1 bg-background" behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
+  return <KeyboardAvoidingView className="flex-1 bg-background" behavior="padding" keyboardVerticalOffset={headerHeight}>
     <Stack.Screen options={{ title: otherUsername || t('Sidebar.messages'), headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
     {!!error && <TouchableOpacity onPress={() => void refresh(generation.current)} accessibilityRole="button" className="p-3"><Text className="text-rose-400">{error} {t('Mobile.retry')}</Text></TouchableOpacity>}
-    {loading ? <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#ffffff" /></View> : <FlatList
+    {loading ? <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} /></View> : <FlatList
       testID="chat-history" data={messages} keyExtractor={item => item.id} inverted keyboardShouldPersistTaps="handled"
       ListFooterComponent={hasOlder ? <TouchableOpacity disabled={loadingOlder} onPress={() => void loadOlder()} accessibilityRole="button" className="p-4 items-center"><Text className="text-rose-400">{t(loadingOlder ? 'Chat.loadingHistory' : 'Chat.loadOlder')}</Text></TouchableOpacity> : null}
       renderItem={({ item }) => {

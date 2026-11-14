@@ -3,12 +3,14 @@ import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity } from
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { Link, type Href } from 'expo-router';
+import { useColorScheme } from 'nativewind';
 import { markNotificationsRead, notificationTarget, notificationTextKey, loadNotificationPage, mergeMessages, type NotificationItem } from '@otkr/api';
 import { useFocusEffect } from 'expo-router';
 import { observeForeground } from '../../../utils/foreground';
 
 export default function NotificationsScreen() {
   const { t } = useLanguage();
+  const { colorScheme } = useColorScheme();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -77,7 +79,7 @@ export default function NotificationsScreen() {
   if (loading) {
     return (
       <View className="flex-1 bg-background justify-center items-center">
-        <ActivityIndicator size="large" color="#ffffff" />
+        <ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} />
       </View>
     );
   }

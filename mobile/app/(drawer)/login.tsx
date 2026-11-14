@@ -25,7 +25,7 @@ export default function LoginScreen() {
   }
 
   return (
-    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-background">
+    <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior="padding" className="flex-1 bg-background">
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 24 }}>
       <View className="mb-10">
         <Text className="text-3xl font-bold text-foreground text-center mb-2">{t("Welcome Back")}</Text>

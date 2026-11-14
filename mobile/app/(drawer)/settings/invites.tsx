@@ -41,7 +41,7 @@ export default function InvitesScreen() {
   };
   if(loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator color="white"/></View>;
   return <View className="flex-1 bg-background">
-    <Stack.Screen options={{headerRight:()=> <TouchableOpacity disabled={busy || unused>=MAX_UNUSED_INVITES} onPress={()=>void generate()} accessibilityRole="button" style={{minHeight:48,paddingHorizontal:12,justifyContent:'center'}}><Text className="text-rose-500 font-bold">{t(busy?'Profile.saving':'生成')}</Text></TouchableOpacity>}}/>
+    <Stack.Screen options={{headerRight:()=> <TouchableOpacity disabled={busy || unused>=MAX_UNUSED_INVITES} onPress={()=>void generate()} accessibilityRole="button" style={{minHeight:48,paddingHorizontal:12,justifyContent:'center'}}><Text className="text-rose-500 font-bold">{t(busy?'Loading...':'生成')}</Text></TouchableOpacity>}}/>
     <FlatList data={invites} keyExtractor={item=>item.id}
       ListHeaderComponent={<View className="p-4"><Text className="text-foreground font-bold mb-2">{t('Invites.limit',{count:MAX_UNUSED_INVITES})}</Text><Text className="text-muted-foreground mb-4">{t('Invites.communityRule')}</Text><Text className="text-muted-foreground">{t('Invites.invitedBy')}</Text>{inviter?<Link href={'/profile/'+inviter.username} className="text-rose-400 p-2">@{inviter.username}</Link>:<Text className="text-foreground p-2">{t('Invites.seed')}</Text>}{!!error&&<TouchableOpacity onPress={()=>void refresh()}><Text className="text-rose-400 p-2">{error} {t('Mobile.retry')}</Text></TouchableOpacity>}</View>}
       renderItem={({item})=><View className="p-4 border-b border-border">
