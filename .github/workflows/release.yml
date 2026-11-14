@@ -140,7 +140,10 @@ jobs:
 
   deploy-web:
     name: Deploy Expo web SPA
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/master'
+    if: >-
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      && github.ref == 'refs/heads/master'
+      && vars.VERCEL_PROJECT_ID_WEB != ''
     needs: expo-web
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -156,10 +159,9 @@ jobs:
       - name: Deploy to Vercel (static)
         env:
           VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-          VERCEL_PROJECT_ID_WEB: ${{ vars.VERCEL_PROJECT_ID_WEB }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID_WEB }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           npx --yes vercel@59.25.0 deploy mobile/dist/ --prod \
             --token="$VERCEL_TOKEN" \
-            --scope="$VERCEL_ORG_ID" \
             --meta "githubCommitSha=$GITHUB_SHA"

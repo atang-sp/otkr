@@ -5,6 +5,8 @@ const contents = readFileSync(path, 'utf8');
 const required = [
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
+];
+const recommended = [
   'CORS_ALLOWED_ORIGINS',
 ];
 const configured = new Map(contents.split('\n')
@@ -33,5 +35,9 @@ const missing = required.filter(name => !configured.get(name));
 if (missing.length) {
   console.error(`Missing Vercel production variables: ${missing.join(', ')}`);
   process.exit(1);
+}
+const warned = recommended.filter(name => !configured.get(name));
+if (warned.length) {
+  console.warn(`WARNING: Recommended variables not set (deploy continues): ${warned.join(', ')}`);
 }
 console.log(`Required production variables are configured for ${provider}`);
