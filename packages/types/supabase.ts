@@ -549,6 +549,8 @@ export type Database = {
           pronouns: string | null
           kinks: string[] | null
           location_region: string | null
+          latitude: number | null
+          longitude: number | null
           muted_tags: string[] | null
           push_token: string | null
         }
@@ -566,6 +568,8 @@ export type Database = {
           pronouns?: string | null
           kinks?: string[] | null
           location_region?: string | null
+          latitude?: number | null
+          longitude?: number | null
           muted_tags?: string[] | null
           push_token?: string | null
         }
@@ -583,6 +587,8 @@ export type Database = {
           pronouns?: string | null
           kinks?: string[] | null
           location_region?: string | null
+          latitude?: number | null
+          longitude?: number | null
           muted_tags?: string[] | null
           push_token?: string | null
         }

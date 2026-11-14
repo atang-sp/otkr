@@ -114,3 +114,16 @@ export async function setAnonymousAsksAllowed(client: Client, userId: string, va
   const { error } = await client.from('profiles').update({ allow_anonymous_asks: value }).eq('id', userId).select('id').single();
   if (error) throw new BusinessError('database', 'Setting was not saved. Please retry.');
 }
+
+export async function updateLocation(
+  client: Client,
+  userId: string,
+  coords: { latitude: number; longitude: number },
+): Promise<void> {
+  if (coords.latitude < -90 || coords.latitude > 90) throw new BusinessError('validation', 'Invalid latitude.');
+  if (coords.longitude < -180 || coords.longitude > 180) throw new BusinessError('validation', 'Invalid longitude.');
+  const { error } = await client.from('profiles')
+    .update({ latitude: coords.latitude, longitude: coords.longitude })
+    .eq('id', userId);
+  if (error) throw new BusinessError('database', 'Could not update location.');
+}

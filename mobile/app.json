@@ -45,6 +45,13 @@
             "photo"
           ]
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "允许 OTKr 获取你的位置以发现附近的人。",
+          "isAndroidForegroundServiceEnabled": false
+        }
       ]
     ]
   }

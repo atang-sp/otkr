@@ -129,6 +129,14 @@ export default function DiscoverCard({ profile, onDismiss, onFollow }: DiscoverC
 
         {/* Info tags */}
         <View className="flex-row flex-wrap justify-center gap-2 px-6 pb-3">
+          {profile.distance_km !== null && (
+            <View className="px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 flex-row items-center">
+              <LucideIcons.Navigation size={12} color="#22c55e" />
+              <Text className="text-green-500 text-sm font-medium ml-1">
+                {profile.distance_km < 1 ? '< 1 km' : `${profile.distance_km} km`}
+              </Text>
+            </View>
+          )}
           {!!profile.location_region && (
             <View className="px-3 py-1.5 rounded-full bg-muted flex-row items-center">
               <LucideIcons.MapPin size={12} color="#a1a1aa" />

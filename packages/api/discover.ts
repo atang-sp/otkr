@@ -9,19 +9,34 @@ type UserBottle = Database['public']['Tables']['user_bottles']['Row'];
 export interface DiscoverFilters {
   region?: string | null;
   role?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  radiusKm?: number | null;
 }
 
-export interface DiscoverProfile extends Profile {
+export interface DiscoverProfile extends Omit<Profile, 'latitude' | 'longitude'> {
   compatibility: { percentage: number | null; overlap: string[] } | null;
+  distance_km: number | null;
+}
+
+/** Haversine distance between two (lat, lng) pairs in kilometres. */
+export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat / 2) ** 2
+    + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180)
+    * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 /**
  * Load candidate profiles for the Discover page.
  *
  * Excludes: self, already-followed, blocked (both directions), banned.
- * Supports optional region / role filters.
- * Returns profiles sorted by most recently active, with bottle compatibility
- * computed against the viewer's own bottles.
+ * Supports optional region / role / geo-radius filters.
+ * When the viewer supplies lat/lng the results are sorted by distance (ascending),
+ * then by bottle compatibility; profiles without coordinates are placed last.
  */
 export async function discoverProfiles(
   client: Client,
@@ -31,6 +46,11 @@ export async function discoverProfiles(
 ): Promise<{ profiles: DiscoverProfile[]; hasMore: boolean }> {
   const limit = Math.max(1, Math.min(50, Math.floor(options?.limit ?? 20)));
   const offset = Math.max(0, Math.floor(options?.offset ?? 0));
+
+  const viewerLat = filters?.latitude ?? null;
+  const viewerLng = filters?.longitude ?? null;
+  const hasViewerCoords = viewerLat !== null && viewerLng !== null;
+  const radiusKm = filters?.radiusKm ?? null;
 
   // 1. IDs to exclude: self, followed, blocked (both directions)
   const [followingRes, blocksRes] = await Promise.all([
@@ -49,12 +69,12 @@ export async function discoverProfiles(
     excludeIds.add(b.blocked_id);
   }
 
-  // 2. Query profiles (exclude banned, apply filters)
+  // 2. Query profiles (exclude banned, apply text filters)
   let query = client.from('profiles')
     .select('*')
     .eq('is_banned', false)
     .order('created_at', { ascending: false })
-    .range(offset, offset + limit); // fetch limit + 1 handled below
+    .range(offset, offset + limit);
 
   if (filters?.region) {
     query = query.ilike('location_region', filters.region);
@@ -66,9 +86,25 @@ export async function discoverProfiles(
   const { data: allProfiles, error: profileError } = await query;
   if (profileError) throw new BusinessError('database', 'Could not load profiles.');
 
-  // Client-side filter out excluded IDs (can't easily do NOT IN with PostgREST
-  // when the list is dynamic and potentially large)
-  const candidates = (allProfiles || []).filter(p => !excludeIds.has(p.id));
+  // Client-side filter: excluded IDs + optional geo-radius
+  let candidates = (allProfiles || []).filter(p => !excludeIds.has(p.id));
+
+  // Compute distances and apply radius filter
+  const distanceMap = new Map<string, number | null>();
+  for (const p of candidates) {
+    if (hasViewerCoords && p.latitude != null && p.longitude != null) {
+      distanceMap.set(p.id, haversineKm(viewerLat, viewerLng, p.latitude, p.longitude));
+    } else {
+      distanceMap.set(p.id, null);
+    }
+  }
+
+  if (hasViewerCoords && radiusKm != null && radiusKm > 0) {
+    candidates = candidates.filter(p => {
+      const d = distanceMap.get(p.id) ?? null;
+      return d !== null && d <= radiusKm;
+    });
+  }
 
   // 3. Compute bottle compatibility for each candidate
   const candidateIds = candidates.map(p => p.id);
@@ -81,7 +117,6 @@ export async function discoverProfiles(
       client.from('user_bottles').select('*, bottle_templates(*)').in('user_id', candidateIds),
     ]);
 
-    // Index viewer bottles by template_id
     for (const vb of viewerBottlesRes.data || []) {
       const template = (vb as unknown as { bottle_templates: BottleTemplate | null }).bottle_templates;
       if (template) {
@@ -92,7 +127,6 @@ export async function discoverProfiles(
       }
     }
 
-    // Group candidate bottles by user_id
     for (const cb of candidateBottlesRes.data || []) {
       const list = candidateBottleMap.get(cb.user_id) || [];
       list.push(cb);
@@ -100,7 +134,7 @@ export async function discoverProfiles(
     }
   }
 
-  // 4. Build result with compatibility
+  // 4. Build result with compatibility + distance (strip raw lat/lng)
   const profiles: DiscoverProfile[] = candidates.map(profile => {
     const theirBottles = candidateBottleMap.get(profile.id) || [];
     let bestMatch: { percentage: number | null; overlap: string[] } | null = null;
@@ -118,11 +152,16 @@ export async function discoverProfiles(
       }
     }
 
-    return { ...profile, compatibility: bestMatch };
+    const { latitude: _lat, longitude: _lng, ...safeProfile } = profile;
+    const dist = distanceMap.get(profile.id) ?? null;
+    return { ...safeProfile, compatibility: bestMatch, distance_km: dist !== null ? Math.round(dist * 10) / 10 : null };
   });
 
-  // Sort: profiles with compatibility first (desc), then the rest
+  // Sort: distance ascending (null = Infinity) then compatibility descending
   profiles.sort((a, b) => {
+    const aDist = a.distance_km ?? Infinity;
+    const bDist = b.distance_km ?? Infinity;
+    if (aDist !== bDist) return aDist - bDist;
     const aScore = a.compatibility?.percentage ?? -1;
     const bScore = b.compatibility?.percentage ?? -1;
     return bScore - aScore;

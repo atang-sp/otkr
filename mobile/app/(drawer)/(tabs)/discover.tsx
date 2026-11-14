@@ -1,15 +1,26 @@
 import { useLanguage } from '../../../components/Language';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Modal, Pressable } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
-import { discoverProfiles, getDistinctRegions, getDistinctRoles, toggleFollow as apiToggleFollow } from '@otkr/api';
+import { discoverProfiles, getDistinctRegions, getDistinctRoles, toggleFollow as apiToggleFollow, updateLocation } from '@otkr/api';
 import type { DiscoverProfile } from '@otkr/api';
 import DiscoverCard from '../../../components/DiscoverCard';
+import { useLocation } from '../../../hooks/useLocation';
 import * as LucideIcons from 'lucide-react-native';
+
+const RADIUS_OPTIONS = [
+  { label: '10 km', value: 10 },
+  { label: '25 km', value: 25 },
+  { label: '50 km', value: 50 },
+  { label: '100 km', value: 100 },
+  { label: '300 km', value: 300 },
+  { value: null },
+] as const;
 
 export default function DiscoverScreen() {
   const { t, errorText } = useLanguage();
+  const location = useLocation();
 
   const [profiles, setProfiles] = useState<DiscoverProfile[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -19,13 +30,30 @@ export default function DiscoverScreen() {
   const [hasMore, setHasMore] = useState(false);
   const offset = useRef(0);
   const requestId = useRef(0);
+  const locationSynced = useRef(false);
 
   // Filters
   const [regions, setRegions] = useState<string[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
+  const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
   const [filterVisible, setFilterVisible] = useState(false);
+
+  // Request GPS on first focus and silently sync to profile
+  useFocusEffect(useCallback(() => {
+    if (!locationSynced.current) {
+      void location.refresh().then(async (coords) => {
+        if (!coords) return;
+        locationSynced.current = true;
+        try {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) await updateLocation(supabase, user.id, coords);
+        } catch { /* non-critical */ }
+      });
+    }
+    return () => {};
+  }, [location.refresh]));
 
   const loadProfiles = useCallback(async (reset = false) => {
     const request = ++requestId.current;
@@ -46,6 +74,9 @@ export default function DiscoverScreen() {
       const filters = {
         region: selectedRegion || undefined,
         role: selectedRole || undefined,
+        latitude: location.coords?.latitude ?? undefined,
+        longitude: location.coords?.longitude ?? undefined,
+        radiusKm: selectedRadius ?? undefined,
       };
 
       const result = await discoverProfiles(supabase, auth.user.id, filters, {
@@ -67,7 +98,7 @@ export default function DiscoverScreen() {
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [selectedRegion, selectedRole, errorText]);
+  }, [selectedRegion, selectedRole, selectedRadius, location.coords, errorText]);
 
   const loadFilters = useCallback(async () => {
     try {
@@ -103,12 +134,7 @@ export default function DiscoverScreen() {
     } catch { /* silent */ }
   };
 
-  const applyFilters = (region: string | null, role: string | null) => {
-    setSelectedRegion(region);
-    setSelectedRole(role);
-    setFilterVisible(false);
-  };
-
+  const hasActiveFilters = !!(selectedRegion || selectedRole || selectedRadius !== null);
   const currentProfile = profiles[currentIndex];
   const exhausted = !loading && currentIndex >= profiles.length;
 
@@ -116,20 +142,41 @@ export default function DiscoverScreen() {
     <View className="flex-1 bg-background">
       {/* Header */}
       <View className="flex-row items-center justify-between px-4 pt-14 pb-3">
-        <Text className="text-2xl font-bold text-foreground">{t("发现")}</Text>
+        <View className="flex-row items-center gap-2">
+          <Text className="text-2xl font-bold text-foreground">{t("发现")}</Text>
+          {location.coords && (
+            <View className="flex-row items-center bg-green-500/20 rounded-full px-2 py-0.5">
+              <LucideIcons.Navigation size={10} color="#22c55e" />
+              <Text className="text-green-500 text-xs ml-1">GPS</Text>
+            </View>
+          )}
+          {location.denied && (
+            <TouchableOpacity onPress={() => void location.refresh()} className="flex-row items-center bg-yellow-500/20 rounded-full px-2 py-0.5">
+              <LucideIcons.MapPinOff size={10} color="#eab308" />
+              <Text className="text-yellow-500 text-xs ml-1">{t("定位关闭")}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
         <TouchableOpacity
           onPress={() => setFilterVisible(true)}
           accessibilityRole="button"
           accessibilityLabel={t("筛选")}
           className="w-10 h-10 items-center justify-center rounded-full bg-card"
         >
-          <LucideIcons.SlidersHorizontal size={18} color={(selectedRegion || selectedRole) ? '#f43f5e' : '#a1a1aa'} />
+          <LucideIcons.SlidersHorizontal size={18} color={hasActiveFilters ? '#f43f5e' : '#a1a1aa'} />
         </TouchableOpacity>
       </View>
 
       {/* Active filter chips */}
-      {(selectedRegion || selectedRole) && (
+      {hasActiveFilters && (
         <View className="flex-row flex-wrap gap-2 px-4 pb-3">
+          {selectedRadius !== null && (
+            <TouchableOpacity onPress={() => { setSelectedRadius(null); }} className="flex-row items-center bg-rose-500/20 rounded-full px-3 py-1.5">
+              <LucideIcons.Navigation size={12} color="#f43f5e" />
+              <Text className="text-rose-400 text-sm ml-1">{selectedRadius} km</Text>
+              <LucideIcons.X size={12} color="#f43f5e" style={{ marginLeft: 4 }} />
+            </TouchableOpacity>
+          )}
           {selectedRegion && (
             <TouchableOpacity onPress={() => { setSelectedRegion(null); }} className="flex-row items-center bg-rose-500/20 rounded-full px-3 py-1.5">
               <LucideIcons.MapPin size={12} color="#f43f5e" />
@@ -191,22 +238,47 @@ export default function DiscoverScreen() {
               </TouchableOpacity>
             </View>
 
+            {/* Radius filter — only shown when GPS is available */}
+            {location.coords && (
+              <View className="mb-6">
+                <Text className="text-foreground font-bold mb-3">{t("距离")}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                  <View className="flex-row gap-2">
+                    {RADIUS_OPTIONS.map(opt => {
+                      const active = selectedRadius === opt.value;
+                      return (
+                        <TouchableOpacity
+                          key={String(opt.value)}
+                          onPress={() => { setSelectedRadius(active ? null : opt.value); setFilterVisible(false); }}
+                          className={`px-4 py-2 rounded-full ${active ? 'bg-rose-500' : 'bg-card border border-border'}`}
+                        >
+                          <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
+                            {opt.value === null ? t("不限") : opt.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </ScrollView>
+              </View>
+            )}
+
             <FilterSection
               title={t("地区")}
               options={regions}
               selected={selectedRegion}
-              onSelect={(value) => applyFilters(value, selectedRole)}
+              onSelect={(value) => { setSelectedRegion(value); setFilterVisible(false); }}
             />
 
             <FilterSection
               title={t("角色")}
               options={roles}
               selected={selectedRole}
-              onSelect={(value) => applyFilters(selectedRegion, value)}
+              onSelect={(value) => { setSelectedRole(value); setFilterVisible(false); }}
             />
 
             <TouchableOpacity
-              onPress={() => applyFilters(null, null)}
+              onPress={() => { setSelectedRegion(null); setSelectedRole(null); setSelectedRadius(null); setFilterVisible(false); }}
               className="mt-4 py-3 items-center"
             >
               <Text className="text-muted-foreground">{t("清除所有筛选")}</Text>
