@@ -18,7 +18,6 @@ export function MasonryList<T>({
     <FlashList
       data={data}
       numColumns={numColumns}
-      estimatedItemSize={300}
       renderItem={renderItem}
       keyExtractor={(item, index) => String((item as { id?: string }).id ?? index)}
       contentContainerStyle={{ paddingBottom: 88 }}

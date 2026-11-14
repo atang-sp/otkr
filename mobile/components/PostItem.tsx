@@ -44,9 +44,9 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
 
   const hiddenByWarning = decision === 'blur' && revealed !== token && !warningRevealed;
 
-  const profile = item.profiles || {};
-  const username = profile.username || 'Anonymous';
-  const avatarSource = profile.avatar_url ? { uri: profile.avatar_url } : require('../assets/icon.png');
+  const profile = item.profiles;
+  const username = profile?.username || 'Anonymous';
+  const avatarSource = profile?.avatar_url ? { uri: profile.avatar_url } : require('../assets/icon.png');
   const date = new Date(item.created_at).toLocaleDateString();
 
   const toggleInteraction = async (table: 'likes' | 'reposts') => {
@@ -233,7 +233,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
         <Link href={`/post/${item.id}`} asChild>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("评论动态")} className="flex-1 min-h-12 flex-row items-center">
             <LucideIcons.MessageCircle size={20} color="#9ca3af" />
-            <Text className="ml-2 text-sm text-muted-foreground">{item.comments_count > 0 ? item.comments_count : ''}</Text>
+            <Text className="ml-2 text-sm text-muted-foreground">{(item.comments_count ?? 0) > 0 ? item.comments_count : ''}</Text>
           </TouchableOpacity>
         </Link>
         <TouchableOpacity onPress={showRepostOptions} accessibilityRole="button" accessibilityLabel={t("转发动态")} className="flex-1 min-h-12 flex-row items-center justify-center">

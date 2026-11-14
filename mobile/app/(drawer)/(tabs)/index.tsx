@@ -99,15 +99,14 @@ export default function FeedScreen() {
       ) : (
         <FlashList
           data={data}
-          estimatedItemSize={300}
           keyExtractor={(item) => item.id?.toString()}
           renderItem={({ item }) => (
             <PostItem 
               item={item} 
               currentUserId={userId || ''} 
               onDeleted={() => void fetchFeed()}
-              initialLiked={item.initial_liked}
-              initialReposted={item.initial_reposted}
+              initialLiked={item.initial_liked ?? false}
+              initialReposted={item.initial_reposted ?? false}
             />
           )}
           refreshControl={
