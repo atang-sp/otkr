@@ -16,3 +16,4 @@ export * from './pagination';
 export * from './inbox';
 export * from './media';
 export * from './comments';
+export * from './discover';

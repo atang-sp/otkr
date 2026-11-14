@@ -1,6 +1,6 @@
 import { useLanguage } from '../../../components/Language';
 import { Tabs, useRouter, usePathname } from 'expo-router';
-import { Home, Plus, Bell, MessageCircle, Sparkles } from 'lucide-react-native';
+import { Home, Plus, Bell, MessageCircle, Sparkles, Compass } from 'lucide-react-native';
 import { View, TouchableOpacity } from 'react-native';
 import { useAccountNavigation } from '../../../components/AccountNavigation';
 
@@ -22,6 +22,7 @@ export default function TabLayout() {
     }}>
       <Tabs.Screen name="index" options={{ title: t("首页"), tabBarAccessibilityLabel: t("首页"), tabBarIcon: ({ color, focused }) => <Home size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
       <Tabs.Screen name="bottles" options={{ title: t("SP 喜好瓶子"), tabBarAccessibilityLabel: t("SP 喜好瓶子"), tabBarIcon: ({ color, focused }) => <Sparkles size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
+      <Tabs.Screen name="discover" options={{ title: t("发现"), tabBarAccessibilityLabel: t("发现"), tabBarIcon: ({ color, focused }) => <Compass size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
       <Tabs.Screen name="notifications" options={{ tabBarBadge: unread.notifications || undefined, title: t("通知"), tabBarAccessibilityLabel: t("通知"), tabBarIcon: ({ color, focused }) => <Bell size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
       <Tabs.Screen name="messages" options={{ tabBarBadge: unread.messages || undefined, title: t("私信"), tabBarAccessibilityLabel: t("私信"), tabBarIcon: ({ color, focused }) => <MessageCircle size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
     </Tabs>
