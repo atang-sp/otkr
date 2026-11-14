@@ -43,7 +43,7 @@ export async function presentPosts<T extends { id: string; author_id?: string; t
   // Batch-resolve viewer's bottle answers for posts that embed a bottle.
   const bottleTemplateIds = [...new Set(posts.flatMap(post =>
     post.embedded_bottle?.bottle_templates ? [post.embedded_bottle.template_id] : []))];
-  let viewerBottleMap = new Map<string, Record<string, number>>();
+  const viewerBottleMap = new Map<string, Record<string, number>>();
   if (bottleTemplateIds.length && viewerId) {
     const { data: viewerBottles } = await client.from('user_bottles').select('template_id, answers')
       .eq('user_id', viewerId).in('template_id', bottleTemplateIds);
