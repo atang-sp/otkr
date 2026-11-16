@@ -1,10 +1,9 @@
 import { useLanguage } from '../../../../components/Language';
-import { View, Text, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, Stack, Link } from 'expo-router';
 import { useState, useCallback, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
-import { FlashList } from '@shopify/flash-list';
 import { supabase } from '../../../../utils/supabase';
 import { loadFollowingPage, getProfileByUsername } from '@otkr/api';
 
@@ -45,9 +44,8 @@ export default function FollowingScreen() {
       {loading ? (
         <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#ffffff" /></View>
       ) : (
-        <FlashList
+        <FlatList
           data={users}
-          estimatedItemSize={72}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
             <Link href={`/profile/${item.username}`} asChild>
@@ -63,6 +61,8 @@ export default function FollowingScreen() {
           )}
           ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Profile.noFollowing')}</Text></View>}
           ListFooterComponent={hasMore ? <TouchableOpacity disabled={loadingMore} onPress={() => void fetchPage(true)} className="p-4 items-center"><Text className="text-rose-400">{loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
+          onEndReached={() => { if (hasMore && !loadingMore) void fetchPage(true); }}
+          onEndReachedThreshold={0.5}
         />
       )}
     </View>

@@ -1,9 +1,8 @@
 import { useLanguage } from '../../components/Language';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { Stack, Link, useRouter } from 'expo-router';
 import { useState, useCallback, useRef } from 'react';
-import { FlashList } from '@shopify/flash-list';
 import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
 import { searchPosts, searchProfiles, getTrendingTags } from '@otkr/api';
@@ -104,9 +103,8 @@ export default function SearchScreen() {
           </>}
         </View>
       ) : activeTab === 'people' ? (
-        <FlashList
+        <FlatList
           data={profiles}
-          estimatedItemSize={72}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
             <Link href={`/profile/${item.username}`} asChild>
@@ -123,9 +121,8 @@ export default function SearchScreen() {
           ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View>}
         />
       ) : (
-        <FlashList
+        <FlatList
           data={posts}
-          estimatedItemSize={200}
           keyExtractor={item => item.id}
           renderItem={({ item }) => (
             <PostItem item={item} currentUserId={userId || ''} initialLiked={item.initial_liked ?? false} initialReposted={item.initial_reposted ?? false} />

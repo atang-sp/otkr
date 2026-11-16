@@ -54,7 +54,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
     const options = {viewerId:currentUserId || '',before:older ? cursor.current || undefined : undefined};
     const page = activeTab === 'bookmarks' ? await loadBookmarkPage(supabase,{...options})
       : activeTab === 'posts' ? await loadPostPage(supabase,{...options,authorId:profileId})
-      : await loadProfileActivityPage(supabase,{...options,kind:activeTab,profileId});
+      : await loadProfileActivityPage(supabase,{...options,kind:activeTab as 'likes' | 'reposts',profileId});
     if (request !== requestId.current) return;
     setPosts(previous => older ? [...previous,...page.posts.filter(post=>!previous.some(existing=>existing.id===post.id))] : page.posts);
     cursor.current=page.cursor; setHasMore(page.hasMore);
@@ -78,7 +78,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
             ]).then(([b, m]) => ({ kind: 'bottles' as const, bottles: b, mine: m }))
           : (activeTab === 'posts'
               ? loadPostPage(supabase, { ...tabOptions, authorId: next.id })
-              : loadProfileActivityPage(supabase, { ...tabOptions, kind: activeTab, profileId: next.id })
+              : loadProfileActivityPage(supabase, { ...tabOptions, kind: activeTab as 'likes' | 'reposts', profileId: next.id })
             ).then(page => ({ kind: 'posts' as const, page })),
       ]);
       if (request !== requestId.current) return;

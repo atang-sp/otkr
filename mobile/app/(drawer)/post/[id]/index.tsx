@@ -1,11 +1,11 @@
-import { useLanguage } from '../../../components/Language';
+import { useLanguage } from '../../../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { supabase } from '../../../utils/supabase';
-import PostItem from '../../../components/PostItem';
-import { ContentGate } from '../../../components/ContentPreferences';
+import { supabase } from '../../../../utils/supabase';
+import PostItem from '../../../../components/PostItem';
+import { ContentGate } from '../../../../components/ContentPreferences';
 import { addComment, removeComment, presentPosts, getPostWithAuthor, loadCommentPage, mergeComments, toggleCommentLike as apiToggleCommentLike, loadQuoteReposts, type TimelineCursor } from '@otkr/api';
 import type { CommentWithAuthor, PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
