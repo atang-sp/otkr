@@ -1,5 +1,5 @@
 import { useLanguage } from './Language';
-import { View, Text, TouchableOpacity, Dimensions } from 'react-native';
+import { View, Text, TouchableOpacity, Dimensions, Linking } from 'react-native';
 import { Image } from 'expo-image';
 import * as LucideIcons from 'lucide-react-native';
 import { useRouter } from 'expo-router';
@@ -11,7 +11,7 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import type { DiscoverProfile } from '@otkr/api';
+import { formatDistanceLabel, type DiscoverProfile } from '@otkr/api';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.3;
@@ -20,11 +20,14 @@ interface DiscoverCardProps {
   profile: DiscoverProfile;
   onDismiss: () => void;
   onFollow: (profileId: string) => void;
+  forumBaseUrl?: string;
 }
 
-export default function DiscoverCard({ profile, onDismiss, onFollow }: DiscoverCardProps) {
+export default function DiscoverCard({ profile, onDismiss, onFollow, forumBaseUrl }: DiscoverCardProps) {
   const { t } = useLanguage();
   const router = useRouter();
+  const isShowcase = !!(profile as DiscoverProfile & { is_showcase?: boolean }).is_showcase;
+  const sourceUsername = (profile as DiscoverProfile & { source_username?: string | null }).source_username;
 
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -97,8 +100,18 @@ export default function DiscoverCard({ profile, onDismiss, onFollow }: DiscoverC
           </View>
         </Animated.View>
 
+        {/* Showcase badge */}
+        {isShowcase && (
+          <View className="items-center pt-4 pb-0">
+            <View className="flex-row items-center bg-amber-500/20 rounded-full px-3 py-1">
+              <LucideIcons.Globe size={12} color="#f59e0b" />
+              <Text className="text-amber-500 text-xs font-bold ml-1">{t("来自论坛")}</Text>
+            </View>
+          </View>
+        )}
+
         {/* Avatar */}
-        <View className="items-center pt-8 pb-4">
+        <View className={`items-center ${isShowcase ? 'pt-3' : 'pt-8'} pb-4`}>
           <Image
             source={avatarSource}
             style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: '#18181b' }}
@@ -129,14 +142,18 @@ export default function DiscoverCard({ profile, onDismiss, onFollow }: DiscoverC
 
         {/* Info tags */}
         <View className="flex-row flex-wrap justify-center gap-2 px-6 pb-3">
-          {profile.distance_km !== null && (
-            <View className="px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 flex-row items-center">
-              <LucideIcons.Navigation size={12} color="#22c55e" />
-              <Text className="text-green-500 text-sm font-medium ml-1">
-                {profile.distance_km < 1 ? '< 1 km' : `${profile.distance_km} km`}
-              </Text>
-            </View>
-          )}
+          {(() => {
+            const label = formatDistanceLabel(profile.distance_km);
+            if (!label) return null;
+            return (
+              <View className="px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 flex-row items-center">
+                <LucideIcons.Navigation size={12} color="#22c55e" />
+                <Text className="text-green-500 text-sm font-medium ml-1">
+                  {label === 'sameCity' ? t('同城') : label}
+                </Text>
+              </View>
+            );
+          })()}
           {!!profile.location_region && (
             <View className="px-3 py-1.5 rounded-full bg-muted flex-row items-center">
               <LucideIcons.MapPin size={12} color="#a1a1aa" />
@@ -191,38 +208,66 @@ export default function DiscoverCard({ profile, onDismiss, onFollow }: DiscoverC
             <LucideIcons.X size={24} color="#ef4444" />
           </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => router.push(`/profile/${profile.username}`)}
-            accessibilityRole="button"
-            accessibilityLabel={t("查看主页")}
-            className="w-14 h-14 rounded-full bg-muted items-center justify-center"
-          >
-            <LucideIcons.User size={24} color="#a1a1aa" />
-          </TouchableOpacity>
+          {isShowcase ? (
+            <>
+              <TouchableOpacity
+                onPress={() => {
+                  if (forumBaseUrl && sourceUsername) {
+                    void Linking.openURL(`${forumBaseUrl}/u/${sourceUsername}/summary`);
+                  }
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={t("在论坛查看")}
+                className="w-14 h-14 rounded-full bg-amber-500/20 items-center justify-center"
+              >
+                <LucideIcons.ExternalLink size={24} color="#f59e0b" />
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => router.push(`/profile/${profile.username}/ask`)}
-            accessibilityRole="button"
-            accessibilityLabel={t("提问")}
-            className="w-14 h-14 rounded-full bg-muted items-center justify-center"
-          >
-            <LucideIcons.MessageSquare size={24} color="#8b5cf6" />
-          </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => dismiss('right')}
+                accessibilityRole="button"
+                accessibilityLabel={t("邀请加入")}
+                className="w-14 h-14 rounded-full bg-rose-500/20 items-center justify-center"
+              >
+                <LucideIcons.UserPlus size={24} color="#f43f5e" />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <TouchableOpacity
+                onPress={() => router.push(`/profile/${profile.username}`)}
+                accessibilityRole="button"
+                accessibilityLabel={t("查看主页")}
+                className="w-14 h-14 rounded-full bg-muted items-center justify-center"
+              >
+                <LucideIcons.User size={24} color="#a1a1aa" />
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            onPress={() => dismiss('right')}
-            accessibilityRole="button"
-            accessibilityLabel={t("关注")}
-            className="w-14 h-14 rounded-full bg-rose-500/20 items-center justify-center"
-          >
-            <LucideIcons.Heart size={24} color="#f43f5e" />
-          </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => router.push(`/profile/${profile.username}/ask`)}
+                accessibilityRole="button"
+                accessibilityLabel={t("提问")}
+                className="w-14 h-14 rounded-full bg-muted items-center justify-center"
+              >
+                <LucideIcons.MessageSquare size={24} color="#8b5cf6" />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => dismiss('right')}
+                accessibilityRole="button"
+                accessibilityLabel={t("关注")}
+                className="w-14 h-14 rounded-full bg-rose-500/20 items-center justify-center"
+              >
+                <LucideIcons.Heart size={24} color="#f43f5e" />
+              </TouchableOpacity>
+            </>
+          )}
         </View>
 
         {/* Swipe hint */}
         <View className="items-center pb-4">
           <Text className="text-muted-foreground/50 text-xs">
-            {t("← 跳过 | 关注 →")}
+            {isShowcase ? t("← 跳过 | 邀请加入 →") : t("← 跳过 | 关注 →")}
           </Text>
         </View>
       </Animated.View>

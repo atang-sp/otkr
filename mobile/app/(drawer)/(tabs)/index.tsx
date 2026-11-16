@@ -41,7 +41,7 @@ export default function FeedScreen() {
       if (authError || !user) throw new Error('Authentication unavailable');
       if (request !== requestId.current) return;
       setUserId(user.id);
-      const page = await loadPostPage(supabase,{ viewerId:user.id,following:activeTab==='following',tag:activeTag,before:older ? cursor.current || undefined : undefined });
+      const page = await loadPostPage(supabase,{ viewerId:user.id,following:activeTab==='following',forYou:activeTab==='forYou',tag:activeTag,before:older ? cursor.current || undefined : undefined });
       if (request !== requestId.current) return;
       setData(previous => older ? [...previous,...page.posts.filter(post=>!previous.some(existing=>existing.id===post.id))] : page.posts);
       cursor.current = page.cursor;
@@ -99,7 +99,7 @@ export default function FeedScreen() {
       ) : (
         <FlashList
           data={data}
-          keyExtractor={(item) => item.id?.toString()}
+          keyExtractor={(item) => item.feed_comment ? `${item.id}-c-${item.feed_comment.id}` : item.id?.toString()}
           renderItem={({ item }) => (
             <PostItem 
               item={item} 

@@ -1,13 +1,16 @@
 import { useLanguage } from '../../../components/Language';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Modal, Pressable } from 'react-native';
-import { useFocusEffect } from 'expo-router';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Modal, Pressable, Linking, Platform } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
-import { discoverProfiles, getDistinctRegions, getDistinctRoles, toggleFollow as apiToggleFollow, updateLocation } from '@otkr/api';
+import { discoverProfiles, getDistinctRegions, getDistinctRoles, getRegionUserCount, getProfile, toggleFollow as apiToggleFollow, updateLocation } from '@otkr/api';
 import type { DiscoverProfile } from '@otkr/api';
 import DiscoverCard from '../../../components/DiscoverCard';
 import { useLocation } from '../../../hooks/useLocation';
 import * as LucideIcons from 'lucide-react-native';
+
+const FORUM_BASE_URL = 'https://atang-sp.run.place';
+const LOCATION_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
 const RADIUS_OPTIONS = [
   { label: '10 km', value: 10 },
@@ -20,6 +23,7 @@ const RADIUS_OPTIONS = [
 
 export default function DiscoverScreen() {
   const { t, errorText } = useLanguage();
+  const router = useRouter();
   const location = useLocation();
 
   const [profiles, setProfiles] = useState<DiscoverProfile[]>([]);
@@ -30,7 +34,7 @@ export default function DiscoverScreen() {
   const [hasMore, setHasMore] = useState(false);
   const offset = useRef(0);
   const requestId = useRef(0);
-  const locationSynced = useRef(false);
+  const lastLocationSync = useRef(0);
 
   // Filters
   const [regions, setRegions] = useState<string[]>([]);
@@ -39,19 +43,21 @@ export default function DiscoverScreen() {
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
   const [filterVisible, setFilterVisible] = useState(false);
+  const [viewerRegion, setViewerRegion] = useState<string | null>(null);
+  const [regionCount, setRegionCount] = useState<number | null>(null);
 
-  // Request GPS on first focus and silently sync to profile
+  // Request GPS on focus, re-sync if stale (> 10 min)
   useFocusEffect(useCallback(() => {
-    if (!locationSynced.current) {
-      void location.refresh().then(async (coords) => {
-        if (!coords) return;
-        locationSynced.current = true;
-        try {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) await updateLocation(supabase, user.id, coords);
-        } catch { /* non-critical */ }
-      });
-    }
+    const now = Date.now();
+    if (now - lastLocationSync.current < LOCATION_REFRESH_INTERVAL_MS) return;
+    void location.refresh().then(async (coords) => {
+      if (!coords) return;
+      lastLocationSync.current = Date.now();
+      try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) await updateLocation(supabase, user.id, coords);
+      } catch { /* non-critical */ }
+    });
     return () => {};
   }, [location.refresh]));
 
@@ -111,11 +117,26 @@ export default function DiscoverScreen() {
     } catch { /* filters are optional */ }
   }, []);
 
+  const loadViewerRegion = useCallback(async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+      const profile = await getProfile(supabase, user.id);
+      const region = profile.location_region;
+      setViewerRegion(region);
+      if (region) {
+        const count = await getRegionUserCount(supabase, region);
+        setRegionCount(count);
+      }
+    } catch { /* non-critical */ }
+  }, []);
+
   useFocusEffect(useCallback(() => {
     void loadProfiles(true);
     void loadFilters();
+    void loadViewerRegion();
     return () => { requestId.current++; };
-  }, [loadProfiles, loadFilters]));
+  }, [loadProfiles, loadFilters, loadViewerRegion]));
 
   const handleDismiss = useCallback(() => {
     setCurrentIndex(prev => {
@@ -129,6 +150,8 @@ export default function DiscoverScreen() {
 
   const handleFollow = async (profileId: string) => {
     if (!userId) return;
+    const target = profiles.find(p => p.id === profileId);
+    if (target?.is_showcase) return;
     try {
       await apiToggleFollow(supabase, profileId);
     } catch { /* silent */ }
@@ -166,6 +189,34 @@ export default function DiscoverScreen() {
           <LucideIcons.SlidersHorizontal size={18} color={hasActiveFilters ? '#f43f5e' : '#a1a1aa'} />
         </TouchableOpacity>
       </View>
+
+      {/* Location permission banner */}
+      {location.denied && (
+        <View className="mx-4 mb-3 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl">
+          <View className="flex-row items-center mb-2">
+            <LucideIcons.MapPinOff size={16} color="#eab308" />
+            <Text className="text-yellow-500 font-bold text-sm ml-2">{t("Settings.locationPermissionTitle")}</Text>
+          </View>
+          <Text className="text-muted-foreground text-xs mb-3">{t("Settings.locationPermissionBody")}</Text>
+          <View className="flex-row gap-2">
+            <TouchableOpacity
+              onPress={() => {
+                if (Platform.OS === 'ios') void Linking.openURL('app-settings:');
+                else if (Platform.OS === 'android') void Linking.openSettings();
+              }}
+              className="flex-1 bg-yellow-500/20 rounded-full py-2 items-center"
+            >
+              <Text className="text-yellow-500 text-xs font-bold">{t("Settings.locationPermissionOpenSettings")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => void location.refresh()}
+              className="flex-1 bg-card border border-border rounded-full py-2 items-center"
+            >
+              <Text className="text-foreground text-xs">{t("Settings.locationPermissionRetry")}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
 
       {/* Active filter chips */}
       {hasActiveFilters && (
@@ -210,11 +261,19 @@ export default function DiscoverScreen() {
             <Text className="text-foreground text-lg font-bold mt-4 text-center">
               {t("暂时没有更多人了")}
             </Text>
+            {viewerRegion && regionCount !== null && (
+              <Text className="text-muted-foreground text-sm mt-2 text-center">
+                {t("Discover.regionCount", { region: viewerRegion, count: regionCount })}
+              </Text>
+            )}
             <Text className="text-muted-foreground text-sm mt-2 text-center">
-              {t("试试调整筛选条件，或稍后再来看看")}
+              {t("邀请你附近的朋友加入，成为这里的第一批人")}
             </Text>
-            <TouchableOpacity onPress={() => void loadProfiles(true)} className="mt-6 bg-rose-500 rounded-full px-6 py-3">
-              <Text className="text-white font-bold">{t("重新发现")}</Text>
+            <TouchableOpacity onPress={() => router.push('/settings/invites')} className="mt-6 bg-rose-500 rounded-full px-6 py-3">
+              <Text className="text-white font-bold">{t("邀请朋友")}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => void loadProfiles(true)} className="mt-3 px-6 py-3">
+              <Text className="text-muted-foreground">{t("重新发现")}</Text>
             </TouchableOpacity>
           </View>
         ) : currentProfile ? (
@@ -223,6 +282,7 @@ export default function DiscoverScreen() {
             profile={currentProfile}
             onDismiss={handleDismiss}
             onFollow={handleFollow}
+            forumBaseUrl={FORUM_BASE_URL}
           />
         ) : null}
       </View>

@@ -6,7 +6,7 @@ import type { Database } from '@otkr/types';
 import { supabase } from '../utils/supabase';
 import BottlePoster from './BottlePoster';
 import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
-import { getAllBottleTemplates, getUserBottlesWithTemplates, shareBottleToFeed, getBottleShareStatus } from '@otkr/api';
+import { getAllBottleTemplates, getUserBottlesWithTemplates, shareBottleToFeed, getBottleShareStatus, getProfile, getRegionUserCount } from '@otkr/api';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
 type SavedBottle = Database['public']['Tables']['user_bottles']['Row'];
@@ -23,6 +23,7 @@ export default function PreferenceBottlesScreen() {
   const [reload, setReload] = useState(0);
   const [sharedIds, setSharedIds] = useState<Set<string>>(new Set());
   const [sharing, setSharing] = useState<string | null>(null);
+  const [regionTag, setRegionTag] = useState<{ region: string; count: number } | undefined>();
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -43,6 +44,11 @@ export default function PreferenceBottlesScreen() {
           setSaved(savedResult ?? []);
           const shared = await getBottleShareStatus(supabase, (savedResult ?? []).map(b => b.id));
           if (active) setSharedIds(shared);
+          const profile = await getProfile(supabase, auth.user.id);
+          if (active && profile.location_region) {
+            const count = await getRegionUserCount(supabase, profile.location_region);
+            if (active) setRegionTag({ region: profile.location_region, count });
+          }
         }
       } catch {
         if (active) setError('Mobile.p30');
@@ -108,7 +114,7 @@ export default function PreferenceBottlesScreen() {
           const alreadyShared = sharedIds.has(bottle.id);
           return <View key={bottle.id} className="bg-card border border-border rounded-2xl p-4 mb-4">
             <Text className="text-foreground text-xl font-bold mb-4">{template.creator_id ? template.title : t(template.title)}</Text>
-            <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'} sections={bottleSections(template.schema)} answers={bottleAnswers(bottle.answers, template.schema)} color={bottle.color_hex || '#9370DB'} />
+            <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'} sections={bottleSections(template.schema)} answers={bottleAnswers(bottle.answers, template.schema)} color={bottle.color_hex || '#9370DB'} regionTag={regionTag} />
             <View className="flex-row justify-center mt-1">
               <TouchableOpacity onPress={() => router.push(`/bottles/${template.id}`)} accessibilityRole="button" className="py-3 px-4">
                 <Text className="text-purple-400 font-bold">{t("编辑喜好")}</Text>

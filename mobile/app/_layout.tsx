@@ -38,7 +38,10 @@ async function registerPushNotifications(userId: string) {
   if (finalStatus !== 'granted') return;
   
   const token = (await Notifications.getExpoPushTokenAsync()).data;
-  await supabase.from('profiles').update({ push_token: token }).eq('id', userId);
+  await Promise.all([
+    supabase.from('profiles').update({ push_token: token }).eq('id', userId),
+    supabase.from('push_tokens').upsert({ user_id: userId, token, platform: 'expo' }, { onConflict: 'user_id,token' }),
+  ]);
 }
 
 export default function RootLayout() {

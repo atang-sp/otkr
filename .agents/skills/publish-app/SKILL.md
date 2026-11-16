@@ -1,7 +1,7 @@
 ---
 name: publish-app
 description: >-
-  Use this skill when the user asks to "发版" (publish / release) the app. This skill automates the release process on the master branch, including committing, ensuring CI passes, pushing, and tagging.
+  Use this skill when the user asks to publish, release, deploy, or finalize changes for the app. Trigger keywords include: 发版, 部署, 总结进展, 提交代码, 提交MR, 合并MR, git commit, push, merge, deploy, release, tag. This skill automates the release process on the master branch, including committing, ensuring CI passes, pushing, and tagging.
 ---
 
 # Publish App Workflow (发版流程)

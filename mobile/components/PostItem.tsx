@@ -12,7 +12,7 @@ import { serverOperation } from '../utils/server';
 import { formatRelativeTime } from '../utils/time';
 import MarkdownContent from './MarkdownContent';
 import { useAccountNavigation } from './AccountNavigation';
-import { RequestOutcomeUnknownError, bottleAnswers, bottleSections, bottleCompatibility, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost } from '@otkr/api';
+import { RequestOutcomeUnknownError, bottleAnswers, bottleSections, bottleCompatibility, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport } from '@otkr/api';
 import type { PostWithAuthor, TrailPost } from '@otkr/types';
 import PreferenceBottleGrid from './PreferenceBottleGrid';
 
@@ -36,6 +36,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const [likeCount, setLikeCount] = useState(item.likes_count || 0);
   const [reposted, setReposted] = useState(initialReposted);
   const [repostCount, setRepostCount] = useState(item.reposts_count || 0);
+  const [bookmarked, setBookmarked] = useState(item.initial_bookmarked ?? false);
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<'unknown' | 'failed' | null>(null);
@@ -48,6 +49,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const username = profile?.username || 'Anonymous';
   const avatarSource = profile?.avatar_url ? { uri: profile.avatar_url } : require('../assets/icon.png');
   const date = formatRelativeTime(item.created_at);
+  const isEdited = !!item.edited_at;
 
   const toggleInteraction = async (table: 'likes' | 'reposts') => {
     if (!currentUserId || pending.current) return;
@@ -65,6 +67,15 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   };
   const handleLike = () => toggleInteraction('likes');
   const handleQuickRepost = () => toggleInteraction('reposts');
+  const handleBookmark = async () => {
+    if (!currentUserId || pending.current) return;
+    pending.current = true;
+    try {
+      const { bookmarked: now } = await apiToggleBookmark(supabase, item.id);
+      setBookmarked(now);
+    } catch (error) { Alert.alert(t("Error"), errorText(error)); }
+    finally { pending.current = false; }
+  };
   const handleDelete = async () => {
     if (pending.current || deletePending) return;
     pending.current = true; setDeletePending(true); setDeleteError(null);
@@ -99,9 +110,77 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
     );
   };
 
+  const isRepost = !compact && item.feed_type === 'repost' && !!item.reposter;
+  const isComment = !compact && item.feed_type === 'comment' && !!item.feed_comment;
   if (!loaded || decision === 'hide') return null;
+
+  if (isComment) {
+    const fc = item.feed_comment!;
+    return (
+      <View className="border-b border-border bg-background">
+        <View className="flex-row items-center px-4 pt-2 pb-0.5">
+          <View className="w-10 mr-3 items-end">
+            <LucideIcons.MessageCircle size={14} color="#6366f1" />
+          </View>
+          <Link href={`/profile/${fc.author.username}`} asChild>
+            <TouchableOpacity>
+              <Text className="text-sm text-indigo-400 font-medium">{t('Feed.commentedOn', { username: fc.author.username })}</Text>
+            </TouchableOpacity>
+          </Link>
+        </View>
+        <Pressable className="px-4 py-3" accessibilityRole="button" accessibilityLabel={t("Parity.view")} onPress={() => router.push(`/post/${item.id}`)}>
+          <View className="bg-card border border-border rounded-xl p-3 mb-3">
+            <View className="flex-row">
+              <Link href={`/profile/${username}`} asChild>
+                <TouchableOpacity className="mr-2.5">
+                  <Image source={avatarSource} className="w-8 h-8 rounded-full bg-muted" />
+                </TouchableOpacity>
+              </Link>
+              <View className="flex-1 min-w-0 mr-2">
+                <Text numberOfLines={1} className="text-sm font-bold text-foreground">{username}</Text>
+                {!!item.caption && <Text numberOfLines={2} className="text-sm text-muted-foreground mt-0.5">{item.caption}</Text>}
+              </View>
+              {item.image_url && (
+                <Image source={{ uri: item.compressed_image_url || item.image_url }} className="w-14 h-14 rounded-lg bg-muted" contentFit="cover" />
+              )}
+            </View>
+          </View>
+          <Text className="text-base text-foreground mb-1">{fc.content}</Text>
+        </Pressable>
+        <View className="flex-row items-center justify-between px-4 pb-3">
+          <Link href={`/post/${item.id}`} asChild>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("评论动态")} className="flex-1 min-h-12 flex-row items-center">
+              <LucideIcons.MessageCircle size={20} color="#9ca3af" />
+              <Text className="ml-2 text-sm text-muted-foreground">{(item.comments_count ?? 0) > 0 ? item.comments_count : ''}</Text>
+            </TouchableOpacity>
+          </Link>
+          <TouchableOpacity onPress={handleLike} accessibilityRole="button" accessibilityLabel={t(liked ? "Parity.unlike" : "Parity.like")} accessibilityState={{ selected: liked }} className="flex-1 min-h-12 flex-row items-center justify-center">
+            <LucideIcons.Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
+            <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-muted-foreground"}`}>{likeCount > 0 ? likeCount : ''}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={handleBookmark} accessibilityRole="button" accessibilityLabel={t(bookmarked ? "Post.removeBookmark" : "Post.bookmark")} className="min-h-12 flex-row items-center justify-end pl-2">
+            <LucideIcons.Bookmark size={20} color={bookmarked ? "#3b82f6" : "#9ca3af"} fill={bookmarked ? "#3b82f6" : "none"} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
   return (
-    <View className={compact ? "p-2 mb-2 bg-card rounded-xl" : "flex-row px-4 py-3 border-b border-border bg-background"}>
+    <View className={compact ? "p-2 mb-2 bg-card rounded-xl" : "border-b border-border bg-background"}>
+      {isRepost && (
+        <View className="flex-row items-center px-4 pt-2 pb-0.5">
+          <View className="w-10 mr-3 items-end">
+            <LucideIcons.Repeat size={14} color="#10b981" />
+          </View>
+          <Link href={`/profile/${item.reposter!.username}`} asChild>
+            <TouchableOpacity>
+              <Text className="text-sm text-green-500 font-medium">{t('Feed.repostedBy', { username: item.reposter!.username })}</Text>
+            </TouchableOpacity>
+          </Link>
+        </View>
+      )}
+      <View className={compact ? "" : "flex-row px-4 py-3"}>
       {!compact && <Link href={`/profile/${username}`} asChild>
         <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("Sidebar.profile") + " @" + username} className="mr-3">
           <Image source={avatarSource} className="w-10 h-10 rounded-full bg-muted" />
@@ -114,7 +193,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
             {compact && <Image source={avatarSource} className="w-10 h-10 rounded-full mr-3 bg-muted" />}
             <View className="flex-1 min-w-0">
               <Text numberOfLines={1} className="text-base font-bold text-foreground">{username}</Text>
-              <Text className="text-xs text-muted-foreground">{date}</Text>
+              <Text className="text-xs text-muted-foreground">{date}{isEdited ? ` · ${t('Post.edited')}` : ''}</Text>
             </View>
           </TouchableOpacity>
         </Link>
@@ -124,20 +203,20 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
           accessibilityRole="button" accessibilityLabel={t("更多动态操作")}
           onPress={() => {
             Alert.alert(t("More Options"), t("What would you like to do?"), [
-              ...(currentUserId === item.author_id ? [{ text: t("Delete Post"), style: 'destructive' as const, onPress: () => Alert.alert(t("Delete Post"), t("Delete this post? This cannot be undone."), [
-                { text: t("Cancel"), style: 'cancel' },
-                { text: t("Delete"), style: 'destructive', onPress: () => { void handleDelete(); } },
-              ]) }] : []),
-              { text: t("Report Post"), style: "destructive", onPress: async () => {
-                if (!currentUserId) { Alert.alert(t("Error"), t("Please sign in again.")); return; }
-                const { error } = await (supabase as any).from('reports').insert({
-                  reporter_id: currentUserId,
-                  target_type: 'post',
-                  target_id: item.id,
-                  reason: 'Inappropriate Content'
-                });
-                if (!error) Alert.alert(t("Reported"), t("The post has been reported."));
-                else Alert.alert(t("Error"), t("Could not submit report."));
+              ...(currentUserId === item.author_id ? [
+                ...(new Date(item.created_at).getTime() > Date.now() - 30 * 60 * 1000 ? [{ text: t("Post.edit"), onPress: () => router.push(`/post/${item.id}/edit`) }] : []),
+                { text: t("Delete Post"), style: 'destructive' as const, onPress: () => Alert.alert(t("Delete Post"), t("Delete this post? This cannot be undone."), [
+                  { text: t("Cancel"), style: 'cancel' },
+                  { text: t("Delete"), style: 'destructive', onPress: () => { void handleDelete(); } },
+                ]) }
+              ] : []),
+              { text: t("Report Post"), style: "destructive", onPress: () => {
+                Alert.alert(t("Report Post"), t("Post.reportReason"), [
+                  { text: t("Post.reportSpam"), onPress: () => void submitReport(supabase, 'post', item.id, 'Spam').then(() => Alert.alert(t("Reported"), t("The post has been reported."))).catch(e => Alert.alert(t("Error"), String(e))) },
+                  { text: t("Post.reportInappropriate"), onPress: () => void submitReport(supabase, 'post', item.id, 'Inappropriate Content').then(() => Alert.alert(t("Reported"), t("The post has been reported."))).catch(e => Alert.alert(t("Error"), String(e))) },
+                  { text: t("Post.reportHarassment"), onPress: () => void submitReport(supabase, 'post', item.id, 'Harassment').then(() => Alert.alert(t("Reported"), t("The post has been reported."))).catch(e => Alert.alert(t("Error"), String(e))) },
+                  { text: t("Cancel"), style: "cancel" },
+                ]);
               }},
               { text: t("Cancel"), style: "cancel" }
             ]);
@@ -192,7 +271,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       {item.tags && item.tags.length > 0 && (
         <View className="flex-row flex-wrap gap-1 mb-2">
           {item.tags.map((tag: string) => (
-            <TouchableOpacity key={tag} onPress={() => router.navigate({ pathname: '/(drawer)/(tabs)', params: { tag } })} accessibilityRole="button"><Text className="text-sm text-rose-400">#{tag}</Text></TouchableOpacity>
+            <TouchableOpacity key={tag} onPress={() => router.push(`/tag/${encodeURIComponent(tag)}`)} accessibilityRole="button"><Text className="text-sm text-rose-400">#{tag}</Text></TouchableOpacity>
           ))}
         </View>
       )}
@@ -257,10 +336,14 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
           <LucideIcons.Repeat size={20} color={reposted ? "#10b981" : "#9ca3af"} />
           <Text className={`ml-2 text-sm ${reposted ? "text-green-500" : "text-muted-foreground"}`}>{repostCount > 0 ? repostCount : ''}</Text>
         </TouchableOpacity>
-        <TouchableOpacity onPress={handleLike} accessibilityRole="button" accessibilityLabel={t(liked ? "Parity.unlike" : "Parity.like")} accessibilityState={{ selected: liked }} className="flex-1 min-h-12 flex-row items-center justify-end">
+        <TouchableOpacity onPress={handleLike} accessibilityRole="button" accessibilityLabel={t(liked ? "Parity.unlike" : "Parity.like")} accessibilityState={{ selected: liked }} className="flex-1 min-h-12 flex-row items-center justify-center">
           <LucideIcons.Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
           <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-muted-foreground"}`}>{likeCount > 0 ? likeCount : ''}</Text>
         </TouchableOpacity>
+        <TouchableOpacity onPress={handleBookmark} accessibilityRole="button" accessibilityLabel={t(bookmarked ? "Post.removeBookmark" : "Post.bookmark")} className="min-h-12 flex-row items-center justify-end pl-2">
+          <LucideIcons.Bookmark size={20} color={bookmarked ? "#3b82f6" : "#9ca3af"} fill={bookmarked ? "#3b82f6" : "none"} />
+        </TouchableOpacity>
+      </View>
       </View>
       </View>
     </View>

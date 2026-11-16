@@ -19,7 +19,8 @@ export interface UseLocationResult {
  * coordinates. Returns null (and sets `denied`) when the user declines.
  *
  * The hook fetches location once on first call to `refresh()`. Subsequent
- * calls re-fetch. On web this is a no-op that always returns null.
+ * calls re-fetch. On web uses the browser Geolocation API; on native uses
+ * expo-location.
  */
 export function useLocation(): UseLocationResult {
   const [coords, setCoords] = useState<Coords | null>(null);
@@ -28,11 +29,33 @@ export function useLocation(): UseLocationResult {
   const fetching = useRef(false);
 
   const refresh = useCallback(async (): Promise<Coords | null> => {
-    if (Platform.OS === 'web') return null;
     if (fetching.current) return coords;
     fetching.current = true;
     setLoading(true);
     try {
+      if (Platform.OS === 'web') {
+        if (typeof navigator === 'undefined' || !navigator.geolocation) {
+          setDenied(true);
+          setCoords(null);
+          return null;
+        }
+        const result = await new Promise<Coords | null>((resolve) => {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => resolve({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+            () => resolve(null),
+            { enableHighAccuracy: false, timeout: 10000 },
+          );
+        });
+        if (!result) {
+          setDenied(true);
+          setCoords(null);
+          return null;
+        }
+        setDenied(false);
+        setCoords(result);
+        return result;
+      }
+
       const { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         setDenied(true);

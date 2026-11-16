@@ -1,0 +1,138 @@
+import { useLanguage } from '../../components/Language';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
+import { Image } from 'expo-image';
+import { Stack, Link, useRouter } from 'expo-router';
+import { useState, useCallback, useRef } from 'react';
+import { FlashList } from '@shopify/flash-list';
+import { supabase } from '../../utils/supabase';
+import PostItem from '../../components/PostItem';
+import { searchPosts, searchProfiles, getTrendingTags } from '@otkr/api';
+import type { PostWithAuthor } from '@otkr/types';
+import * as LucideIcons from 'lucide-react-native';
+import { useFocusEffect } from 'expo-router';
+
+type ProfileResult = { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null };
+type SearchTab = 'posts' | 'people' | 'tags';
+
+export default function SearchScreen() {
+  const { t } = useLanguage();
+  const router = useRouter();
+  const [query, setQuery] = useState('');
+  const [activeTab, setActiveTab] = useState<SearchTab>('posts');
+  const [posts, setPosts] = useState<PostWithAuthor[]>([]);
+  const [profiles, setProfiles] = useState<ProfileResult[]>([]);
+  const [trending, setTrending] = useState<string[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [searched, setSearched] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
+  const requestId = useRef(0);
+
+  useFocusEffect(useCallback(() => {
+    void (async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      setUserId(user?.id ?? null);
+      try { setTrending(await getTrendingTags(supabase)); } catch { /* ignore */ }
+    })();
+  }, []));
+
+  const doSearch = useCallback(async () => {
+    const q = query.trim();
+    if (!q) return;
+    const request = ++requestId.current;
+    setLoading(true); setSearched(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (request !== requestId.current) return;
+      if (activeTab === 'posts' || activeTab === 'tags') {
+        const result = await searchPosts(supabase, q, user?.id ?? '');
+        if (request !== requestId.current) return;
+        setPosts(result.posts);
+      } else {
+        const result = await searchProfiles(supabase, q);
+        if (request !== requestId.current) return;
+        setProfiles(result.users);
+      }
+    } catch { /* ignore */ }
+    finally { if (request === requestId.current) setLoading(false); }
+  }, [query, activeTab]);
+
+  const searchTag = (tag: string) => { setQuery(tag); setActiveTab('posts'); setSearched(false); };
+
+  return (
+    <View className="flex-1 bg-background">
+      <Stack.Screen options={{ title: t('Search.title') }} />
+      <View className="px-4 pt-3 pb-2">
+        <View className="flex-row items-center bg-card rounded-full px-4 py-2">
+          <LucideIcons.Search size={18} color="#9ca3af" />
+          <TextInput
+            className="flex-1 text-foreground ml-2 text-base"
+            placeholder={t('Search.placeholder')}
+            placeholderTextColor="#666"
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={() => void doSearch()}
+            returnKeyType="search"
+            autoCapitalize="none"
+          />
+          {!!query && <TouchableOpacity onPress={() => { setQuery(''); setSearched(false); }}><LucideIcons.X size={16} color="#9ca3af" /></TouchableOpacity>}
+        </View>
+      </View>
+
+      <View className="flex-row border-b border-border">
+        {(['posts', 'people', 'tags'] as const).map(tab => (
+          <TouchableOpacity key={tab} className={`flex-1 py-2.5 items-center border-b-2 ${activeTab === tab ? 'border-rose-500' : 'border-transparent'}`} onPress={() => { setActiveTab(tab); setSearched(false); }}>
+            <Text className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>
+              {t(`Search.tab_${tab}`)}
+            </Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+
+      {loading ? (
+        <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#ffffff" /></View>
+      ) : !searched ? (
+        <View className="p-4">
+          {trending.length > 0 && <>
+            <Text className="text-foreground font-bold mb-3">{t('Search.trending')}</Text>
+            <View className="flex-row flex-wrap gap-2">
+              {trending.map(tag => (
+                <TouchableOpacity key={tag} onPress={() => router.push(`/tag/${encodeURIComponent(tag)}`)} className="px-3 py-1.5 bg-card rounded-full">
+                  <Text className="text-rose-400">#{tag}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </>}
+        </View>
+      ) : activeTab === 'people' ? (
+        <FlashList
+          data={profiles}
+          estimatedItemSize={72}
+          keyExtractor={item => item.id}
+          renderItem={({ item }) => (
+            <Link href={`/profile/${item.username}`} asChild>
+              <TouchableOpacity className="flex-row items-center px-4 py-3 border-b border-border">
+                <Image source={item.avatar_url ? { uri: item.avatar_url } : require('../../assets/icon.png')} className="w-12 h-12 rounded-full bg-muted mr-3" />
+                <View className="flex-1 min-w-0">
+                  <Text numberOfLines={1} className="text-base font-bold text-foreground">{item.username}</Text>
+                  {!!item.role && <Text numberOfLines={1} className="text-xs text-rose-400">{item.role}</Text>}
+                  {!!item.bio && <Text numberOfLines={2} className="text-sm text-muted-foreground mt-0.5">{item.bio}</Text>}
+                </View>
+              </TouchableOpacity>
+            </Link>
+          )}
+          ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View>}
+        />
+      ) : (
+        <FlashList
+          data={posts}
+          estimatedItemSize={200}
+          keyExtractor={item => item.id}
+          renderItem={({ item }) => (
+            <PostItem item={item} currentUserId={userId || ''} initialLiked={item.initial_liked ?? false} initialReposted={item.initial_reposted ?? false} />
+          )}
+          ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View>}
+        />
+      )}
+    </View>
+  );
+}

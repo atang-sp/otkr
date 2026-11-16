@@ -17,3 +17,7 @@ export * from './inbox';
 export * from './media';
 export * from './comments';
 export * from './discover';
+export * from './search';
+export * from './notifications';
+export * from './reports';
+export * from './quote-reposts';

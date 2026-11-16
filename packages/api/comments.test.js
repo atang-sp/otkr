@@ -8,7 +8,7 @@ test('comments load beyond the first page with stable timestamp ties and visible
   const client = { from() {
     const batch = [rows.slice(0, 31), rows.slice(30, 61), rows.slice(60)][requests++];
     const query = { then: resolve => resolve({ data: batch }) };
-    for (const key of ['select','eq','order','limit','or']) query[key] = (...args) => { calls.push([key, ...args]); return query; };
+    for (const key of ['select','eq','is','order','limit','or']) query[key] = (...args) => { calls.push([key, ...args]); return query; };
     return query;
   } };
   const first = await loadCommentPage(client, 'post');
@@ -19,6 +19,6 @@ test('comments load beyond the first page with stable timestamp ties and visible
   expect(first.hasMore).toBe(true); expect(third.hasMore).toBe(false);
   expect(calls).toContainEqual(['order','id',{ascending:true}]);
   expect(calls.find(call => call[0] === 'or')[1]).toContain('id.gt.' + first.cursor.id);
-  const denied = { from() { const query = { then: resolve => resolve({ error: {} }) }; for (const key of ['select','eq','order','limit']) query[key] = () => query; return query; } };
+  const denied = { from() { const query = { then: resolve => resolve({ error: {} }) }; for (const key of ['select','eq','is','order','limit']) query[key] = () => query; return query; } };
   await expect(loadCommentPage(denied, 'post')).rejects.toThrow('Could not load comments');
 });

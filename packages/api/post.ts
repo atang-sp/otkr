@@ -44,36 +44,73 @@ export async function createPost(
   return data;
 }
 
-export async function loadPostPage(client: Client, options: { viewerId: string; authorId?: string; authorIds?: string[]; following?: boolean; tag?: string | null; before?: TimelineCursor; size?: number }) {
+export async function loadPostPage(client: Client, options: { viewerId: string; authorId?: string; authorIds?: string[]; following?: boolean; forYou?: boolean; tag?: string | null; before?: TimelineCursor; size?: number }) {
   const size = Math.max(1,Math.min(100,Math.floor(options.size ?? 30)));
   if (options.authorIds?.length === 0) return { posts: [], hasMore: false, cursor: null };
-  // Validate the cursor even for the RPC path.
   if (options.before) timelineCursorFilter(options.before,'lt');
+  type FeedEntry = { post_id: string; action_at: string; feed_type: string; reposter_id: string | null; reposter_username: string | null; comment_id: string | null; comment_content: string | null };
+  let feedPage: FeedEntry[] | undefined;
   let followingPage: { id: string; created_at: string }[] | undefined;
+  let followingIds: string[] | undefined;
   if (options.following) {
     const tags = options.tag ? normalizeTags(options.tag) : [];
     if (options.tag && tags.length !== 1) throw new BusinessError('validation','Select one valid tag.');
-    const result = await client.rpc('get_following_post_ids', { p_limit: size + 1, p_before_time: options.before?.created_at, p_before_id: options.before?.id, p_tag: tags[0] });
+    const result = await client.rpc('get_following_feed_ids', { p_limit: size + 1, p_before_time: options.before?.created_at, p_before_id: options.before?.id, p_tag: tags[0] });
     if (result.error) throw new BusinessError('database','Could not load the feed. Please retry.');
-    followingPage = result.data || [];
-    if (!followingPage.length) return { posts: [], hasMore: false, cursor: null };
+    feedPage = (result.data || []) as FeedEntry[];
+    if (!feedPage.length) return { posts: [], hasMore: false, cursor: null };
+    const fp = feedPage;
+    followingPage = fp.map(f => ({ id: f.post_id, created_at: f.action_at }));
+    followingIds = [...new Set(followingPage.slice(0, size).map(row => row.id))];
+  }
+  let forYouPage: { id: string; created_at: string }[] | undefined;
+  if (options.forYou && !options.following) {
+    const tags = options.tag ? normalizeTags(options.tag) : [];
+    if (options.tag && tags.length !== 1) throw new BusinessError('validation','Select one valid tag.');
+    const result = await client.rpc('get_for_you_feed_ids', { p_limit: size + 1, p_before_time: options.before?.created_at, p_before_id: options.before?.id, p_tag: tags[0] });
+    if (result.error) throw new BusinessError('database','Could not load the feed. Please retry.');
+    const rows = result.data || [];
+    if (!rows.length) return { posts: [], hasMore: false, cursor: null };
+    forYouPage = rows.map(r => ({ id: r.post_id, created_at: r.created_at }));
   }
   let query = client.from('posts').select('*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
     .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(size+1);
   if (options.authorId) query=query.eq('author_id',options.authorId);
   if (options.authorIds) query=query.in('author_id',options.authorIds);
-  if (followingPage) query=query.in('id',followingPage.slice(0,size).map(row=>row.id));
+  if (followingIds) query=query.in('id',followingIds);
+  if (forYouPage) query=query.in('id',forYouPage.slice(0,size).map(row=>row.id));
   if (options.tag) {
     const normalized=normalizeTags(options.tag);
     if (normalized.length !== 1) throw new BusinessError('validation','Select one valid tag.');
     query=query.contains('tags',normalized);
   }
-  if (options.before) query=query.or(timelineCursorFilter(options.before,'lt'));
+  if (options.before && !followingPage && !forYouPage) query=query.or(timelineCursorFilter(options.before,'lt'));
   const {data,error}=await query;
   if (error) throw new BusinessError('database','Could not load the feed. Please retry.');
   const rows=(data || []).slice(0,size);
-  const cursorRows = followingPage?.slice(0,size) || rows;
-  return { posts: await presentPosts(client,rows,options.viewerId), hasMore:(followingPage?.length ?? data?.length ?? 0)>size, cursor:cursorRows.length ? { id:cursorRows[cursorRows.length-1].id,created_at:cursorRows[cursorRows.length-1].created_at } : null };
+  let posts = await presentPosts(client,rows,options.viewerId);
+  if (feedPage) {
+    const feedEntries = feedPage.slice(0, size);
+    const postMap = new Map(posts.map(p => [p.id, p]));
+    posts = feedEntries.flatMap(entry => {
+      const post = postMap.get(entry.post_id);
+      if (!post) return [];
+      return [{
+        ...post,
+        feed_type: (entry.feed_type as 'original' | 'repost' | 'comment') ?? 'original',
+        reposter: entry.reposter_id ? { id: entry.reposter_id, username: entry.reposter_username! } : null,
+        feed_comment: entry.feed_type === 'comment' && entry.comment_id
+          ? { id: entry.comment_id, content: entry.comment_content!, author: { id: entry.reposter_id!, username: entry.reposter_username! } }
+          : null,
+      }];
+    });
+  }
+  if (forYouPage) {
+    const orderMap = new Map(forYouPage.slice(0,size).map((r, i) => [r.id, i]));
+    posts.sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
+  }
+  const cursorRows = followingPage?.slice(0,size) || forYouPage?.slice(0,size) || rows;
+  return { posts, hasMore:(followingPage?.length ?? forYouPage?.length ?? data?.length ?? 0)>size, cursor:cursorRows.length ? { id:cursorRows[cursorRows.length-1].id,created_at:cursorRows[cursorRows.length-1].created_at } : null };
 }
 
 export async function getLikeStatus(client: Client, postId: string, userId: string): Promise<boolean> {
@@ -113,4 +150,20 @@ export async function loadProfileActivityPage(client: Client, options: { kind: '
   if (error) throw new BusinessError('database','Could not load profile activity. Please retry.');
   const rows=(data || []).slice(0,size);
   return { posts: await presentPosts(client,rows.flatMap(row=>row.post ? [row.post] : []),options.viewerId),hasMore:(data?.length ?? 0)>size,cursor:rows.length ? {id:rows[rows.length-1].post_id,created_at:rows[rows.length-1].created_at} : null };
+}
+
+export async function editPost(client: Client, postId: string, caption: string | null, tags: string[]) {
+  const normalized = normalizeTags(tags.join(','));
+  const { error } = await client.rpc('edit_post', { p_post_id: postId, p_caption: caption ?? undefined, p_tags: normalized });
+  if (error) {
+    if (error.message?.includes('Edit window expired')) throw new BusinessError('validation', 'Edit window expired (30 min).');
+    if (error.message?.includes('Not authorized')) throw new BusinessError('unauthorized', 'Not authorized to edit this post.');
+    throw new BusinessError('database', 'Edit failed. Please retry.');
+  }
+}
+
+export async function getPostEditHistory(client: Client, postId: string) {
+  const { data, error } = await client.from('post_edit_history').select('*').eq('post_id', postId).order('edited_at', { ascending: false });
+  if (error) throw new BusinessError('database', 'Could not load edit history.');
+  return data || [];
 }

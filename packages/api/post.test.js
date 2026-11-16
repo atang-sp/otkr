@@ -22,7 +22,7 @@ function fixture(responses) {
  }}};
 }
 test('feed pages use server tag filtering, stable cursor and loaded interaction flags',async()=>{
- const {client,calls}=fixture({posts:[{data:[row,{...row,id:'extra'}]}],likes:[{data:[{post_id:row.id}]}],reposts:[{data:[]}],comments:[{data:[]}]});
+ const {client,calls}=fixture({posts:[{data:[row,{...row,id:'extra'}]}],likes:[{data:[{post_id:row.id}]}],reposts:[{data:[]}],comments:[{data:[]}],bookmarks:[{data:[]}]});
  const page=await loadPostPage(client,{viewerId:'viewer',tag:'#SP',before:row,size:1});
  expect(page.hasMore).toBe(true);expect(page.cursor).toEqual({id:row.id,created_at:row.created_at});expect(page.posts[0].initial_liked).toBe(true);
  expect(calls).toContainEqual(['posts','contains','tags',['sp']]);
@@ -37,19 +37,20 @@ test('profile activity is ordered by action time and keeps a cursor across hidde
  expect(calls.find(call=>call[1]==='or')[2]).toContain('post_id.lt.'+row.id);
 });
 test('interaction reads fail visibly and missing trails are marked unavailable',async()=>{
- const {client}=fixture({posts:[{data:[]}],likes:[{data:[]}],reposts:[{data:[]}],comments:[{data:[]}]});
+ const {client}=fixture({posts:[{data:[]}],likes:[{data:[]}],reposts:[{data:[]}],comments:[{data:[]}],bookmarks:[{data:[]}]});
  const posts=await presentPosts(client,[{...row,trail_ids:['source']}],'viewer');
  expect(posts[0].source_unavailable).toBe(true);
- const denied=fixture({likes:[{error:{code:'offline'}}],reposts:[{data:[]}],comments:[{data:[]}]});
+ const denied=fixture({likes:[{error:{code:'offline'}}],reposts:[{data:[]}],comments:[{data:[]}],bookmarks:[{data:[]}]});
  await expect(presentPosts(denied.client,[row],'viewer')).rejects.toThrow('refresh post interactions');
 });
 test('following pages filter in the database and keep a cursor when a post disappears between reads',async()=>{
- const {client,calls}=fixture({posts:[{data:[]}],likes:[{data:[]}],reposts:[{data:[]}],comments:[{data:[]}]});
+ const {client,calls}=fixture({posts:[{data:[]}],likes:[{data:[]}],reposts:[{data:[]}],comments:[{data:[]}],bookmarks:[{data:[]}]});
  const rpcCalls=[];
- client.rpc=async(name,args)=>{rpcCalls.push([name,args]);return {data:[row,{...row,id:'00000000-0000-4000-8000-000000000002'}]};};
+ const feedRow={post_id:row.id,action_at:row.created_at,feed_type:'original',reposter_id:null,reposter_username:null};
+ client.rpc=async(name,args)=>{rpcCalls.push([name,args]);return {data:[feedRow,{...feedRow,post_id:'00000000-0000-4000-8000-000000000002'}]};};
  const page=await loadPostPage(client,{viewerId:'viewer',following:true,tag:'SP',before:row,size:1});
  expect(page.posts).toEqual([]);expect(page.hasMore).toBe(true);expect(page.cursor.id).toBe(row.id);
- expect(rpcCalls).toEqual([['get_following_post_ids',{p_limit:2,p_before_time:row.created_at,p_before_id:row.id,p_tag:'sp'}]]);
+ expect(rpcCalls).toEqual([['get_following_feed_ids',{p_limit:2,p_before_time:row.created_at,p_before_id:row.id,p_tag:'sp'}]]);
  expect(calls).toContainEqual(['posts','in','id',[row.id]]);
  expect(calls.some(call=>call[1]==='in'&&call[2]==='author_id')).toBe(false);
 });

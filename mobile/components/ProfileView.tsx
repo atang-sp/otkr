@@ -3,7 +3,7 @@ import { View, Text, ActivityIndicator, Image, TouchableOpacity, Alert } from 'r
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '../utils/supabase';
 import PostItem from './PostItem';
-import { loadPostPage, loadProfileActivityPage, getOrCreateConversation, blockUser, getProfileByUsername, getFollowStatus, getFollowCounts, getUserBottlesWithTemplates, toggleFollow as apiToggleFollow, type TimelineCursor } from '@otkr/api';
+import { loadPostPage, loadProfileActivityPage, loadBookmarkPage, getOrCreateConversation, blockUser, getProfileByUsername, getFollowStatus, getFollowCounts, getUserBottlesWithTemplates, toggleFollow as apiToggleFollow, type TimelineCursor } from '@otkr/api';
 import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from './BottlePoster';
 import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
@@ -24,7 +24,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
   const [bottles, setBottles] = useState<ProfileBottle[]>([]);
   const [posts, setPosts] = useState<PostWithAuthor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'likes' | 'bottles'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'likes' | 'bottles' | 'bookmarks'>('posts');
   const [isFollowing, setIsFollowing] = useState(false);
   const isCurrentUser = profile?.id === currentUserId;
   const [operationError, setOperationError] = useState('');
@@ -52,7 +52,8 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
       return;
     }
     const options = {viewerId:currentUserId || '',before:older ? cursor.current || undefined : undefined};
-    const page = activeTab === 'posts' ? await loadPostPage(supabase,{...options,authorId:profileId})
+    const page = activeTab === 'bookmarks' ? await loadBookmarkPage(supabase,{...options})
+      : activeTab === 'posts' ? await loadPostPage(supabase,{...options,authorId:profileId})
       : await loadProfileActivityPage(supabase,{...options,kind:activeTab,profileId});
     if (request !== requestId.current) return;
     setPosts(previous => older ? [...previous,...page.posts.filter(post=>!previous.some(existing=>existing.id===post.id))] : page.posts);
@@ -229,7 +230,14 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
                         <Text className="text-xl font-bold text-foreground mb-1">{profile.username}</Text>
             <Text className="text-sm text-muted-foreground mb-3">{t("@")}{profile.username}</Text>
 
-            <View className="flex-row gap-4 mb-3"><Text className="text-muted-foreground">{counts.following} {t('Profile.following')}</Text><Text className="text-muted-foreground">{counts.followers} {t('Profile.followers')}</Text></View>
+            <View className="flex-row gap-4 mb-3">
+              <Link href={`/profile/${username}/following`} asChild>
+                <TouchableOpacity><Text className="text-muted-foreground"><Text className="text-foreground font-bold">{counts.following}</Text> {t('Profile.following')}</Text></TouchableOpacity>
+              </Link>
+              <Link href={`/profile/${username}/followers`} asChild>
+                <TouchableOpacity><Text className="text-muted-foreground"><Text className="text-foreground font-bold">{counts.followers}</Text> {t('Profile.followers')}</Text></TouchableOpacity>
+              </Link>
+            </View>
             <View className="flex-row flex-wrap gap-2 mb-3">
               {!!profile.role && (
                 <View className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/20">
@@ -257,7 +265,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
 
 
                         <View className="flex-row border-b border-border">
-              {(['posts', 'reposts', 'likes', 'bottles'] as const).map(tab => (
+              {([...(['posts', 'reposts', 'likes', 'bottles'] as const), ...(isCurrentUser ? ['bookmarks' as const] : [])]).map(tab => (
 
                 <TouchableOpacity
                   key={tab}
@@ -266,7 +274,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
                   className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
                   onPress={() => setActiveTab(tab)}
                 >
-                  <Text numberOfLines={1} className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{({ posts: t("动态"), reposts: t("转发"), likes: t("喜欢"), bottles: t("喜好瓶子") })[tab]}</Text>
+                  <Text numberOfLines={1} className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{({ posts: t("动态"), reposts: t("转发"), likes: t("喜欢"), bottles: t("喜好瓶子"), bookmarks: t("Post.bookmark") })[tab]}</Text>
                 </TouchableOpacity>
               ))}
             </View>
@@ -301,7 +309,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
         ListFooterComponent={hasMore ? <TouchableOpacity disabled={loadingMore} onPress={()=>void loadOlder()} accessibilityRole="button" className="p-4 items-center"><Text className="text-rose-400">{loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
         ListEmptyComponent={
           <View className="py-10 items-center">
-            <Text className="text-muted-foreground">{t("Mobile.emptyTab", { tab: t(({ posts: "Profile.postsTab", reposts: "Profile.repostsTab", likes: "Profile.likesTab", bottles: "SP Preference Bottles" })[activeTab]) })}</Text>
+            <Text className="text-muted-foreground">{t("Mobile.emptyTab", { tab: t(({ posts: "Profile.postsTab", reposts: "Profile.repostsTab", likes: "Profile.likesTab", bottles: "SP Preference Bottles", bookmarks: "Post.bookmark" })[activeTab]) })}</Text>
           </View>
         }
       />

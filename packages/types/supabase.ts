@@ -114,6 +114,45 @@ export type Database = {
           },
         ]
       }
+      bookmarks: {
+        Row: {
+          id: string
+          user_id: string
+          post_id: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          post_id: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          post_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      comment_likes: {
+        Row: {
+          user_id: string
+          comment_id: string
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          comment_id: string
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          comment_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       blocks: {
         Row: {
           blocker_id: string
@@ -193,6 +232,9 @@ export type Database = {
           created_at: string
           id: string
           post_id: string
+          parent_comment_id: string | null
+          reply_count: number
+          like_count: number
         }
         Insert: {
           author_id: string
@@ -200,6 +242,7 @@ export type Database = {
           created_at?: string
           id?: string
           post_id: string
+          parent_comment_id?: string | null
         }
         Update: {
           author_id?: string
@@ -207,6 +250,7 @@ export type Database = {
           created_at?: string
           id?: string
           post_id?: string
+          parent_comment_id?: string | null
         }
         Relationships: [
           {
@@ -457,6 +501,54 @@ export type Database = {
           },
         ]
       }
+      post_edit_history: {
+        Row: {
+          id: string
+          post_id: string
+          caption: string | null
+          tags: string[]
+          edited_at: string
+        }
+        Insert: {
+          id?: string
+          post_id: string
+          caption?: string | null
+          tags?: string[]
+          edited_at?: string
+        }
+        Update: {
+          id?: string
+          post_id?: string
+          caption?: string | null
+          tags?: string[]
+          edited_at?: string
+        }
+        Relationships: []
+      }
+      push_tokens: {
+        Row: {
+          id: string
+          user_id: string
+          token: string
+          platform: string
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          token: string
+          platform?: string
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          token?: string
+          platform?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
       posts: {
         Row: {
           author_id: string
@@ -477,6 +569,7 @@ export type Database = {
           root_post_id: string | null
           trail_ids: string[] | null
           user_bottle_id: string | null
+          edited_at: string | null
         }
         Insert: {
           author_id: string
@@ -516,6 +609,7 @@ export type Database = {
           parent_post_id?: string | null
           root_post_id?: string | null
           user_bottle_id?: string | null
+          edited_at?: string | null
         }
         Relationships: [
           {
@@ -551,6 +645,8 @@ export type Database = {
           location_region: string | null
           latitude: number | null
           longitude: number | null
+          location_visibility: string
+          location_updated_at: string | null
           muted_tags: string[] | null
           push_token: string | null
         }
@@ -570,6 +666,8 @@ export type Database = {
           location_region?: string | null
           latitude?: number | null
           longitude?: number | null
+          location_visibility?: string
+          location_updated_at?: string | null
           muted_tags?: string[] | null
           push_token?: string | null
         }
@@ -589,6 +687,8 @@ export type Database = {
           location_region?: string | null
           latitude?: number | null
           longitude?: number | null
+          location_visibility?: string
+          location_updated_at?: string | null
           muted_tags?: string[] | null
           push_token?: string | null
         }
@@ -634,6 +734,42 @@ export type Database = {
           }
         ]
       }
+      reports: {
+        Row: {
+          id: string
+          reporter_id: string
+          target_type: 'post' | 'user' | 'comment'
+          target_id: string
+          reason: string
+          details: string | null
+          status: 'pending' | 'reviewed' | 'resolved' | 'rejected'
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          reporter_id: string
+          target_type: 'post' | 'user' | 'comment'
+          target_id: string
+          reason: string
+          details?: string | null
+          status?: 'pending' | 'reviewed' | 'resolved' | 'rejected'
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          reporter_id?: string
+          target_type?: 'post' | 'user' | 'comment'
+          target_id?: string
+          reason?: string
+          details?: string | null
+          status?: 'pending' | 'reviewed' | 'resolved' | 'rejected'
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       reposts: {
         Row: {
           created_at: string
@@ -664,6 +800,63 @@ export type Database = {
           {
             foreignKeyName: "reposts_user_id_fkey"
             columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      showcase_profiles: {
+        Row: {
+          id: string
+          source: string
+          source_user_id: string
+          source_username: string
+          username: string
+          avatar_url: string | null
+          bio: string | null
+          role: string | null
+          kinks: string[] | null
+          location_region: string | null
+          latitude: number | null
+          longitude: number | null
+          claimed_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          source?: string
+          source_user_id: string
+          source_username: string
+          username: string
+          avatar_url?: string | null
+          bio?: string | null
+          role?: string | null
+          kinks?: string[] | null
+          location_region?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          claimed_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          source?: string
+          source_user_id?: string
+          source_username?: string
+          username?: string
+          avatar_url?: string | null
+          bio?: string | null
+          role?: string | null
+          kinks?: string[] | null
+          location_region?: string | null
+          latitude?: number | null
+          longitude?: number | null
+          claimed_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "showcase_profiles_claimed_by_fkey"
+            columns: ["claimed_by"]
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
@@ -726,6 +919,22 @@ export type Database = {
         Args: { p_limit?: number; p_before_time?: string; p_before_id?: string; p_tag?: string }
         Returns: { id: string; created_at: string }[]
       }
+      get_following_feed_ids: {
+        Args: { p_limit?: number; p_before_time?: string; p_before_id?: string; p_tag?: string }
+        Returns: { post_id: string; action_at: string; feed_type: string; reposter_id: string | null; reposter_username: string | null }[]
+      }
+      get_for_you_feed_ids: {
+        Args: { p_limit?: number; p_before_time?: string; p_before_id?: string; p_tag?: string }
+        Returns: { post_id: string; score: number; created_at: string }[]
+      }
+      search_posts: {
+        Args: { p_query: string; p_limit?: number; p_offset?: number }
+        Returns: { id: string; rank: number }[]
+      }
+      search_profiles: {
+        Args: { p_query: string; p_limit?: number; p_offset?: number }
+        Returns: { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null; similarity: number }[]
+      }
       get_conversation_inbox: {
         Args: { p_limit?: number; p_before_time?: string; p_before_id?: string }
         Returns: { id: string; updated_at: string; other_user_id: string; username: string; avatar_url: string | null; last_message_content: string | null; unread_count: number }[]
@@ -735,6 +944,7 @@ export type Database = {
       users_can_interact: { Args: { p_other: string }; Returns: boolean }
       post_is_visible: { Args: { p_id: string }; Returns: boolean }
       get_ask_profile: { Args: { p_username: string }; Returns: { id: string; username: string; avatar_url: string | null; allow_anonymous_asks: boolean }[] }
+      edit_post: { Args: { p_post_id: string; p_caption?: string; p_tags?: string[] }; Returns: undefined }
       delete_own_post: { Args: { p_id: string }; Returns: Json }
       publish_post: { Args: { p_post: Json; p_ask_ids?: string[] }; Returns: string }
       replace_tag_preferences: { Args: { p_preferences: Json }; Returns: undefined }
@@ -796,6 +1006,61 @@ export type Database = {
         }[]
       }
       is_username_available: { Args: { candidate: string }; Returns: boolean }
+      claim_showcase_profile: { Args: { p_source: string; p_source_username: string }; Returns: boolean }
+      discover_nearby: {
+        Args: {
+          p_lat?: number | null
+          p_lng?: number | null
+          p_radius_m?: number
+          p_region?: string | null
+          p_role?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          id: string
+          username: string
+          avatar_url: string | null
+          bio: string | null
+          role: string | null
+          pronouns: string | null
+          kinks: string[] | null
+          location_region: string | null
+          is_premium: boolean
+          is_banned: boolean
+          invited_by: string | null
+          allow_anonymous_asks: boolean
+          muted_tags: string[] | null
+          push_token: string | null
+          created_at: string
+          distance_m: number | null
+        }[]
+      }
+      discover_nearby_showcase: {
+        Args: {
+          p_lat?: number | null
+          p_lng?: number | null
+          p_radius_m?: number
+          p_region?: string | null
+          p_role?: string | null
+          p_limit?: number
+          p_offset?: number
+        }
+        Returns: {
+          id: string
+          source: string
+          source_user_id: string
+          source_username: string
+          username: string
+          avatar_url: string | null
+          bio: string | null
+          role: string | null
+          kinks: string[] | null
+          location_region: string | null
+          created_at: string
+          distance_m: number | null
+        }[]
+      }
     }
     Enums: {
       tag_action: "mute" | "blur"
@@ -995,6 +1260,10 @@ export type PostWithAuthor = Post & {
   comments_count?: number;
   embedded_bottle?: EmbeddedBottle | null;
   viewer_bottle_answers?: Record<string, number> | null;
+  initial_bookmarked?: boolean;
+  feed_type?: 'original' | 'repost' | 'comment';
+  reposter?: { id: string; username: string } | null;
+  feed_comment?: { id: string; content: string; author: { id: string; username: string } } | null;
 };
 
 // 带作者信息的 Comment（join 查询用）

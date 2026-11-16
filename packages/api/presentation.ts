@@ -9,13 +9,14 @@ export async function presentPosts<T extends { id: string; author_id?: string; t
   if (!posts.length) return [];
   const ids = posts.map(post => post.id);
   const trailIds = [...new Set(posts.flatMap(post => post.trail_ids || []))];
-  const [trails, likes, reposts, commentCounts] = await Promise.all([
+  const [trails, likes, reposts, bookmarks, commentCounts] = await Promise.all([
     trailIds.length ? client.from('posts').select('*, profiles:author_id(username, avatar_url)').in('id', trailIds) : Promise.resolve({ data: [], error: null }),
     client.from('likes').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('reposts').select('post_id').eq('user_id', viewerId).in('post_id', ids),
+    client.from('bookmarks').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('comments').select('post_id').in('post_id', ids),
   ]);
-  if (trails.error || likes.error || reposts.error || commentCounts.error) throw new BusinessError('database', 'Could not refresh post interactions. Please retry.');
+  if (trails.error || likes.error || reposts.error || bookmarks.error || commentCounts.error) throw new BusinessError('database', 'Could not refresh post interactions. Please retry.');
   const commentsCountMap = new Map<string, number>();
   for (const row of commentCounts.data || []) {
     commentsCountMap.set(row.post_id, (commentsCountMap.get(row.post_id) || 0) + 1);
@@ -39,6 +40,7 @@ export async function presentPosts<T extends { id: string; author_id?: string; t
   const map = new Map((trails.data || []).map(post => [post.id, resolveMedia(available(post)) as TrailPost]));
   const liked = new Set(likes.data?.map(row => row.post_id));
   const reposted = new Set(reposts.data?.map(row => row.post_id));
+  const bookmarked = new Set(bookmarks.data?.map(row => row.post_id));
 
   // Batch-resolve viewer's bottle answers for posts that embed a bottle.
   const bottleTemplateIds = [...new Set(posts.flatMap(post =>
@@ -56,7 +58,7 @@ export async function presentPosts<T extends { id: string; author_id?: string; t
   return posts.map(post => ({ ...resolveMedia(available(post)),
     trail_posts: (post.trail_ids || []).flatMap(id => map.has(id) ? [map.get(id)!] : []),
     source_unavailable: (post.trail_ids || []).some(id => !map.has(id)),
-    initial_liked: liked.has(post.id), initial_reposted: reposted.has(post.id),
+    initial_liked: liked.has(post.id), initial_reposted: reposted.has(post.id), initial_bookmarked: bookmarked.has(post.id),
     comments_count: commentsCountMap.get(post.id) || 0,
     viewer_bottle_answers: post.embedded_bottle ? (viewerBottleMap.get(post.embedded_bottle.template_id) ?? null) : undefined,
   }));

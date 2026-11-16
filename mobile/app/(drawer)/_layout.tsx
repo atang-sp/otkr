@@ -20,9 +20,14 @@ export default function AppStackLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="my-profile" />
         <Stack.Screen name="create" />
-        <Stack.Screen name="post/[id]" />
+        <Stack.Screen name="search" />
+        <Stack.Screen name="post/[id]/index" />
+        <Stack.Screen name="post/[id]/edit" />
+        <Stack.Screen name="tag/[name]" />
         <Stack.Screen name="profile/[username]" />
         <Stack.Screen name="profile/[username]/ask" />
+        <Stack.Screen name="profile/[username]/followers" />
+        <Stack.Screen name="profile/[username]/following" />
         <Stack.Screen name="messages/[id]" />
         <Stack.Screen name="reblog/[id]" options={{ title: t("转发动态") }} />
         <Stack.Screen name="bottles/templates" />
@@ -35,6 +40,7 @@ export default function AppStackLayout() {
         <Stack.Screen name="settings/muted-tags" />
         <Stack.Screen name="settings/invites" />
         <Stack.Screen name="settings/reset-password" />
+        <Stack.Screen name="settings/link-forum" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />

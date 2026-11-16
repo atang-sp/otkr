@@ -115,6 +115,21 @@ export async function setAnonymousAsksAllowed(client: Client, userId: string, va
   if (error) throw new BusinessError('database', 'Setting was not saved. Please retry.');
 }
 
+/**
+ * Apply random offset to coordinates for privacy (200-500m uniform disk).
+ * The stored value is never the user's exact GPS position.
+ */
+function fuzzyCoords(lat: number, lng: number, radiusMeters = 400): { latitude: number; longitude: number } {
+  const angle = Math.random() * 2 * Math.PI;
+  const dist = 200 + Math.random() * (radiusMeters - 200);
+  const dLat = (dist * Math.cos(angle)) / 111_320;
+  const dLng = (dist * Math.sin(angle)) / (111_320 * Math.cos(lat * Math.PI / 180));
+  return {
+    latitude: Math.max(-90, Math.min(90, lat + dLat)),
+    longitude: Math.max(-180, Math.min(180, lng + dLng)),
+  };
+}
+
 export async function updateLocation(
   client: Client,
   userId: string,
@@ -122,8 +137,36 @@ export async function updateLocation(
 ): Promise<void> {
   if (coords.latitude < -90 || coords.latitude > 90) throw new BusinessError('validation', 'Invalid latitude.');
   if (coords.longitude < -180 || coords.longitude > 180) throw new BusinessError('validation', 'Invalid longitude.');
+  const fuzzed = fuzzyCoords(coords.latitude, coords.longitude);
   const { error } = await client.from('profiles')
-    .update({ latitude: coords.latitude, longitude: coords.longitude })
+    .update({ latitude: fuzzed.latitude, longitude: fuzzed.longitude })
     .eq('id', userId);
   if (error) throw new BusinessError('database', 'Could not update location.');
+}
+
+export type LocationVisibility = 'precise' | 'city_only' | 'hidden';
+
+export async function setLocationVisibility(
+  client: Client,
+  userId: string,
+  visibility: LocationVisibility,
+): Promise<void> {
+  const valid: LocationVisibility[] = ['precise', 'city_only', 'hidden'];
+  if (!valid.includes(visibility)) throw new BusinessError('validation', 'Invalid location visibility.');
+  const { error } = await client.from('profiles')
+    .update({ location_visibility: visibility })
+    .eq('id', userId);
+  if (error) throw new BusinessError('database', 'Could not update location visibility.');
+}
+
+export async function getLocationVisibility(
+  client: Client,
+  userId: string,
+): Promise<LocationVisibility> {
+  const { data, error } = await client.from('profiles')
+    .select('location_visibility')
+    .eq('id', userId)
+    .single();
+  if (error) throw new BusinessError('database', 'Could not load location visibility.');
+  return (data.location_visibility as LocationVisibility) ?? 'precise';
 }

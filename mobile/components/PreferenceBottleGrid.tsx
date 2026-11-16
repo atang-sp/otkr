@@ -59,12 +59,16 @@ export default function PreferenceBottleGrid({ sections, answers, color, onChang
   localizeLabels?: boolean;
 }) {
   const { t } = useLanguage();
+  const bottleT = (key: string) => {
+    const prefixed = t('Bottle.' + key);
+    return prefixed !== 'Bottle.' + key ? prefixed : t(key);
+  };
   return <View>
     {sections.map((section, index) => (
       <View key={index} className="mb-6">
-        <Text style={{ color: textColor }} className="text-foreground text-lg font-bold mb-4">{localizeLabels ? t(section.section_name) : section.section_name}</Text>
+        <Text style={{ color: textColor }} className="text-foreground text-lg font-bold mb-4">{localizeLabels ? bottleT(section.section_name) : section.section_name}</Text>
         <View className="flex-row flex-wrap justify-center">
-          {section.labels.map((label) => <PreferenceBottle key={label} label={localizeLabels ? t(label) : label}
+          {section.labels.map((label) => <PreferenceBottle key={label} label={localizeLabels ? bottleT(label) : label}
             level={bottleLevel(answers[label])} color={color} textColor={textColor}
             onChange={onChange ? (level) => onChange(label, level) : undefined} />)}
         </View>

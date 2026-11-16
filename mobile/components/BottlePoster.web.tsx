@@ -2,8 +2,8 @@ import { Text, View } from 'react-native';
 import { bottleCompatibility, type BottleSection } from '@otkr/api';
 import { useLanguage } from './Language';
 import PreferenceBottleGrid from './PreferenceBottleGrid';
-export default function BottlePoster({ title, sections, answers, color, username, viewerAnswers, localizeLabels = false }: {
-  title: string; sections: BottleSection[]; answers: Record<string, number>; color: string; username?: string; viewerAnswers?: Record<string, number>; localizeLabels?: boolean;
+export default function BottlePoster({ title, sections, answers, color, username, viewerAnswers, localizeLabels = false, regionTag }: {
+  title: string; sections: BottleSection[]; answers: Record<string, number>; color: string; username?: string; viewerAnswers?: Record<string, number>; localizeLabels?: boolean; regionTag?: { region: string; count: number };
 }) {
   const { t } = useLanguage();
   const match = bottleCompatibility(answers, viewerAnswers);
@@ -13,5 +13,6 @@ export default function BottlePoster({ title, sections, answers, color, username
     {viewerAnswers && match.percentage !== null && <Text className="text-rose-400 mb-4">{match.percentage}% · {match.overlap.map(label => localizeLabels ? t(label) : label).join('、')}</Text>}
     <PreferenceBottleGrid sections={sections} answers={answers} color={color} localizeLabels={localizeLabels} />
     <Text className="text-muted-foreground">{t('Mobile.nativePoster')}</Text>
+    {regionTag && <Text className="text-rose-400 text-center mt-2 text-sm">{t("Discover.regionTag", { region: regionTag.region, count: regionTag.count })}</Text>}
   </View>;
 }
