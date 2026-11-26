@@ -2,8 +2,11 @@
 CREATE FUNCTION public.assert_true(condition boolean, label text) RETURNS void LANGUAGE plpgsql AS $$
 BEGIN IF condition IS DISTINCT FROM true THEN RAISE EXCEPTION 'Assertion failed: %', label; END IF; END; $$;
 SET session_replication_role = replica;
-INSERT INTO auth.users(id) SELECT ('00000000-0000-4000-8000-00000000000' || n)::uuid FROM generate_series(1,3) n;
-INSERT INTO public.profiles(id,username) SELECT id,'test_' || right(id::text,1) FROM auth.users WHERE id<>'00000000-0000-4000-8000-000000000004';
+WITH seeded AS (
+  INSERT INTO auth.users(id) SELECT ('00000000-0000-4000-8000-00000000000' || n)::uuid FROM generate_series(1,3) n
+  RETURNING id
+)
+INSERT INTO public.profiles(id,username) SELECT id,'test_' || right(id::text,1) FROM seeded;
 INSERT INTO public.asks(id,recipient_id,asker_id,content,is_anonymous,status)
 VALUES ('10000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000002','anonymous question',true,'PENDING'),
        ('10000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000003','not your question',false,'PENDING');

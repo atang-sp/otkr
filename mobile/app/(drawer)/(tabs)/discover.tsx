@@ -1,16 +1,15 @@
 import { useLanguage } from '../../../components/Language';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Modal, Pressable, Linking, Platform } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
-import { discoverProfiles, getDistinctRegions, getDistinctRoles, getRegionUserCount, getProfile, toggleFollow as apiToggleFollow, updateLocation } from '@otkr/api';
+import { discoverProfiles, getDistinctRegions, getDistinctRoles, getRegionUserCount, getProfile, getLocationVisibility, toggleFollow as apiToggleFollow, updateLocation } from '@otkr/api';
 import type { DiscoverProfile } from '@otkr/api';
 import DiscoverCard from '../../../components/DiscoverCard';
-import { useLocation } from '../../../hooks/useLocation';
+import { useLocation, type Coords } from '../../../hooks/useLocation';
 import * as LucideIcons from 'lucide-react-native';
 
 const FORUM_BASE_URL = 'https://atang-sp.run.place';
-const LOCATION_REFRESH_INTERVAL_MS = 10 * 60 * 1000;
 
 const RADIUS_OPTIONS = [
   { label: '10 km', value: 10 },
@@ -24,7 +23,7 @@ const RADIUS_OPTIONS = [
 export default function DiscoverScreen() {
   const { t, errorText } = useLanguage();
   const router = useRouter();
-  const location = useLocation();
+  const { denied: locationDenied, refresh: requestLocation } = useLocation();
 
   const [profiles, setProfiles] = useState<DiscoverProfile[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -34,7 +33,8 @@ export default function DiscoverScreen() {
   const [hasMore, setHasMore] = useState(false);
   const offset = useRef(0);
   const requestId = useRef(0);
-  const lastLocationSync = useRef(0);
+  const locationRequestId = useRef(0);
+  const [viewerLocation, setViewerLocation] = useState<{ userId: string; coords: Coords | null } | null>(null);
 
   // Filters
   const [regions, setRegions] = useState<string[]>([]);
@@ -46,20 +46,26 @@ export default function DiscoverScreen() {
   const [viewerRegion, setViewerRegion] = useState<string | null>(null);
   const [regionCount, setRegionCount] = useState<number | null>(null);
 
-  // Request GPS on focus, re-sync if stale (> 10 min)
+  const refreshLocation = useCallback(async () => {
+    const request = ++locationRequestId.current;
+    setViewerLocation(null);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user || request !== locationRequestId.current) return;
+      const visibility = await getLocationVisibility(supabase, user.id);
+      if (request !== locationRequestId.current || visibility !== 'precise') return;
+
+      const coords = await requestLocation();
+      if (request !== locationRequestId.current) return;
+      setViewerLocation({ userId: user.id, coords });
+      if (coords) await updateLocation(supabase, user.id, coords);
+    } catch { /* Discover can still use region and role filters. */ }
+  }, [requestLocation]);
+
   useFocusEffect(useCallback(() => {
-    const now = Date.now();
-    if (now - lastLocationSync.current < LOCATION_REFRESH_INTERVAL_MS) return;
-    void location.refresh().then(async (coords) => {
-      if (!coords) return;
-      lastLocationSync.current = Date.now();
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) await updateLocation(supabase, user.id, coords);
-      } catch { /* non-critical */ }
-    });
-    return () => {};
-  }, [location.refresh]));
+    void refreshLocation();
+    return () => { locationRequestId.current++; };
+  }, [refreshLocation]));
 
   const loadProfiles = useCallback(async (reset = false) => {
     const request = ++requestId.current;
@@ -77,12 +83,13 @@ export default function DiscoverScreen() {
       if (request !== requestId.current) return;
       setUserId(auth.user.id);
 
+      const coords = viewerLocation?.userId === auth.user.id ? viewerLocation.coords : null;
       const filters = {
         region: selectedRegion || undefined,
         role: selectedRole || undefined,
-        latitude: location.coords?.latitude ?? undefined,
-        longitude: location.coords?.longitude ?? undefined,
-        radiusKm: selectedRadius ?? undefined,
+        latitude: coords?.latitude,
+        longitude: coords?.longitude,
+        radiusKm: coords ? selectedRadius : null,
       };
 
       const result = await discoverProfiles(supabase, auth.user.id, filters, {
@@ -104,7 +111,7 @@ export default function DiscoverScreen() {
     } finally {
       if (request === requestId.current) setLoading(false);
     }
-  }, [selectedRegion, selectedRole, selectedRadius, location.coords, errorText]);
+  }, [selectedRegion, selectedRole, selectedRadius, viewerLocation, errorText]);
 
   const loadFilters = useCallback(async () => {
     try {
@@ -157,7 +164,10 @@ export default function DiscoverScreen() {
     } catch { /* silent */ }
   };
 
-  const hasActiveFilters = !!(selectedRegion || selectedRole || selectedRadius !== null);
+  const hasCoords = viewerLocation?.userId === userId && !!viewerLocation?.coords;
+  const showLocationDenied = viewerLocation?.userId === userId && locationDenied;
+  const hasRadiusFilter = hasCoords && selectedRadius !== null;
+  const hasActiveFilters = !!(selectedRegion || selectedRole || hasRadiusFilter);
   const currentProfile = profiles[currentIndex];
   const exhausted = !loading && currentIndex >= profiles.length;
 
@@ -167,14 +177,14 @@ export default function DiscoverScreen() {
       <View className="flex-row items-center justify-between px-4 pt-14 pb-3">
         <View className="flex-row items-center gap-2">
           <Text className="text-2xl font-bold text-foreground">{t("发现")}</Text>
-          {location.coords && (
+          {hasCoords && (
             <View className="flex-row items-center bg-green-500/20 rounded-full px-2 py-0.5">
               <LucideIcons.Navigation size={10} color="#22c55e" />
               <Text className="text-green-500 text-xs ml-1">GPS</Text>
             </View>
           )}
-          {location.denied && (
-            <TouchableOpacity onPress={() => void location.refresh()} className="flex-row items-center bg-yellow-500/20 rounded-full px-2 py-0.5">
+          {showLocationDenied && (
+            <TouchableOpacity onPress={() => void refreshLocation()} className="flex-row items-center bg-yellow-500/20 rounded-full px-2 py-0.5">
               <LucideIcons.MapPinOff size={10} color="#eab308" />
               <Text className="text-yellow-500 text-xs ml-1">{t("定位关闭")}</Text>
             </TouchableOpacity>
@@ -191,7 +201,7 @@ export default function DiscoverScreen() {
       </View>
 
       {/* Location permission banner */}
-      {location.denied && (
+      {showLocationDenied && (
         <View className="mx-4 mb-3 p-4 bg-yellow-500/10 border border-yellow-500/30 rounded-2xl">
           <View className="flex-row items-center mb-2">
             <LucideIcons.MapPinOff size={16} color="#eab308" />
@@ -209,7 +219,7 @@ export default function DiscoverScreen() {
               <Text className="text-yellow-500 text-xs font-bold">{t("Settings.locationPermissionOpenSettings")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
-              onPress={() => void location.refresh()}
+              onPress={() => void refreshLocation()}
               className="flex-1 bg-card border border-border rounded-full py-2 items-center"
             >
               <Text className="text-foreground text-xs">{t("Settings.locationPermissionRetry")}</Text>
@@ -221,7 +231,7 @@ export default function DiscoverScreen() {
       {/* Active filter chips */}
       {hasActiveFilters && (
         <View className="flex-row flex-wrap gap-2 px-4 pb-3">
-          {selectedRadius !== null && (
+          {hasRadiusFilter && (
             <TouchableOpacity onPress={() => { setSelectedRadius(null); }} className="flex-row items-center bg-rose-500/20 rounded-full px-3 py-1.5">
               <LucideIcons.Navigation size={12} color="#f43f5e" />
               <Text className="text-rose-400 text-sm ml-1">{selectedRadius} km</Text>
@@ -299,7 +309,7 @@ export default function DiscoverScreen() {
             </View>
 
             {/* Radius filter — only shown when GPS is available */}
-            {location.coords && (
+            {hasCoords && (
               <View className="mb-6">
                 <Text className="text-foreground font-bold mb-3">{t("距离")}</Text>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>

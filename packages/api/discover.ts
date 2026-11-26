@@ -103,7 +103,7 @@ export async function discoverProfiles(
   const limit = Math.max(1, Math.min(50, Math.floor(options?.limit ?? 20)));
   const offset = Math.max(0, Math.floor(options?.offset ?? 0));
 
-  const radiusM = filters?.radiusKm != null ? Math.round(filters.radiusKm * 1000) : 100_000;
+  const radiusM = filters?.radiusKm != null ? Math.round(filters.radiusKm * 1000) : null;
 
   // 1. Spatial query via RPC — all exclusion + geo-filtering in PostgreSQL
   const { data: nearbyData, error: nearbyError } = await client.rpc('discover_nearby', {
@@ -242,6 +242,8 @@ export async function discoverProfiles(
     const aDist = a.distance_km ?? Infinity;
     const bDist = b.distance_km ?? Infinity;
     if (aDist !== bDist) return aDist - bDist;
+    // Preserve database proximity order within each displayed distance band.
+    if (a.distance_km !== null) return 0;
     const aScore = a.compatibility?.percentage ?? -1;
     const bScore = b.compatibility?.percentage ?? -1;
     return bScore - aScore;
@@ -255,7 +257,7 @@ export async function discoverProfiles(
 /** Get distinct location_region values from all non-banned profiles + unclaimed showcase profiles. */
 export async function getDistinctRegions(client: Client): Promise<string[]> {
   const [realRes, scRes] = await Promise.all([
-    client.from('profiles').select('location_region').eq('is_banned', false).not('location_region', 'is', null).order('location_region'),
+    client.from('profiles').select('location_region').eq('is_banned', false).neq('location_visibility', 'hidden').not('location_region', 'is', null).order('location_region'),
     client.from('showcase_profiles').select('location_region').is('claimed_by', null).not('location_region', 'is', null),
   ]);
   if (realRes.error) throw new BusinessError('database', 'Could not load regions.');
@@ -268,6 +270,7 @@ export async function getRegionUserCount(client: Client, region: string): Promis
   const { count, error } = await client.from('profiles')
     .select('id', { count: 'exact', head: true })
     .eq('is_banned', false)
+    .neq('location_visibility', 'hidden')
     .ilike('location_region', region);
   if (error) throw new BusinessError('database', 'Could not count region users.');
   return count ?? 0;
@@ -276,7 +279,7 @@ export async function getRegionUserCount(client: Client, region: string): Promis
 /** Get distinct role values from all non-banned profiles + unclaimed showcase profiles. */
 export async function getDistinctRoles(client: Client): Promise<string[]> {
   const [realRes, scRes] = await Promise.all([
-    client.from('profiles').select('role').eq('is_banned', false).not('role', 'is', null).order('role'),
+    client.from('profiles').select('role').eq('is_banned', false).neq('location_visibility', 'hidden').not('role', 'is', null).order('role'),
     client.from('showcase_profiles').select('role').is('claimed_by', null).not('role', 'is', null),
   ]);
   if (realRes.error) throw new BusinessError('database', 'Could not load roles.');

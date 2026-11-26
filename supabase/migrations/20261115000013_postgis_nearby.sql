@@ -1,6 +1,6 @@
 -- ============================================================
 -- PostGIS spatial indexing for Discover / nearby-people
--- Phase 1: geography column + GiST index + sync trigger
+-- Phase 1: %1$I.geography column + GiST index + sync trigger
 -- Phase 2: Privacy columns (location_visibility, location_updated_at)
 -- Phase 3: discover_nearby RPC
 -- ============================================================
@@ -8,14 +8,23 @@
 -- 1. Enable PostGIS (Supabase projects have it available but not always enabled)
 CREATE EXTENSION IF NOT EXISTS postgis;
 
+DO $migration$
+DECLARE
+  extension_schema TEXT := (
+    SELECT n.nspname FROM pg_catalog.pg_extension e
+    JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+    WHERE e.extname = 'postgis'
+  );
+BEGIN
+  EXECUTE format($ddl$
 -- 2. Add geography column to profiles + backfill from existing lat/lng
 ALTER TABLE public.profiles
-  ADD COLUMN IF NOT EXISTS geo geography(Point, 4326),
+  ADD COLUMN IF NOT EXISTS geo %1$I.geography(Point, 4326),
   ADD COLUMN IF NOT EXISTS location_visibility TEXT NOT NULL DEFAULT 'precise',
   ADD COLUMN IF NOT EXISTS location_updated_at TIMESTAMPTZ;
 
 UPDATE public.profiles
-SET geo = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography,
+SET geo = %1$I.ST_SetSRID(%1$I.ST_MakePoint(longitude, latitude), 4326)::%1$I.geography,
     location_updated_at = NOW()
 WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND geo IS NULL;
 
@@ -23,10 +32,10 @@ CREATE INDEX IF NOT EXISTS profiles_geo_gist_idx ON public.profiles USING gist(g
 
 -- 3. Add geography column to showcase_profiles + backfill
 ALTER TABLE public.showcase_profiles
-  ADD COLUMN IF NOT EXISTS geo geography(Point, 4326);
+  ADD COLUMN IF NOT EXISTS geo %1$I.geography(Point, 4326);
 
 UPDATE public.showcase_profiles
-SET geo = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
+SET geo = %1$I.ST_SetSRID(%1$I.ST_MakePoint(longitude, latitude), 4326)::%1$I.geography
 WHERE latitude IS NOT NULL AND longitude IS NOT NULL AND geo IS NULL;
 
 CREATE INDEX IF NOT EXISTS showcase_geo_gist_idx ON public.showcase_profiles USING gist(geo);
@@ -36,7 +45,7 @@ CREATE OR REPLACE FUNCTION public.sync_profile_geo() RETURNS trigger
 LANGUAGE plpgsql SET search_path = '' AS $$
 BEGIN
   IF NEW.latitude IS NOT NULL AND NEW.longitude IS NOT NULL THEN
-    NEW.geo := ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326)::geography;
+    NEW.geo := %1$I.ST_SetSRID(%1$I.ST_MakePoint(NEW.longitude, NEW.latitude), 4326)::%1$I.geography;
   ELSE
     NEW.geo := NULL;
   END IF;
@@ -108,12 +117,6 @@ LANGUAGE plpgsql SET search_path='' AS $$ BEGIN
   RETURN NEW;
 END $$;
 
--- 7. RLS: hide raw lat/lng from other users via a security-barrier view
---    Instead of complicating SELECT policies on profiles, we create a
---    SECURITY DEFINER RPC that only returns distance, never raw coords.
---    The existing SELECT policy stays; raw lat/lng are stripped in the API layer
---    by the discover_nearby RPC which never exposes them.
-
 -- 8. discover_nearby RPC — spatial query with exclusion logic in PostgreSQL
 CREATE OR REPLACE FUNCTION public.discover_nearby(
   p_lat DOUBLE PRECISION DEFAULT NULL,
@@ -146,7 +149,7 @@ LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_viewer_id UUID := auth.uid();
-  v_point geography;
+  v_point %1$I.geography;
   v_limit INTEGER := GREATEST(1, LEAST(p_limit, 50));
   v_offset INTEGER := GREATEST(0, p_offset);
 BEGIN
@@ -155,7 +158,7 @@ BEGIN
   END IF;
 
   IF p_lat IS NOT NULL AND p_lng IS NOT NULL THEN
-    v_point := ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography;
+    v_point := %1$I.ST_SetSRID(%1$I.ST_MakePoint(p_lng, p_lat), 4326)::%1$I.geography;
   END IF;
 
   RETURN QUERY
@@ -177,7 +180,7 @@ BEGIN
     p.created_at,
     CASE
       WHEN v_point IS NOT NULL AND p.geo IS NOT NULL
-        THEN ST_Distance(p.geo, v_point)
+        THEN %1$I.ST_Distance(p.geo, v_point)
       ELSE NULL
     END AS distance_m
   FROM public.profiles p
@@ -199,14 +202,14 @@ BEGIN
     AND (
       v_point IS NULL
       OR p.geo IS NULL
-      OR ST_DWithin(p.geo, v_point, p_radius_m)
+      OR %1$I.ST_DWithin(p.geo, v_point, p_radius_m)
     )
     -- Text filters
     AND (p_region IS NULL OR p.location_region ILIKE p_region)
     AND (p_role IS NULL OR p.role = p_role)
   ORDER BY
     CASE WHEN v_point IS NOT NULL AND p.geo IS NOT NULL
-         THEN ST_Distance(p.geo, v_point)
+         THEN %1$I.ST_Distance(p.geo, v_point)
          ELSE 1e18
     END ASC,
     p.created_at DESC
@@ -245,7 +248,7 @@ RETURNS TABLE(
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
-  v_point geography;
+  v_point %1$I.geography;
   v_limit INTEGER := GREATEST(1, LEAST(p_limit, 50));
   v_offset INTEGER := GREATEST(0, p_offset);
 BEGIN
@@ -254,7 +257,7 @@ BEGIN
   END IF;
 
   IF p_lat IS NOT NULL AND p_lng IS NOT NULL THEN
-    v_point := ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography;
+    v_point := %1$I.ST_SetSRID(%1$I.ST_MakePoint(p_lng, p_lat), 4326)::%1$I.geography;
   END IF;
 
   RETURN QUERY
@@ -272,7 +275,7 @@ BEGIN
     sc.created_at,
     CASE
       WHEN v_point IS NOT NULL AND sc.geo IS NOT NULL
-        THEN ST_Distance(sc.geo, v_point)
+        THEN %1$I.ST_Distance(sc.geo, v_point)
       ELSE NULL
     END AS distance_m
   FROM public.showcase_profiles sc
@@ -280,13 +283,13 @@ BEGIN
     AND (
       v_point IS NULL
       OR sc.geo IS NULL
-      OR ST_DWithin(sc.geo, v_point, p_radius_m)
+      OR %1$I.ST_DWithin(sc.geo, v_point, p_radius_m)
     )
     AND (p_region IS NULL OR sc.location_region ILIKE p_region)
     AND (p_role IS NULL OR sc.role = p_role)
   ORDER BY
     CASE WHEN v_point IS NOT NULL AND sc.geo IS NOT NULL
-         THEN ST_Distance(sc.geo, v_point)
+         THEN %1$I.ST_Distance(sc.geo, v_point)
          ELSE 1e18
     END ASC,
     sc.created_at DESC
@@ -297,3 +300,6 @@ $$;
 
 REVOKE ALL ON FUNCTION public.discover_nearby_showcase(DOUBLE PRECISION, DOUBLE PRECISION, INTEGER, TEXT, TEXT, INTEGER, INTEGER) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.discover_nearby_showcase(DOUBLE PRECISION, DOUBLE PRECISION, INTEGER, TEXT, TEXT, INTEGER, INTEGER) TO authenticated;
+$ddl$, extension_schema);
+END;
+$migration$;

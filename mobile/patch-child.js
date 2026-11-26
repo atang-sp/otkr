@@ -17,17 +17,14 @@ if (content.includes('const originalRequire = Module.prototype.require;')) {
 content = `const Module = require('module');
 const originalRequire = Module.prototype.require;
 const path = require('path');
+const root = process.env.NATIVEWIND_INPUT ? path.dirname(process.env.NATIVEWIND_INPUT) : process.cwd();
+const tailwindRoot = path.dirname(require.resolve('tailwindcss/package.json', { paths: [root] }));
 Module.prototype.require = function(request) {
-  const root = process.env.NATIVEWIND_INPUT ? path.resolve(process.env.NATIVEWIND_INPUT, '..') : process.cwd();
-  
-  if (request === 'tailwindcss/package.json') {
-    return originalRequire.call(this, path.resolve(root, 'node_modules/tailwindcss/package.json'));
-  }
   if (request === 'tailwindcss') {
-    return originalRequire.call(this, path.resolve(root, 'node_modules/tailwindcss'));
+    return originalRequire.call(this, tailwindRoot);
   }
   if (typeof request === 'string' && request.startsWith('tailwindcss/')) {
-    return originalRequire.call(this, path.resolve(root, 'node_modules', request));
+    return originalRequire.call(this, path.join(tailwindRoot, request.slice('tailwindcss/'.length)));
   }
   return originalRequire.call(this, request);
 };

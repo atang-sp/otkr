@@ -135,12 +135,17 @@ export async function updateLocation(
   userId: string,
   coords: { latitude: number; longitude: number },
 ): Promise<void> {
-  if (coords.latitude < -90 || coords.latitude > 90) throw new BusinessError('validation', 'Invalid latitude.');
-  if (coords.longitude < -180 || coords.longitude > 180) throw new BusinessError('validation', 'Invalid longitude.');
+  if (!Number.isFinite(coords.latitude) || coords.latitude < -90 || coords.latitude > 90) {
+    throw new BusinessError('validation', 'Invalid latitude.');
+  }
+  if (!Number.isFinite(coords.longitude) || coords.longitude < -180 || coords.longitude > 180) {
+    throw new BusinessError('validation', 'Invalid longitude.');
+  }
   const fuzzed = fuzzyCoords(coords.latitude, coords.longitude);
   const { error } = await client.from('profiles')
     .update({ latitude: fuzzed.latitude, longitude: fuzzed.longitude })
-    .eq('id', userId);
+    .eq('id', userId)
+    .eq('location_visibility', 'precise');
   if (error) throw new BusinessError('database', 'Could not update location.');
 }
 
@@ -168,5 +173,7 @@ export async function getLocationVisibility(
     .eq('id', userId)
     .single();
   if (error) throw new BusinessError('database', 'Could not load location visibility.');
-  return (data.location_visibility as LocationVisibility) ?? 'precise';
+  const visibility = data.location_visibility;
+  if (visibility === 'precise' || visibility === 'city_only' || visibility === 'hidden') return visibility;
+  throw new BusinessError('database', 'Could not load location visibility.');
 }

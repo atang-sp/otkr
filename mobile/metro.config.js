@@ -1,23 +1,19 @@
 const { getDefaultConfig } = require("expo/metro-config");
 
-// --- MONOREPO HACK: Force NativeWind to use local tailwindcss v3 ---
+// Resolve NativeWind's Tailwind from the app, including hoisted installs.
 const Module = require('module');
 const originalRequire = Module.prototype.require;
 const path = require('path');
+const tailwindRoot = path.dirname(require.resolve('tailwindcss/package.json', { paths: [__dirname] }));
 Module.prototype.require = function(request) {
-  
-  if (request === 'tailwindcss/package.json') {
-    return originalRequire.call(this, path.resolve(__dirname, 'node_modules/tailwindcss/package.json'));
-  }
   if (request === 'tailwindcss') {
-    return originalRequire.call(this, path.resolve(__dirname, 'node_modules/tailwindcss'));
+    return originalRequire.call(this, tailwindRoot);
   }
   if (typeof request === 'string' && request.startsWith('tailwindcss/')) {
-    return originalRequire.call(this, path.resolve(__dirname, 'node_modules', request));
+    return originalRequire.call(this, path.join(tailwindRoot, request.slice('tailwindcss/'.length)));
   }
   return originalRequire.call(this, request);
 };
-// -------------------------------------------------------------------
 
 const { withNativeWind } = require("nativewind/metro");
 

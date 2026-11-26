@@ -1011,7 +1011,7 @@ export type Database = {
         Args: {
           p_lat?: number | null
           p_lng?: number | null
-          p_radius_m?: number
+          p_radius_m?: number | null
           p_region?: string | null
           p_role?: string | null
           p_limit?: number
@@ -1040,7 +1040,7 @@ export type Database = {
         Args: {
           p_lat?: number | null
           p_lng?: number | null
-          p_radius_m?: number
+          p_radius_m?: number | null
           p_region?: string | null
           p_role?: string | null
           p_limit?: number
