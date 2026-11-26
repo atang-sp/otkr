@@ -16,6 +16,7 @@
         "buildType": "apk"
       },
       "env": {
+        "EXPO_PUBLIC_API_URL": "https://otkr.vercel.app",
         "EXPO_PUBLIC_SUPABASE_URL": "https://tgxvpgnxfztvtyqnxjvt.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRneHZwZ254Znp0dnR5cW54anZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5OTY0MTQsImV4cCI6MjEwNTU3MjQxNH0.bgH0Z5h8A531XixfeWY6-bX9hzUho4fJNi6aI2iNqNA"
       },
@@ -27,6 +28,7 @@
         "buildType": "app-bundle"
       },
       "env": {
+        "EXPO_PUBLIC_API_URL": "https://otkr.vercel.app",
         "EXPO_PUBLIC_SUPABASE_URL": "https://tgxvpgnxfztvtyqnxjvt.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRneHZwZ254Znp0dnR5cW54anZ0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODk5OTY0MTQsImV4cCI6MjEwNTU3MjQxNH0.bgH0Z5h8A531XixfeWY6-bX9hzUho4fJNi6aI2iNqNA"
       },
