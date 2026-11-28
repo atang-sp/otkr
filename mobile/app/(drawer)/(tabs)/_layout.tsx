@@ -26,8 +26,8 @@ export default function TabLayout() {
       <Tabs.Screen name="notifications" options={{ tabBarBadge: unread.notifications || undefined, title: t("通知"), tabBarAccessibilityLabel: t("通知"), tabBarIcon: ({ color, focused }) => <Bell size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
       <Tabs.Screen name="messages" options={{ tabBarBadge: unread.messages || undefined, title: t("私信"), tabBarAccessibilityLabel: t("私信"), tabBarIcon: ({ color, focused }) => <MessageCircle size={26} color={color} strokeWidth={focused ? 2.5 : 2} /> }} />
     </Tabs>
-    {showCompose && <TouchableOpacity onPress={() => router.push(isBottles ? '/bottles/templates' : '/create')}
-      accessibilityRole="button" accessibilityLabel={isBottles ? t('SP Preference Bottles') : t('Upload.createPost')}
+    {showCompose && <TouchableOpacity onPress={() => router.push(isBottles ? '/bottles/template-editor' : '/create')}
+      accessibilityRole="button" accessibilityLabel={isBottles ? t('Create custom template') : t('Upload.createPost')}
       style={{ position: 'absolute', bottom: 72, right: 16, width: 56, height: 56, borderRadius: 28, backgroundColor: '#f43f5e', alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.25, shadowRadius: 4 }}>
       <Plus size={28} color="#fff" />
     </TouchableOpacity>}

@@ -22,6 +22,7 @@ import {
   LogOut,
   Mail,
   MessageCircle,
+  Search,
   Settings,
   Sparkles,
   User,
@@ -125,6 +126,7 @@ const titles: Record<string, string> = {
   "/notifications": "通知",
   "/messages": "私信",
   "/my-profile": "个人主页",
+  "/search": "Search.title",
   "/settings": "设置",
   "/settings/edit-profile": "编辑个人资料",
   "/settings/blocks": "已屏蔽用户",
@@ -134,7 +136,7 @@ const titles: Record<string, string> = {
   "/asks/inbox": "提问箱",
   "/create": "发布动态",
   "/bottles/templates": "选择喜好模板",
-  "/about": "关于",
+  "/about": "Sidebar.about",
   "/login": "登录",
   "/register": "注册",
   "/forgot-password": "找回密码",
@@ -151,12 +153,13 @@ export function AppHeader({
   const router = useRouter();
   const navigation = useNavigation("/");
   const pathname = usePathname();
-  const { session } = useAccountNavigation();
+  const { session, unread } = useAccountNavigation();
   const insets = useSafeAreaInsets();
   const label = titles[pathname] ? t(titles[pathname]) : title || "OTKr";
   const isTabRoot = ["/", "/bottles", "/discover", "/notifications", "/messages"].includes(
     pathname,
   );
+  const hasUnread = unread.notifications + unread.messages > 0;
   const buttonStyle = {
     width: 48,
     height: 48,
@@ -195,6 +198,30 @@ export function AppHeader({
       style={buttonStyle}
     >
       <AccountAvatar />
+      {hasUnread && (
+        <View
+          style={{
+            position: "absolute",
+            top: 8,
+            right: 8,
+            width: 9,
+            height: 9,
+            borderRadius: 5,
+            backgroundColor: "#f43f5e",
+          }}
+        />
+      )}
+    </TouchableOpacity>
+  );
+  const searchButton = (
+    <TouchableOpacity
+      accessibilityRole="button"
+      testID="header-search"
+      accessibilityLabel={t("Search.title")}
+      onPress={() => router.push("/search")}
+      style={buttonStyle}
+    >
+      <Search size={22} color="#fafafa" />
     </TouchableOpacity>
   );
   return (
@@ -232,7 +259,7 @@ export function AppHeader({
           {label}
         </Text>
         {action}
-        {isTabRoot ? <View style={buttonStyle} /> : menuButton}
+        {isTabRoot ? (!action && session ? searchButton : <View style={buttonStyle} />) : menuButton}
       </View>
     </View>
   );
@@ -247,7 +274,7 @@ const menuItems = [
   { href: "/messages", label: "私信", Icon: MessageCircle, path: "/messages" },
   { href: "/asks/inbox", label: "提问箱", Icon: Mail, path: "/asks/inbox" },
   { href: "/settings", label: "设置", Icon: Settings, path: "/settings" },
-  { href: "/about", label: "关于", Icon: Info, path: "/about" },
+  { href: "/about", label: "Sidebar.about", Icon: Info, path: "/about" },
 ] as const;
 
 export function AccountDrawerContent(props: DrawerContentComponentProps) {

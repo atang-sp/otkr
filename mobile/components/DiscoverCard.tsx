@@ -12,6 +12,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { formatDistanceLabel, type DiscoverProfile } from '@otkr/api';
+import { bottleText } from '../utils/preference-bottles';
 
 interface DiscoverCardProps {
   profile: DiscoverProfile;
@@ -137,7 +138,9 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
               </View>
               {profile.compatibility.overlap.length > 0 && (
                 <Text className="text-muted-foreground text-xs mt-1 px-8 text-center" numberOfLines={2}>
-                  {profile.compatibility.overlap.join(', ')}
+                  {profile.compatibility.overlap
+                    .map((label) => (profile.compatibility?.localizeLabels ? bottleText(t, label) : label))
+                    .join(', ')}
                 </Text>
               )}
             </View>

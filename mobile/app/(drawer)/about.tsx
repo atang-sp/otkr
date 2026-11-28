@@ -2,7 +2,7 @@ import { View, Text } from 'react-native';
 import { useLanguage } from '../../components/Language';
 import Constants from 'expo-constants';
 import * as Application from 'expo-application';
-import { Drawer } from 'expo-router/drawer';
+import { Stack } from 'expo-router';
 
 export default function AboutScreen() {
   const { t } = useLanguage();
@@ -11,7 +11,7 @@ export default function AboutScreen() {
 
   return (
     <View className="flex-1 bg-background p-6 items-center pt-20">
-      <Drawer.Screen options={{ title: t("关于") }} />
+      <Stack.Screen options={{ title: t("Sidebar.about") }} />
       <Text className="text-foreground text-3xl font-bold mb-4">OTKr</Text>
       <Text className="text-muted-foreground text-lg mb-2">{t("版本号")}: {version}</Text>
       <Text className="text-muted-foreground text-lg">{t("构建日期")}: {buildDate}</Text>

@@ -26,7 +26,8 @@
     "ariaBottles": "属性瓶子",
     "ariaSettings": "设置",
     "unreadCount": "{count} 条未读",
-    "unreadUnavailable": "未读数量暂不可用"
+    "unreadUnavailable": "未读数量暂不可用",
+    "about": "关于"
   },
   "Auth": {
     "slogan1": "专属你的私密空间",
@@ -163,7 +164,8 @@
     "repostsTab": "收录",
     "bottlesTab": "属性瓶子",
     "settings": "设置",
-    "likesTab": "喜欢"
+    "likesTab": "喜欢",
+    "fillBottlesCta": "去填写喜好瓶子 →"
   },
   "Settings": {
     "settings": "设置中心",
@@ -185,7 +187,18 @@
     "noBlockedUsers": "你尚未拉黑任何用户。",
     "unblock": "解除拉黑",
     "unblocking": "解除中...",
-    "languageSaveError": "语言保存失败，请重试后再切换。"
+    "languageSaveError": "语言保存失败，请重试后再切换。",
+    "locationVisibility": "位置可见性",
+    "locationPrecise": "附近的人（默认）",
+    "locationPreciseDesc": "在附近结果中显示大致距离",
+    "locationCityOnly": "仅显示城市",
+    "locationCityOnlyDesc": "只展示你的城市/地区，不显示距离",
+    "locationHidden": "隐藏",
+    "locationHiddenDesc": "完全不出现在发现页",
+    "locationPermissionTitle": "需要位置权限",
+    "locationPermissionBody": "为了向你展示附近的人，OTKr 需要获取位置权限。你的精确位置不会被存储——我们会随机偏移数百米以保护隐私。",
+    "locationPermissionOpenSettings": "打开设置",
+    "locationPermissionRetry": "重试"
   },
   "Chat": {
     "askInbox": "提问箱收件箱",
@@ -641,19 +654,13 @@
     "inviteCodeCopied": "邀请码已复制",
     "noUnusedInvites": "当前没有可用邀请码（最多同时保留 2 个未使用邀请码），请前往邀请管理查看。",
     "manageInvites": "管理邀请码",
-    "prefillSaveFailed": "账号已关联，但部分论坛资料同步失败，请前往编辑资料手动补充。"
+    "prefillSaveFailed": "账号已关联，但部分论坛资料同步失败，请前往编辑资料手动补充。",
+    "applyFilters": "应用筛选"
   },
-  "Settings": {
-    "locationVisibility": "位置可见性",
-    "locationPrecise": "附近的人（默认）",
-    "locationPreciseDesc": "在附近结果中显示大致距离",
-    "locationCityOnly": "仅显示城市",
-    "locationCityOnlyDesc": "只展示你的城市/地区，不显示距离",
-    "locationHidden": "隐藏",
-    "locationHiddenDesc": "完全不出现在发现页",
-    "locationPermissionTitle": "需要位置权限",
-    "locationPermissionBody": "为了向你展示附近的人，OTKr 需要获取位置权限。你的精确位置不会被存储——我们会随机偏移数百米以保护隐私。",
-    "locationPermissionOpenSettings": "打开设置",
-    "locationPermissionRetry": "重试"
+  "Time": {
+    "justNow": "刚刚",
+    "minutesAgo": "{count}分钟前",
+    "hoursAgo": "{count}小时前",
+    "daysAgo": "{count}天前"
   }
 }

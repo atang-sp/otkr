@@ -26,7 +26,8 @@
     "ariaBottles": "属性ボトル",
     "ariaSettings": "設定",
     "unreadCount": "未読 {count} 件",
-    "unreadUnavailable": "未読件数を取得できません"
+    "unreadUnavailable": "未読件数を取得できません",
+    "about": "アプリについて"
   },
   "Auth": {
     "slogan1": "あなたのためのプライベート空間",
@@ -163,7 +164,8 @@
     "repostsTab": "リブログ",
     "bottlesTab": "属性ボトル",
     "settings": "設定",
-    "likesTab": "いいね"
+    "likesTab": "いいね",
+    "fillBottlesCta": "好みボトルを入力 →"
   },
   "Settings": {
     "settings": "設定",
@@ -185,7 +187,18 @@
     "noBlockedUsers": "ブロックしているユーザーはいません。",
     "unblock": "ブロック解除",
     "unblocking": "解除中...",
-    "languageSaveError": "言語を保存できません。再試行してから切り替えてください。"
+    "languageSaveError": "言語を保存できません。再試行してから切り替えてください。",
+    "locationVisibility": "位置情報の公開設定",
+    "locationPrecise": "近くの人（デフォルト）",
+    "locationPreciseDesc": "おおよその距離で近くの人の検索結果に表示",
+    "locationCityOnly": "都市のみ",
+    "locationCityOnlyDesc": "都市・地域のみ表示、距離は非表示",
+    "locationHidden": "非表示",
+    "locationHiddenDesc": "ディスカバーに一切表示しない",
+    "locationPermissionTitle": "位置情報へのアクセスが必要です",
+    "locationPermissionBody": "近くの人を表示するために位置情報が必要です。正確な位置は保存されません。プライバシー保護のため数百メートルのランダムオフセットが適用されます。",
+    "locationPermissionOpenSettings": "設定を開く",
+    "locationPermissionRetry": "再試行"
   },
   "Chat": {
     "askInbox": "質問箱の受信トレイ",
@@ -218,20 +231,20 @@
     "reply": "返信",
     "showReplies": "{count}件の返信を表示",
     "replyPlaceholder": "返信を書く…",
-    "edit": "Edit Post",
-    "editCaption": "Caption",
-    "editTags": "Tags",
-    "editWindowNote": "Posts can only be edited within 30 minutes.",
-    "editWindowExpired": "Edit window expired (30 min).",
-    "saveEdit": "Save",
-    "editSaved": "Post updated.",
-    "edited": "edited",
-    "reportReason": "Why are you reporting this post?",
-    "reportSpam": "Spam",
-    "reportInappropriate": "Inappropriate Content",
-    "reportHarassment": "Harassment",
-    "quoteReposts": "{count} Quote Reposts",
-    "moreQuoteReposts": "+{count} more",
+    "edit": "投稿を編集",
+    "editCaption": "キャプション",
+    "editTags": "タグ",
+    "editWindowNote": "投稿は作成から30分以内のみ編集できます。",
+    "editWindowExpired": "30分の編集期限が過ぎました。",
+    "saveEdit": "変更を保存",
+    "editSaved": "投稿を更新しました。",
+    "edited": "編集済み",
+    "reportReason": "この投稿を報告する理由は？",
+    "reportSpam": "スパム",
+    "reportInappropriate": "不適切なコンテンツ",
+    "reportHarassment": "嫌がらせ",
+    "quoteReposts": "{count} 件の引用リポスト",
+    "moreQuoteReposts": "他 {count} 件",
     "deleteComment": "削除",
     "deleteOutcomeUnknown": "削除を確認できませんでした。再試行する前に投稿一覧を更新してください。",
     "reblog": "リブログ",
@@ -379,7 +392,7 @@
     "usernameTaken": "このユーザー名は使用できません。",
     "emailRegistered": "登録済みのメールです。ログインしてください。",
     "accountCreated": "アカウントを作成しました。確認メールをご覧ください。",
-    "ok": "OK",
+    "ok": "確認",
     "profileDetails": "プロフィールを入力",
     "unavailable": "コンテンツを表示できません。",
     "askTo": "@{username} に質問する",
@@ -597,8 +610,8 @@
     "trending": "トレンド"
   },
   "Tag": {
-    "postCount": "{count} posts",
-    "empty": "No posts with this tag yet."
+    "postCount": "{count} 件の投稿",
+    "empty": "このタグの投稿はまだありません。"
   },
   "Discover": {
     "regionCount": "{region}には{count}人がいます",
@@ -641,19 +654,13 @@
     "inviteCodeCopied": "招待コードをコピーしました",
     "noUnusedInvites": "未使用の招待コードがありません（最大2つまで保持可能）。招待管理で確認してください。",
     "manageInvites": "招待コードを管理",
-    "prefillSaveFailed": "フォーラムと連携しましたが、プロフィールの同期に失敗しました。プロフィール編集から入力できます。"
+    "prefillSaveFailed": "フォーラムと連携しましたが、プロフィールの同期に失敗しました。プロフィール編集から入力できます。",
+    "applyFilters": "フィルターを適用"
   },
-  "Settings": {
-    "locationVisibility": "位置情報の公開設定",
-    "locationPrecise": "近くの人（デフォルト）",
-    "locationPreciseDesc": "おおよその距離で近くの人の検索結果に表示",
-    "locationCityOnly": "都市のみ",
-    "locationCityOnlyDesc": "都市・地域のみ表示、距離は非表示",
-    "locationHidden": "非表示",
-    "locationHiddenDesc": "ディスカバーに一切表示しない",
-    "locationPermissionTitle": "位置情報へのアクセスが必要です",
-    "locationPermissionBody": "近くの人を表示するために位置情報が必要です。正確な位置は保存されません。プライバシー保護のため数百メートルのランダムオフセットが適用されます。",
-    "locationPermissionOpenSettings": "設定を開く",
-    "locationPermissionRetry": "再試行"
+  "Time": {
+    "justNow": "たった今",
+    "minutesAgo": "{count}分前",
+    "hoursAgo": "{count}時間前",
+    "daysAgo": "{count}日前"
   }
 }

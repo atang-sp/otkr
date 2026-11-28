@@ -1,4 +1,6 @@
 export const officialBottleAliases: Record<string, string> = {
+  "bottle_title": "Bottle.bottle_title",
+  "bottle_desc": "Bottle.bottle_desc",
   "SP纯小圈基础属性档案": "Bottle.bottle_title",
   "专门针对纯SP、管教、纪律爱好者的属性测试瓶。由官方提供。": "Bottle.bottle_desc",
   "工具偏好 (Tools)": "Bottle.tools",

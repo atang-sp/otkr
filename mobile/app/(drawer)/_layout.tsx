@@ -41,6 +41,7 @@ export default function AppStackLayout() {
         <Stack.Screen name="settings/invites" />
         <Stack.Screen name="settings/reset-password" />
         <Stack.Screen name="settings/link-forum" />
+        <Stack.Screen name="about" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" />

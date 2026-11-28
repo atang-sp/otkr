@@ -4,8 +4,8 @@
     "following": "Abonnements",
     "invites": "Invitations",
     "askBox": "Boîte à questions",
-    "messages": "Messages",
-    "notifications": "Notifications",
+    "messages": "Messagerie",
+    "notifications": "Alertes",
     "profile": "Profil",
     "settings": "Paramètres",
     "signIn": "Se connecter",
@@ -18,7 +18,7 @@
     "ariaCreatePost": "Créer une publication",
     "ariaInvites": "Invitations",
     "ariaInbox": "Boîte à questions",
-    "ariaNotifications": "Notifications",
+    "ariaNotifications": "Alertes",
     "ariaProfile": "Profil",
     "ariaSignIn": "Se connecter",
     "ariaRegister": "S’inscrire",
@@ -26,7 +26,8 @@
     "ariaBottles": "Bouteilles",
     "ariaSettings": "Paramètres",
     "unreadCount": "{count} non lus",
-    "unreadUnavailable": "Nombre de non lus indisponible"
+    "unreadUnavailable": "Nombre de non lus indisponible",
+    "about": "À propos"
   },
   "Auth": {
     "slogan1": "Un espace intime pour les passionnés",
@@ -93,7 +94,7 @@
     "captionPlaceholderWithImage": "Contexte, mise en scène ou consignes...",
     "captionPlaceholderTextOnly": "Récit de séance, fiction ou pensées...",
     "premiumLimitWarning": "Publications de 10 000 caractères maximum ; Premium, 50 000.",
-    "tags": "Tags",
+    "tags": "Étiquettes",
     "addTagsPlaceholder": "Ajouter des tags (appuyez sur Entrée)...",
     "addMore": "Ajouter plus...",
     "postVisibility": "Visibilité de la publication",
@@ -163,7 +164,8 @@
     "repostsTab": "Reblogs",
     "bottlesTab": "Bouteilles",
     "settings": "Paramètres",
-    "likesTab": "J’aime"
+    "likesTab": "J’aime",
+    "fillBottlesCta": "Remplir les flacons →"
   },
   "Settings": {
     "settings": "Paramètres",
@@ -185,7 +187,18 @@
     "noBlockedUsers": "Vous n'avez bloqué aucun utilisateur.",
     "unblock": "Débloquer",
     "unblocking": "Déblocage...",
-    "languageSaveError": "Impossible d’enregistrer la langue. Réessayez avant de changer."
+    "languageSaveError": "Impossible d’enregistrer la langue. Réessayez avant de changer.",
+    "locationVisibility": "Visibilité de la localisation",
+    "locationPrecise": "À proximité (par défaut)",
+    "locationPreciseDesc": "Apparaître dans les résultats à proximité avec distance approximative",
+    "locationCityOnly": "Ville uniquement",
+    "locationCityOnlyDesc": "Afficher uniquement votre ville/région, pas la distance",
+    "locationHidden": "Masqué",
+    "locationHiddenDesc": "Ne pas apparaître dans Découvrir",
+    "locationPermissionTitle": "Accès à la localisation nécessaire",
+    "locationPermissionBody": "Pour vous montrer les personnes à proximité, OTKr a besoin d'accéder à votre position. Votre position exacte n'est jamais enregistrée — nous appliquons un décalage aléatoire de plusieurs centaines de mètres pour la confidentialité.",
+    "locationPermissionOpenSettings": "Ouvrir les paramètres",
+    "locationPermissionRetry": "Réessayer"
   },
   "Chat": {
     "askInbox": "Boîte à questions reçues",
@@ -193,7 +206,7 @@
     "selectedCount": "{count} sélectionnée(s)",
     "answerSelected": "Répondre à la sélection",
     "anonymous": "Anonyme",
-    "messagesTitle": "Messages",
+    "messagesTitle": "Messagerie",
     "noMessagesYet": "Aucun message pour le moment.",
     "noMessagesDesc": "Rendez-vous sur le profil d’un membre pour lui envoyer un message !",
     "sayHiTo": "Dites bonjour à {username} !",
@@ -218,20 +231,20 @@
     "reply": "Répondre",
     "showReplies": "Voir {count} réponses",
     "replyPlaceholder": "Écrire une réponse…",
-    "edit": "Edit Post",
-    "editCaption": "Caption",
-    "editTags": "Tags",
-    "editWindowNote": "Posts can only be edited within 30 minutes.",
-    "editWindowExpired": "Edit window expired (30 min).",
-    "saveEdit": "Save",
-    "editSaved": "Post updated.",
-    "edited": "edited",
-    "reportReason": "Why are you reporting this post?",
-    "reportSpam": "Spam",
-    "reportInappropriate": "Inappropriate Content",
-    "reportHarassment": "Harassment",
-    "quoteReposts": "{count} Quote Reposts",
-    "moreQuoteReposts": "+{count} more",
+    "edit": "Modifier la publication",
+    "editCaption": "Légende",
+    "editTags": "Étiquettes",
+    "editWindowNote": "Les publications ne peuvent être modifiées que dans les 30 minutes suivant leur création.",
+    "editWindowExpired": "Le délai de modification de 30 minutes est expiré.",
+    "saveEdit": "Enregistrer les modifications",
+    "editSaved": "Publication mise à jour.",
+    "edited": "modifiée",
+    "reportReason": "Pourquoi signalez-vous cette publication ?",
+    "reportSpam": "Contenu indésirable",
+    "reportInappropriate": "Contenu inapproprié",
+    "reportHarassment": "Harcèlement",
+    "quoteReposts": "{count} citations",
+    "moreQuoteReposts": "+{count} de plus",
     "deleteComment": "Supprimer",
     "deleteOutcomeUnknown": "La suppression n’a pas pu être confirmée. Actualisez la liste des publications avant de réessayer.",
     "reblog": "Rebloguer",
@@ -335,11 +348,11 @@
     "p62": "Partagé dans le fil",
     "p63": "Partager dans le fil",
     "p64": "Cette bouteille a peut-être déjà été partagée, ou veuillez réessayer plus tard.",
-    "version": "Version",
+    "version": "N° de version",
     "buildDate": "Date de compilation"
   },
   "Notifications": {
-    "title": "Notifications",
+    "title": "Centre de notifications",
     "empty": "Aucune notification pour le moment.",
     "someone": "Quelqu’un",
     "LIKE": "a aimé votre publication",
@@ -359,7 +372,7 @@
   "Bottles": {
     "publicTemplate": "Modèle public",
     "title": "Titre du modèle",
-    "description": "Description",
+    "description": "Descriptif",
     "usedSchema": "Les sections des modèles utilisés sont conservées. Vous pouvez modifier le titre, la description et la visibilité.",
     "archiveConfirm": "Supprimer ce modèle du catalogue ? Les réponses existantes seront conservées.",
     "failure": "Le modèle n’a pas été enregistré. Réessayez."
@@ -379,7 +392,7 @@
     "usernameTaken": "Ce nom est indisponible.",
     "emailRegistered": "Cet e-mail est déjà inscrit. Connectez-vous.",
     "accountCreated": "Compte créé. Consultez l’e-mail de vérification.",
-    "ok": "OK",
+    "ok": "D’accord",
     "profileDetails": "Complétez votre profil",
     "unavailable": "Ce contenu est indisponible.",
     "askTo": "Posez une question à @{username}",
@@ -479,7 +492,7 @@
     "degree_severe": "Très forte",
     "type": "Type",
     "type_practice": "Pratique",
-    "type_discipline": "Discipline",
+    "type_discipline": "Correction et discipline",
     "type_roleplay": "Jeu de rôle",
     "type_bondage": "Attaches",
     "type_joyful": "Joyeuse",
@@ -505,7 +518,7 @@
     "tool_rubber": "Caoutchouc",
     "tool_acrylic": "Acrylique",
     "tool_hairbrush": "Brosse à cheveux",
-    "tool_flogger": "Flogger",
+    "tool_flogger": "Martinet",
     "tool_bullwhip": "Fouet",
     "tool_crop": "Cravache",
     "tool_cable": "Câble ou corde",
@@ -592,13 +605,13 @@
     "placeholder": "Rechercher des publications, personnes ou tags…",
     "tab_posts": "Publications",
     "tab_people": "Personnes",
-    "tab_tags": "Tags",
+    "tab_tags": "Étiquettes",
     "noResults": "Aucun résultat trouvé.",
     "trending": "Tendances"
   },
   "Tag": {
-    "postCount": "{count} posts",
-    "empty": "No posts with this tag yet."
+    "postCount": "{count} publications",
+    "empty": "Aucune publication avec cette étiquette pour le moment."
   },
   "Discover": {
     "regionCount": "{region} compte {count} personnes sur OTKr",
@@ -641,19 +654,13 @@
     "inviteCodeCopied": "Code d'invitation copié",
     "noUnusedInvites": "Aucun code disponible (2 codes inutilisés max à la fois). Gérez vos invitations dans les paramètres.",
     "manageInvites": "Gérer les invitations",
-    "prefillSaveFailed": "Compte lié, mais la synchronisation du profil a échoué. Modifiez votre profil manuellement."
+    "prefillSaveFailed": "Compte lié, mais la synchronisation du profil a échoué. Modifiez votre profil manuellement.",
+    "applyFilters": "Appliquer les filtres"
   },
-  "Settings": {
-    "locationVisibility": "Visibilité de la localisation",
-    "locationPrecise": "À proximité (par défaut)",
-    "locationPreciseDesc": "Apparaître dans les résultats à proximité avec distance approximative",
-    "locationCityOnly": "Ville uniquement",
-    "locationCityOnlyDesc": "Afficher uniquement votre ville/région, pas la distance",
-    "locationHidden": "Masqué",
-    "locationHiddenDesc": "Ne pas apparaître dans Découvrir",
-    "locationPermissionTitle": "Accès à la localisation nécessaire",
-    "locationPermissionBody": "Pour vous montrer les personnes à proximité, OTKr a besoin d'accéder à votre position. Votre position exacte n'est jamais enregistrée — nous appliquons un décalage aléatoire de plusieurs centaines de mètres pour la confidentialité.",
-    "locationPermissionOpenSettings": "Ouvrir les paramètres",
-    "locationPermissionRetry": "Réessayer"
+  "Time": {
+    "justNow": "à l’instant",
+    "minutesAgo": "il y a {count} min",
+    "hoursAgo": "il y a {count} h",
+    "daysAgo": "il y a {count} j"
   }
 }
