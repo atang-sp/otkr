@@ -26,6 +26,7 @@ export const aliases: Record<string, string> = {
  '已分享':'Mobile.p58','喜好瓶子已分享到主页动态。':'Mobile.p59','分享失败':'Mobile.p60','分享中…':'Mobile.p61','已分享到主页':'Mobile.p62','分享到主页':'Mobile.p63','该瓶子可能已分享过，或请稍后重试。':'Mobile.p64',
  '跳过':'Discover.skip','查看主页':'Discover.viewProfile','← 跳过 | 关注 →':'Discover.hintFollow','← 跳过 | 邀请加入 →':'Discover.hintInvite',
  '定位关闭':'Discover.locationOff','暂时没有更多人了':'Discover.noMorePeople','重新发现':'Discover.rediscover','清除所有筛选':'Discover.clearFilters',
+ '发现':'Discover.title','筛选':'Discover.filter','距离':'Discover.distance','不限':'Discover.unlimited','地区':'Discover.region','角色':'Discover.role',
  ...parityAliases,
  ...officialBottleAliases,
 };

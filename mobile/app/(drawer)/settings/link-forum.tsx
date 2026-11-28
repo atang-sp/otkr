@@ -6,6 +6,16 @@ import { supabase } from '../../../utils/supabase';
 import { claimShowcaseProfile, getShowcaseBySourceUsername, updateProfile } from '@otkr/api';
 import * as LucideIcons from 'lucide-react-native';
 
+function truncateUtf16(value: string, maxUnits: number): string {
+  const trimmed = value.trim();
+  if (trimmed.length <= maxUnits) return trimmed;
+  let end = maxUnits;
+  // Avoid splitting a UTF-16 surrogate pair.
+  const code = trimmed.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) end -= 1;
+  return trimmed.slice(0, end).trimEnd();
+}
+
 export default function LinkForumScreen() {
   const { t, errorText } = useLanguage();
   const router = useRouter();
@@ -34,23 +44,37 @@ export default function LinkForumScreen() {
       }
 
       const { data: { user } } = await supabase.auth.getUser();
+      let prefillSaved = true;
       if (user && showcase) {
         const prefill: Record<string, unknown> = {};
-        if (showcase.bio) prefill.bio = showcase.bio;
-        if (showcase.role) prefill.role = showcase.role;
-        if (showcase.kinks?.length) prefill.kinks = showcase.kinks;
-        if (showcase.location_region) prefill.location_region = showcase.location_region;
+        if (showcase.bio) prefill.bio = truncateUtf16(showcase.bio, 160);
+        if (showcase.role) prefill.role = truncateUtf16(showcase.role, 50);
+        if (showcase.kinks?.length) {
+          prefill.kinks = showcase.kinks
+            .map(item => truncateUtf16(item, 100))
+            .filter(Boolean)
+            .slice(0, 50);
+        }
+        if (showcase.location_region) prefill.location_region = truncateUtf16(showcase.location_region, 100);
         if (showcase.avatar_url) prefill.avatar_url = showcase.avatar_url;
         if (Object.keys(prefill).length) {
-          await updateProfile(supabase, user.id, prefill).catch(() => {});
+          try {
+            await updateProfile(supabase, user.id, prefill);
+          } catch {
+            prefillSaved = false;
+          }
         }
       }
 
       setSuccess(true);
-      Alert.alert(t('Discover.linkSuccess'), t('Discover.prefillFromForum'), [
-        { text: t('Profile.editProfile'), onPress: () => router.replace('/settings/edit-profile') },
-        { text: t('Parity.ok'), style: 'cancel' },
-      ]);
+      Alert.alert(
+        t('Discover.linkSuccess'),
+        prefillSaved ? t('Discover.prefillFromForum') : t('Discover.prefillSaveFailed'),
+        [
+          { text: t('Profile.editProfile'), onPress: () => router.replace('/settings/edit-profile') },
+          { text: t('Parity.ok'), style: 'cancel' },
+        ],
+      );
     } catch (err) {
       setError(errorText(err));
     } finally {

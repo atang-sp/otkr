@@ -16,12 +16,20 @@ export interface DiscoverFilters {
   radiusKm?: number | null;
 }
 
-export interface DiscoverProfile extends Omit<Profile, 'latitude' | 'longitude'> {
+export interface DiscoverProfile extends Omit<Profile, 'latitude' | 'longitude' | 'location_visibility'> {
+  location_visibility: string | null;
   compatibility: { percentage: number | null; overlap: string[] } | null;
   distance_km: number | null;
   is_showcase?: boolean;
   source_username?: string | null;
   source?: string | null;
+}
+
+export interface DiscoverResult {
+  profiles: DiscoverProfile[];
+  hasMore: boolean;
+  nextOffset: number;
+  nextShowcaseOffset: number;
 }
 
 /**
@@ -98,10 +106,11 @@ export async function discoverProfiles(
   client: Client,
   viewerId: string,
   filters?: DiscoverFilters,
-  options?: { limit?: number; offset?: number },
-): Promise<{ profiles: DiscoverProfile[]; hasMore: boolean }> {
+  options?: { limit?: number; offset?: number; showcaseOffset?: number },
+): Promise<DiscoverResult> {
   const limit = Math.max(1, Math.min(50, Math.floor(options?.limit ?? 20)));
   const offset = Math.max(0, Math.floor(options?.offset ?? 0));
+  const showcaseOffset = Math.max(0, Math.floor(options?.showcaseOffset ?? 0));
 
   const radiusM = filters?.radiusKm != null ? Math.round(filters.radiusKm * 1000) : null;
 
@@ -118,6 +127,8 @@ export async function discoverProfiles(
   if (nearbyError) throw new BusinessError('database', 'Could not load discovery data.');
 
   const candidates: NearbyRow[] = (nearbyData as unknown as NearbyRow[]) || [];
+  const realHasMore = candidates.length >= limit;
+  const nextOffset = offset + candidates.length;
 
   // 2. Compute bottle compatibility for each candidate
   const candidateIds = candidates.map(p => p.id);
@@ -182,7 +193,7 @@ export async function discoverProfiles(
       muted_tags: row.muted_tags,
       push_token: row.push_token,
       created_at: row.created_at,
-      location_visibility: 'precise',
+      location_visibility: distKm !== null ? 'precise' : null,
       location_updated_at: null,
       compatibility: bestMatch,
       distance_km: distKm,
@@ -191,19 +202,27 @@ export async function discoverProfiles(
 
   // 4. Load unclaimed showcase profiles to fill sparse results
   const showcaseSlots = Math.max(0, limit - profiles.length);
+  let showcaseHasMore = false;
+  let nextShowcaseOffset = showcaseOffset;
   if (showcaseSlots > 0) {
+    const queryLimit = showcaseSlots < 50 ? showcaseSlots + 1 : 50;
     const { data: scData, error: scError } = await client.rpc('discover_nearby_showcase', {
       p_lat: filters?.latitude ?? null,
       p_lng: filters?.longitude ?? null,
       p_radius_m: radiusM,
       p_region: filters?.region ?? null,
       p_role: filters?.role ?? null,
-      p_limit: showcaseSlots,
-      p_offset: 0,
+      p_limit: queryLimit,
+      p_offset: showcaseOffset,
     });
 
     if (!scError) {
-      for (const sc of (scData as unknown as NearbyShowcaseRow[]) || []) {
+      const allShowcase = (scData as unknown as NearbyShowcaseRow[]) || [];
+      showcaseHasMore = showcaseSlots < 50 ? allShowcase.length > showcaseSlots : allShowcase.length >= 50;
+      const pageShowcase = allShowcase.slice(0, showcaseSlots);
+      nextShowcaseOffset = showcaseOffset + pageShowcase.length;
+
+      for (const sc of pageShowcase) {
         const distKm = sc.distance_m != null ? Math.round(sc.distance_m / 100) / 10 : null;
         profiles.push({
           id: sc.id,
@@ -221,7 +240,7 @@ export async function discoverProfiles(
           muted_tags: null,
           push_token: null,
           created_at: sc.created_at,
-          location_visibility: 'precise',
+          location_visibility: null,
           location_updated_at: null,
           compatibility: null,
           distance_km: distKm,
@@ -249,9 +268,9 @@ export async function discoverProfiles(
     return bScore - aScore;
   });
 
-  const hasMore = candidates.length >= limit;
+  const hasMore = realHasMore || showcaseHasMore;
 
-  return { profiles: profiles.slice(0, limit), hasMore };
+  return { profiles: profiles.slice(0, limit), hasMore, nextOffset, nextShowcaseOffset };
 }
 
 /** Get distinct location_region values from all non-banned profiles + unclaimed showcase profiles. */

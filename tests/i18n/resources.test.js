@@ -37,4 +37,11 @@ test('locale changes translate reusable Web labels and new native prompts', () =
   expect(translate('de', 'Create New Post')).toBe(messages.de.Upload.createPost);
   expect(translate('zh', 'Mobile.emptyTab', { tab: '喜欢' })).toBe('暂无喜欢。');
   expect(translate('fr', 'user supplied arbitrary title')).toBe('user supplied arbitrary title');
+  for (const label of ['发现', '筛选', '距离', '不限', '地区', '角色']) {
+    const key = resolveTranslationKey(label);
+    expect(key).not.toBeNull();
+    for (const locale of locales) {
+      if (locale !== 'zh') expect(translate(locale, label)).not.toBe(label);
+    }
+  }
 });

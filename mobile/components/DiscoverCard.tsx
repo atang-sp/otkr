@@ -1,5 +1,5 @@
 import { useLanguage } from './Language';
-import { View, Text, TouchableOpacity, Dimensions, Linking } from 'react-native';
+import { View, Text, TouchableOpacity, Linking, ScrollView, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import * as LucideIcons from 'lucide-react-native';
 import { useRouter } from 'expo-router';
@@ -13,21 +13,22 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { formatDistanceLabel, type DiscoverProfile } from '@otkr/api';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const SWIPE_THRESHOLD = SCREEN_WIDTH * 0.3;
-
 interface DiscoverCardProps {
   profile: DiscoverProfile;
   onDismiss: () => void;
   onFollow: (profileId: string) => void;
+  onInvite?: (profileId: string) => void;
   forumBaseUrl?: string;
 }
 
-export default function DiscoverCard({ profile, onDismiss, onFollow, forumBaseUrl }: DiscoverCardProps) {
+export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, forumBaseUrl }: DiscoverCardProps) {
   const { t } = useLanguage();
   const router = useRouter();
-  const isShowcase = !!(profile as DiscoverProfile & { is_showcase?: boolean }).is_showcase;
-  const sourceUsername = (profile as DiscoverProfile & { source_username?: string | null }).source_username;
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const swipeThreshold = Math.max(80, screenWidth * 0.28);
+  const maxCardHeight = Math.max(360, screenHeight * 0.72);
+  const isShowcase = !!profile.is_showcase;
+  const sourceUsername = profile.source_username;
 
   const translateX = useSharedValue(0);
   const translateY = useSharedValue(0);
@@ -35,24 +36,25 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, forumBaseUr
   const opacity = useSharedValue(1);
 
   const dismiss = (direction: 'left' | 'right') => {
-    const target = direction === 'left' ? -SCREEN_WIDTH * 1.5 : SCREEN_WIDTH * 1.5;
+    const target = direction === 'left' ? -screenWidth * 1.5 : screenWidth * 1.5;
     translateX.value = withTiming(target, { duration: 300 });
     opacity.value = withTiming(0, { duration: 300 }, () => {
       runOnJS(onDismiss)();
     });
     if (direction === 'right') {
-      runOnJS(onFollow)(profile.id);
+      runOnJS(isShowcase && onInvite ? onInvite : onFollow)(profile.id);
     }
   };
 
   const panGesture = Gesture.Pan()
+    .activeOffsetX([-18, 18])
     .onUpdate((event) => {
       translateX.value = event.translationX;
       translateY.value = event.translationY * 0.3;
-      rotation.value = (event.translationX / SCREEN_WIDTH) * 15;
+      rotation.value = (event.translationX / screenWidth) * 15;
     })
     .onEnd((event) => {
-      if (Math.abs(event.translationX) > SWIPE_THRESHOLD) {
+      if (Math.abs(event.translationX) > swipeThreshold) {
         runOnJS(dismiss)(event.translationX > 0 ? 'right' : 'left');
       } else {
         translateX.value = withSpring(0);
@@ -71,11 +73,11 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, forumBaseUr
   }));
 
   const leftIndicatorStyle = useAnimatedStyle(() => ({
-    opacity: Math.max(0, -translateX.value / SWIPE_THRESHOLD) * 0.8,
+    opacity: Math.max(0, -translateX.value / swipeThreshold) * 0.8,
   }));
 
   const rightIndicatorStyle = useAnimatedStyle(() => ({
-    opacity: Math.max(0, translateX.value / SWIPE_THRESHOLD) * 0.8,
+    opacity: Math.max(0, translateX.value / swipeThreshold) * 0.8,
   }));
 
   const avatarSource = profile.avatar_url
@@ -85,8 +87,8 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, forumBaseUr
   return (
     <GestureDetector gesture={panGesture}>
       <Animated.View
-        style={[cardStyle, { position: 'absolute', width: '100%' }]}
-        className="bg-card border border-border rounded-3xl overflow-hidden mx-4"
+        style={[cardStyle, { position: 'absolute', width: '100%', maxHeight: maxCardHeight }]}
+        className="bg-card border border-border rounded-3xl overflow-hidden"
       >
         {/* Swipe indicators */}
         <Animated.View style={[leftIndicatorStyle, { position: 'absolute', top: 24, left: 24, zIndex: 10 }]}>
@@ -96,109 +98,111 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, forumBaseUr
         </Animated.View>
         <Animated.View style={[rightIndicatorStyle, { position: 'absolute', top: 24, right: 24, zIndex: 10 }]}>
           <View className="bg-green-500/90 rounded-xl px-4 py-2">
-            <Text className="text-white font-bold text-lg">{t("关注")}</Text>
+            <Text className="text-white font-bold text-lg">{isShowcase ? t("邀请加入") : t("关注")}</Text>
           </View>
         </Animated.View>
 
-        {/* Showcase badge */}
-        {isShowcase && (
-          <View className="items-center pt-4 pb-0">
-            <View className="flex-row items-center bg-amber-500/20 rounded-full px-3 py-1">
-              <LucideIcons.Globe size={12} color="#f59e0b" />
-              <Text className="text-amber-500 text-xs font-bold ml-1">{t("来自论坛")}</Text>
+        <ScrollView showsVerticalScrollIndicator={false} bounces={false} contentContainerStyle={{ paddingBottom: 4 }}>
+          {/* Showcase badge */}
+          {isShowcase && (
+            <View className="items-center pt-4 pb-0">
+              <View className="flex-row items-center bg-amber-500/20 rounded-full px-3 py-1">
+                <LucideIcons.Globe size={12} color="#f59e0b" />
+                <Text className="text-amber-500 text-xs font-bold ml-1">{t("来自论坛")}</Text>
+              </View>
             </View>
+          )}
+
+          {/* Avatar */}
+          <View className={`items-center ${isShowcase ? 'pt-3' : 'pt-6'} pb-3`}>
+            <Image
+              source={avatarSource}
+              style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: '#18181b' }}
+            />
           </View>
-        )}
 
-        {/* Avatar */}
-        <View className={`items-center ${isShowcase ? 'pt-3' : 'pt-8'} pb-4`}>
-          <Image
-            source={avatarSource}
-            style={{ width: 120, height: 120, borderRadius: 60, backgroundColor: '#18181b' }}
-          />
-        </View>
-
-        {/* Username */}
-        <View className="items-center px-6 pb-2">
-          <Text className="text-2xl font-bold text-foreground">{profile.username}</Text>
-        </View>
-
-        {/* Compatibility badge */}
-        {profile.compatibility && profile.compatibility.percentage !== null && (
-          <View className="items-center pb-2">
-            <View className="bg-rose-500/20 rounded-full px-4 py-1.5 flex-row items-center">
-              <LucideIcons.Heart size={14} color="#f43f5e" fill="#f43f5e" />
-              <Text className="text-rose-400 font-bold ml-1.5">
-                {t("Bottle.match", { percentage: profile.compatibility.percentage })}
-              </Text>
-            </View>
-            {profile.compatibility.overlap.length > 0 && (
-              <Text className="text-muted-foreground text-xs mt-1 px-8 text-center" numberOfLines={2}>
-                {profile.compatibility.overlap.join(', ')}
-              </Text>
-            )}
+          {/* Username */}
+          <View className="items-center px-6 pb-2">
+            <Text className="text-2xl font-bold text-foreground text-center">{profile.username}</Text>
           </View>
-        )}
 
-        {/* Info tags */}
-        <View className="flex-row flex-wrap justify-center gap-2 px-6 pb-3">
-          {(() => {
-            const label = formatDistanceLabel(profile.distance_km);
-            if (!label) return null;
-            return (
-              <View className="px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 flex-row items-center">
-                <LucideIcons.Navigation size={12} color="#22c55e" />
-                <Text className="text-green-500 text-sm font-medium ml-1">
-                  {label === 'sameCity' ? t('同城') : label}
+          {/* Compatibility badge */}
+          {profile.compatibility && profile.compatibility.percentage !== null && (
+            <View className="items-center pb-2">
+              <View className="bg-rose-500/20 rounded-full px-4 py-1.5 flex-row items-center">
+                <LucideIcons.Heart size={14} color="#f43f5e" fill="#f43f5e" />
+                <Text className="text-rose-400 font-bold ml-1.5">
+                  {t("Bottle.match", { percentage: profile.compatibility.percentage })}
                 </Text>
               </View>
-            );
-          })()}
-          {!!profile.location_region && (
-            <View className="px-3 py-1.5 rounded-full bg-muted flex-row items-center">
-              <LucideIcons.MapPin size={12} color="#a1a1aa" />
-              <Text className="text-muted-foreground text-sm ml-1">{profile.location_region}</Text>
+              {profile.compatibility.overlap.length > 0 && (
+                <Text className="text-muted-foreground text-xs mt-1 px-8 text-center" numberOfLines={2}>
+                  {profile.compatibility.overlap.join(', ')}
+                </Text>
+              )}
             </View>
           )}
-          {!!profile.role && (
-            <View className="px-3 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/20">
-              <Text className="text-rose-500 text-sm font-medium">{profile.role}</Text>
-            </View>
-          )}
-          {!!profile.pronouns && (
-            <View className="px-3 py-1.5 rounded-full bg-muted">
-              <Text className="text-muted-foreground text-sm">{profile.pronouns}</Text>
-            </View>
-          )}
-        </View>
 
-        {/* Kinks */}
-        {profile.kinks && profile.kinks.length > 0 && (
-          <View className="flex-row flex-wrap justify-center gap-1.5 px-6 pb-3">
-            {profile.kinks.slice(0, 6).map((kink: string) => (
-              <View key={kink} className="px-2.5 py-1 rounded-full bg-indigo-500/10">
-                <Text className="text-indigo-400 text-xs font-medium">{kink}</Text>
+          {/* Info tags */}
+          <View className="flex-row flex-wrap justify-center gap-2 px-6 pb-3">
+            {(() => {
+              const label = formatDistanceLabel(profile.distance_km);
+              if (!label) return null;
+              return (
+                <View className="px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 flex-row items-center">
+                  <LucideIcons.Navigation size={12} color="#22c55e" />
+                  <Text className="text-green-500 text-sm font-medium ml-1">
+                    {label === 'sameCity' ? t('同城') : label}
+                  </Text>
+                </View>
+              );
+            })()}
+            {!!profile.location_region && (
+              <View className="px-3 py-1.5 rounded-full bg-muted flex-row items-center">
+                <LucideIcons.MapPin size={12} color="#a1a1aa" />
+                <Text className="text-muted-foreground text-sm ml-1">{profile.location_region}</Text>
               </View>
-            ))}
-            {profile.kinks.length > 6 && (
-              <View className="px-2.5 py-1 rounded-full bg-muted">
-                <Text className="text-muted-foreground text-xs">+{profile.kinks.length - 6}</Text>
+            )}
+            {!!profile.role && (
+              <View className="px-3 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/20">
+                <Text className="text-rose-500 text-sm font-medium">{profile.role}</Text>
+              </View>
+            )}
+            {!!profile.pronouns && (
+              <View className="px-3 py-1.5 rounded-full bg-muted">
+                <Text className="text-muted-foreground text-sm">{profile.pronouns}</Text>
               </View>
             )}
           </View>
-        )}
 
-        {/* Bio preview */}
-        {!!profile.bio && (
-          <View className="px-6 pb-4">
-            <Text numberOfLines={3} className="text-muted-foreground text-sm text-center">
-              {profile.bio}
-            </Text>
-          </View>
-        )}
+          {/* Kinks */}
+          {profile.kinks && profile.kinks.length > 0 && (
+            <View className="flex-row flex-wrap justify-center gap-1.5 px-6 pb-3">
+              {profile.kinks.slice(0, 6).map((kink: string) => (
+                <View key={kink} className="px-2.5 py-1 rounded-full bg-indigo-500/10">
+                  <Text className="text-indigo-400 text-xs font-medium">{kink}</Text>
+                </View>
+              ))}
+              {profile.kinks.length > 6 && (
+                <View className="px-2.5 py-1 rounded-full bg-muted">
+                  <Text className="text-muted-foreground text-xs">+{profile.kinks.length - 6}</Text>
+                </View>
+              )}
+            </View>
+          )}
+
+          {/* Bio preview */}
+          {!!profile.bio && (
+            <View className="px-6 pb-3">
+              <Text numberOfLines={3} className="text-muted-foreground text-sm text-center">
+                {profile.bio}
+              </Text>
+            </View>
+          )}
+        </ScrollView>
 
         {/* Action buttons */}
-        <View className="flex-row justify-center gap-4 px-6 pb-6">
+        <View className="flex-row justify-center gap-4 px-6 pt-2 pb-4 border-t border-border/40">
           <TouchableOpacity
             onPress={() => dismiss('left')}
             accessibilityRole="button"

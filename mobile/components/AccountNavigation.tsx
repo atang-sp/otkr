@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   ArrowLeft,
   Bell,
+  Compass,
   Home,
   LogOut,
   Mail,
@@ -120,6 +121,7 @@ export function AccountAvatar({ size = 32 }: { size?: number }) {
 const titles: Record<string, string> = {
   "/": "OTKr",
   "/bottles": "SP 喜好瓶子",
+  "/discover": "发现",
   "/notifications": "通知",
   "/messages": "私信",
   "/my-profile": "个人主页",
@@ -152,7 +154,7 @@ export function AppHeader({
   const { session } = useAccountNavigation();
   const insets = useSafeAreaInsets();
   const label = titles[pathname] ? t(titles[pathname]) : title || "OTKr";
-  const isTabRoot = ["/", "/bottles", "/notifications", "/messages"].includes(
+  const isTabRoot = ["/", "/bottles", "/discover", "/notifications", "/messages"].includes(
     pathname,
   );
   const buttonStyle = {
@@ -240,6 +242,7 @@ const menuItems = [
   { href: "/(drawer)/(tabs)", label: "首页", Icon: Home, path: "/" },
   { href: "/my-profile", label: "个人主页", Icon: User, path: "/my-profile" },
   { href: "/bottles", label: "SP 喜好瓶子", Icon: Sparkles, path: "/bottles" },
+  { href: "/discover", label: "发现", Icon: Compass, path: "/discover" },
   { href: "/notifications", label: "通知", Icon: Bell, path: "/notifications" },
   { href: "/messages", label: "私信", Icon: MessageCircle, path: "/messages" },
   { href: "/asks/inbox", label: "提问箱", Icon: Mail, path: "/asks/inbox" },
