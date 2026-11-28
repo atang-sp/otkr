@@ -5,7 +5,7 @@ import { Stack, Link, useRouter } from 'expo-router';
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
-import { searchPosts, searchProfiles, getTrendingTags } from '@otkr/api';
+import { searchPosts, searchProfiles, getTrendingTags, loadPostPage } from '@otkr/api';
 import type { PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
@@ -20,6 +20,8 @@ export default function SearchScreen() {
   const [activeTab, setActiveTab] = useState<SearchTab>('posts');
   const [posts, setPosts] = useState<PostWithAuthor[]>([]);
   const [profiles, setProfiles] = useState<ProfileResult[]>([]);
+  const [tagMatches, setTagMatches] = useState<string[]>([]);
+  const [tagPosts, setTagPosts] = useState<PostWithAuthor[]>([]);
   const [trending, setTrending] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
@@ -34,28 +36,75 @@ export default function SearchScreen() {
     })();
   }, []));
 
-  const doSearch = useCallback(async () => {
+  const resetResults = useCallback(() => {
+    requestId.current++;
+    setLoading(false);
+    setSearched(false);
+    setPosts([]);
+    setProfiles([]);
+    setTagMatches([]);
+    setTagPosts([]);
+  }, []);
+
+  const doSearch = useCallback(async (tabOverride?: SearchTab) => {
     const q = query.trim();
     if (!q) return;
+    const targetTab = tabOverride ?? activeTab;
     const request = ++requestId.current;
     setLoading(true); setSearched(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (request !== requestId.current) return;
-      if (activeTab === 'posts' || activeTab === 'tags') {
-        const result = await searchPosts(supabase, q, user?.id ?? '');
+      const viewerId = user?.id ?? '';
+      setUserId(user?.id ?? null);
+      if (targetTab === 'posts') {
+        const result = await searchPosts(supabase, q, viewerId);
         if (request !== requestId.current) return;
         setPosts(result.posts);
-      } else {
+      } else if (targetTab === 'people') {
         const result = await searchProfiles(supabase, q);
         if (request !== requestId.current) return;
         setProfiles(result.users);
+      } else {
+        const cleanTag = q.replace(/^#+/, '').trim();
+        const normalizedQuery = cleanTag.toLowerCase();
+        setTagMatches(
+          normalizedQuery
+            ? trending.filter(tag => tag.toLowerCase().includes(normalizedQuery))
+            : []
+        );
+        if (!cleanTag) {
+          setTagPosts([]);
+          return;
+        }
+        try {
+          const page = await loadPostPage(supabase, { viewerId, tag: cleanTag });
+          if (request !== requestId.current) return;
+          setTagPosts(page.posts);
+        } catch {
+          if (request !== requestId.current) return;
+          setTagPosts([]);
+        }
       }
-    } catch { /* ignore */ }
-    finally { if (request === requestId.current) setLoading(false); }
-  }, [query, activeTab]);
+    } catch {
+      if (request !== requestId.current) return;
+      if (targetTab === 'posts') setPosts([]);
+      else if (targetTab === 'people') setProfiles([]);
+      else {
+        setTagMatches([]);
+        setTagPosts([]);
+      }
+    } finally {
+      if (request === requestId.current) setLoading(false);
+    }
+  }, [query, activeTab, trending]);
 
-  const searchTag = (tag: string) => { setQuery(tag); setActiveTab('posts'); setSearched(false); };
+  const handleQueryChange = (text: string) => {
+    setQuery(text);
+    if (!text.trim()) {
+      resetResults();
+    }
+  };
 
   return (
     <View className="flex-1 bg-background">
@@ -68,18 +117,36 @@ export default function SearchScreen() {
             placeholder={t('Search.placeholder')}
             placeholderTextColor="#666"
             value={query}
-            onChangeText={setQuery}
+            onChangeText={handleQueryChange}
             onSubmitEditing={() => void doSearch()}
             returnKeyType="search"
             autoCapitalize="none"
           />
-          {!!query && <TouchableOpacity onPress={() => { setQuery(''); setSearched(false); }}><LucideIcons.X size={16} color="#9ca3af" /></TouchableOpacity>}
+          {!!query && (
+            <TouchableOpacity accessibilityRole="button" onPress={() => { setQuery(''); resetResults(); }}>
+              <LucideIcons.X size={16} color="#9ca3af" />
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
       <View className="flex-row border-b border-border">
         {(['posts', 'people', 'tags'] as const).map(tab => (
-          <TouchableOpacity key={tab} className={`flex-1 py-2.5 items-center border-b-2 ${activeTab === tab ? 'border-rose-500' : 'border-transparent'}`} onPress={() => { setActiveTab(tab); setSearched(false); }}>
+          <TouchableOpacity
+            key={tab}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === tab }}
+            className={`flex-1 py-2.5 items-center border-b-2 ${activeTab === tab ? 'border-rose-500' : 'border-transparent'}`}
+            onPress={() => {
+              if (tab === activeTab) return;
+              setActiveTab(tab);
+              if (searched && query.trim()) {
+                void doSearch(tab);
+              } else {
+                setSearched(false);
+              }
+            }}
+          >
             <Text className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>
               {t(`Search.tab_${tab}`)}
             </Text>
@@ -119,6 +186,28 @@ export default function SearchScreen() {
             </Link>
           )}
           ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View>}
+        />
+      ) : activeTab === 'tags' ? (
+        <FlatList
+          data={tagPosts}
+          keyExtractor={item => item.id}
+          ListHeaderComponent={tagMatches.length > 0 ? (
+            <View className="px-4 pt-3 pb-2 border-b border-border flex-row flex-wrap gap-2">
+              {tagMatches.map(tag => (
+                <TouchableOpacity
+                  key={tag}
+                  onPress={() => router.push(`/tag/${encodeURIComponent(tag)}`)}
+                  className="px-3 py-1.5 bg-card rounded-full border border-border"
+                >
+                  <Text className="text-rose-400">#{tag}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : null}
+          renderItem={({ item }) => (
+            <PostItem item={item} currentUserId={userId || ''} initialLiked={item.initial_liked ?? false} initialReposted={item.initial_reposted ?? false} />
+          )}
+          ListEmptyComponent={tagMatches.length === 0 ? <View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View> : null}
         />
       ) : (
         <FlatList

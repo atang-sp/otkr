@@ -26,7 +26,8 @@
     "ariaBottles": "Flaschen",
     "ariaSettings": "Einstellungen",
     "unreadCount": "{count} ungelesen",
-    "unreadUnavailable": "Anzahl ungelesener Nachrichten nicht verfügbar"
+    "unreadUnavailable": "Anzahl ungelesener Nachrichten nicht verfügbar",
+    "about": "Über"
   },
   "Auth": {
     "slogan1": "Ein geschützter Raum für Gleichgesinnte",
@@ -93,7 +94,7 @@
     "captionPlaceholderWithImage": "Kontext, Rollenspiel-Hintergrund oder Regeln hinzufügen...",
     "captionPlaceholderTextOnly": "Session-Bericht, Geschichte oder Gedanken...",
     "premiumLimitWarning": "Beiträge erlauben 10.000 Zeichen; Premium erlaubt 50.000.",
-    "tags": "Tags",
+    "tags": "Schlagwörter",
     "addTagsPlaceholder": "Tags hinzufügen (Enter drücken)...",
     "addMore": "Mehr hinzufügen...",
     "postVisibility": "Sichtbarkeit des Beitrags",
@@ -163,7 +164,8 @@
     "repostsTab": "Reblogs",
     "bottlesTab": "Attribut-Flaschen",
     "settings": "Einstellungen",
-    "likesTab": "Gefällt mir"
+    "likesTab": "Gefällt mir",
+    "fillBottlesCta": "Vorlieben-Flaschen ausfüllen →"
   },
   "Settings": {
     "settings": "Einstellungen",
@@ -185,7 +187,18 @@
     "noBlockedUsers": "Sie haben keine Benutzer blockiert.",
     "unblock": "Entsperren",
     "unblocking": "Wird entsperrt...",
-    "languageSaveError": "Sprache konnte nicht gespeichert werden. Bitte vor dem Wechsel erneut versuchen."
+    "languageSaveError": "Sprache konnte nicht gespeichert werden. Bitte vor dem Wechsel erneut versuchen.",
+    "locationVisibility": "Standort-Sichtbarkeit",
+    "locationPrecise": "In der Nähe (Standard)",
+    "locationPreciseDesc": "In Suchergebnissen mit ungefährer Entfernung angezeigt",
+    "locationCityOnly": "Nur Stadt",
+    "locationCityOnlyDesc": "Nur Stadt/Region anzeigen, keine Entfernung",
+    "locationHidden": "Versteckt",
+    "locationHiddenDesc": "Nicht in Entdecken anzeigen",
+    "locationPermissionTitle": "Standortzugriff erforderlich",
+    "locationPermissionBody": "Um dir Personen in der Nähe zu zeigen, benötigt OTKr Zugriff auf deinen Standort. Dein genauer Standort wird nie gespeichert — wir verwenden einen zufälligen Versatz von mehreren hundert Metern.",
+    "locationPermissionOpenSettings": "Einstellungen öffnen",
+    "locationPermissionRetry": "Erneut versuchen"
   },
   "Chat": {
     "askInbox": "Fragebox-Eingang",
@@ -218,20 +231,20 @@
     "reply": "Antworten",
     "showReplies": "{count} Antworten anzeigen",
     "replyPlaceholder": "Antwort schreiben…",
-    "edit": "Edit Post",
-    "editCaption": "Caption",
-    "editTags": "Tags",
-    "editWindowNote": "Posts can only be edited within 30 minutes.",
-    "editWindowExpired": "Edit window expired (30 min).",
-    "saveEdit": "Save",
-    "editSaved": "Post updated.",
-    "edited": "edited",
-    "reportReason": "Why are you reporting this post?",
-    "reportSpam": "Spam",
-    "reportInappropriate": "Inappropriate Content",
-    "reportHarassment": "Harassment",
-    "quoteReposts": "{count} Quote Reposts",
-    "moreQuoteReposts": "+{count} more",
+    "edit": "Beitrag bearbeiten",
+    "editCaption": "Beschreibung",
+    "editTags": "Schlagwörter",
+    "editWindowNote": "Beiträge können nur innerhalb von 30 Minuten nach Erstellung bearbeitet werden.",
+    "editWindowExpired": "Das 30-Minuten-Zeitfenster zum Bearbeiten ist abgelaufen.",
+    "saveEdit": "Änderungen speichern",
+    "editSaved": "Beitrag aktualisiert.",
+    "edited": "bearbeitet",
+    "reportReason": "Warum meldest du diesen Beitrag?",
+    "reportSpam": "Unerwünschte Werbung",
+    "reportInappropriate": "Unangemessener Inhalt",
+    "reportHarassment": "Belästigung",
+    "quoteReposts": "{count} zitierte Reposts",
+    "moreQuoteReposts": "+{count} weitere",
     "deleteComment": "Löschen",
     "deleteOutcomeUnknown": "Das Löschen konnte nicht bestätigt werden. Aktualisiere vor einem erneuten Versuch die Beitragsliste.",
     "reblog": "Rebloggen",
@@ -335,7 +348,7 @@
     "p62": "Im Feed geteilt",
     "p63": "Im Feed teilen",
     "p64": "Diese Flasche wurde möglicherweise bereits geteilt, oder bitte versuche es später erneut.",
-    "version": "Version",
+    "version": "Versionsnummer",
     "buildDate": "Erstellungsdatum"
   },
   "Notifications": {
@@ -379,7 +392,7 @@
     "usernameTaken": "Benutzername ist nicht verfügbar.",
     "emailRegistered": "Diese E-Mail ist registriert. Bitte anmelden.",
     "accountCreated": "Konto erstellt. Prüfe die Bestätigungs-E-Mail.",
-    "ok": "OK",
+    "ok": "Bestätigen",
     "profileDetails": "Profildaten ergänzen",
     "unavailable": "Inhalt ist nicht verfügbar.",
     "askTo": "Stelle @{username} eine Frage",
@@ -483,7 +496,7 @@
     "type_roleplay": "Rollenspiel",
     "type_bondage": "Fesselung",
     "type_joyful": "Fröhlich",
-    "type_warm": "Warm",
+    "type_warm": "Warmherzig",
     "type_serious": "Ernst",
     "body_parts": "Körperstellen",
     "part_buttocks": "Gesäß",
@@ -497,15 +510,15 @@
     "part_chest": "Brust",
     "part_face": "Gesicht",
     "tools": "Werkzeuge",
-    "tool_hand": "Hand",
+    "tool_hand": "Flache Hand",
     "tool_ruler": "Lineal",
     "tool_leather": "Leder",
     "tool_cane": "Rohrstock",
-    "tool_paddle": "Paddle",
+    "tool_paddle": "Paddel",
     "tool_rubber": "Gummi",
     "tool_acrylic": "Acryl",
     "tool_hairbrush": "Haarbürste",
-    "tool_flogger": "Flogger",
+    "tool_flogger": "Fransenpeitsche",
     "tool_bullwhip": "Peitsche",
     "tool_crop": "Gerte",
     "tool_cable": "Kabel oder Schnur",
@@ -592,13 +605,13 @@
     "placeholder": "Beiträge, Personen oder Tags suchen…",
     "tab_posts": "Beiträge",
     "tab_people": "Personen",
-    "tab_tags": "Tags",
+    "tab_tags": "Schlagwörter",
     "noResults": "Keine Ergebnisse gefunden.",
     "trending": "Trends"
   },
   "Tag": {
-    "postCount": "{count} posts",
-    "empty": "No posts with this tag yet."
+    "postCount": "{count} Beiträge",
+    "empty": "Noch keine Beiträge mit diesem Tag."
   },
   "Discover": {
     "regionCount": "{region} hat {count} Personen auf OTKr",
@@ -630,7 +643,7 @@
     "filter": "Filter",
     "distance": "Entfernung",
     "unlimited": "Beliebig",
-    "region": "Region",
+    "region": "Gebiet",
     "role": "Rolle",
     "locationUnavailableTitle": "Standort nicht verfügbar",
     "locationUnavailableBody": "Dein aktueller Standort konnte nicht ermittelt werden. Prüfe die Standorteinstellung oder filtere nach Region und Rolle.",
@@ -641,19 +654,13 @@
     "inviteCodeCopied": "Einladungscode kopiert",
     "noUnusedInvites": "Keine ungenutzten Einladungscodes verfügbar (maximal 2 gleichzeitig). Öffne die Einladungsverwaltung.",
     "manageInvites": "Einladungen verwalten",
-    "prefillSaveFailed": "Forum-Konto verknüpft, aber Profilsynchronisierung fehlgeschlagen. Du kannst dein Profil manuell bearbeiten."
+    "prefillSaveFailed": "Forum-Konto verknüpft, aber Profilsynchronisierung fehlgeschlagen. Du kannst dein Profil manuell bearbeiten.",
+    "applyFilters": "Filter anwenden"
   },
-  "Settings": {
-    "locationVisibility": "Standort-Sichtbarkeit",
-    "locationPrecise": "In der Nähe (Standard)",
-    "locationPreciseDesc": "In Suchergebnissen mit ungefährer Entfernung angezeigt",
-    "locationCityOnly": "Nur Stadt",
-    "locationCityOnlyDesc": "Nur Stadt/Region anzeigen, keine Entfernung",
-    "locationHidden": "Versteckt",
-    "locationHiddenDesc": "Nicht in Entdecken anzeigen",
-    "locationPermissionTitle": "Standortzugriff erforderlich",
-    "locationPermissionBody": "Um dir Personen in der Nähe zu zeigen, benötigt OTKr Zugriff auf deinen Standort. Dein genauer Standort wird nie gespeichert — wir verwenden einen zufälligen Versatz von mehreren hundert Metern.",
-    "locationPermissionOpenSettings": "Einstellungen öffnen",
-    "locationPermissionRetry": "Erneut versuchen"
+  "Time": {
+    "justNow": "gerade eben",
+    "minutesAgo": "vor {count} Min.",
+    "hoursAgo": "vor {count} Std.",
+    "daysAgo": "vor {count} T."
   }
 }

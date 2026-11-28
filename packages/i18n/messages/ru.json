@@ -26,7 +26,8 @@
     "ariaBottles": "Бутылочки",
     "ariaSettings": "Настройки",
     "unreadCount": "Непрочитано: {count}",
-    "unreadUnavailable": "Число непрочитанных недоступно"
+    "unreadUnavailable": "Число непрочитанных недоступно",
+    "about": "О приложении"
   },
   "Auth": {
     "slogan1": "Пространство для своих",
@@ -163,7 +164,8 @@
     "repostsTab": "Реблоги",
     "bottlesTab": "Бутылочки",
     "settings": "Настройки",
-    "likesTab": "Нравится"
+    "likesTab": "Нравится",
+    "fillBottlesCta": "Заполнить бутылочки →"
   },
   "Settings": {
     "settings": "Настройки",
@@ -185,7 +187,18 @@
     "noBlockedUsers": "В черном списке никого нет.",
     "unblock": "Разблокировать",
     "unblocking": "Разблокировка...",
-    "languageSaveError": "Не удалось сохранить язык. Повторите попытку перед переключением."
+    "languageSaveError": "Не удалось сохранить язык. Повторите попытку перед переключением.",
+    "locationVisibility": "Видимость местоположения",
+    "locationPrecise": "Рядом (по умолчанию)",
+    "locationPreciseDesc": "Показываться в результатах поблизости с приблизительным расстоянием",
+    "locationCityOnly": "Только город",
+    "locationCityOnlyDesc": "Показывать только город/регион, без расстояния",
+    "locationHidden": "Скрыто",
+    "locationHiddenDesc": "Не показываться в разделе «Обнаружить»",
+    "locationPermissionTitle": "Требуется доступ к местоположению",
+    "locationPermissionBody": "Чтобы показать вам людей поблизости, OTKr нужен доступ к местоположению. Ваша точная позиция никогда не сохраняется — мы применяем случайное смещение в несколько сотен метров для конфиденциальности.",
+    "locationPermissionOpenSettings": "Открыть настройки",
+    "locationPermissionRetry": "Повторить"
   },
   "Chat": {
     "askInbox": "Входящие вопросы",
@@ -218,20 +231,20 @@
     "reply": "Ответить",
     "showReplies": "Показать {count} ответов",
     "replyPlaceholder": "Написать ответ…",
-    "edit": "Edit Post",
-    "editCaption": "Caption",
-    "editTags": "Tags",
-    "editWindowNote": "Posts can only be edited within 30 minutes.",
-    "editWindowExpired": "Edit window expired (30 min).",
-    "saveEdit": "Save",
-    "editSaved": "Post updated.",
-    "edited": "edited",
-    "reportReason": "Why are you reporting this post?",
-    "reportSpam": "Spam",
-    "reportInappropriate": "Inappropriate Content",
-    "reportHarassment": "Harassment",
-    "quoteReposts": "{count} Quote Reposts",
-    "moreQuoteReposts": "+{count} more",
+    "edit": "Редактировать запись",
+    "editCaption": "Текст",
+    "editTags": "Теги",
+    "editWindowNote": "Записи можно редактировать только в течение 30 минут после создания.",
+    "editWindowExpired": "30-минутное окно редактирования истекло.",
+    "saveEdit": "Сохранить изменения",
+    "editSaved": "Запись обновлена.",
+    "edited": "изменено",
+    "reportReason": "Почему вы жалуетесь на эту запись?",
+    "reportSpam": "Спам",
+    "reportInappropriate": "Неприемлемый контент",
+    "reportHarassment": "Оскорбления и травля",
+    "quoteReposts": "Репостов с цитатой: {count}",
+    "moreQuoteReposts": "и ещё {count}",
     "deleteComment": "Удалить",
     "deleteOutcomeUnknown": "Не удалось подтвердить удаление. Обновите список публикаций перед повторной попыткой.",
     "reblog": "Реблог",
@@ -597,8 +610,8 @@
     "trending": "В тренде"
   },
   "Tag": {
-    "postCount": "{count} posts",
-    "empty": "No posts with this tag yet."
+    "postCount": "{count} публикаций",
+    "empty": "Пока нет публикаций с этим тегом."
   },
   "Discover": {
     "regionCount": "В регионе {region} уже {count} человек на OTKr",
@@ -641,19 +654,13 @@
     "inviteCodeCopied": "Код приглашения скопирован",
     "noUnusedInvites": "Нет свободных кодов приглашения (максимум 2 неиспользованных кода). Откройте управление приглашениями.",
     "manageInvites": "Управление приглашениями",
-    "prefillSaveFailed": "Аккаунт форума привязан, но перенос профиля не удался. Вы можете заполнить данные вручную."
+    "prefillSaveFailed": "Аккаунт форума привязан, но перенос профиля не удался. Вы можете заполнить данные вручную.",
+    "applyFilters": "Применить фильтры"
   },
-  "Settings": {
-    "locationVisibility": "Видимость местоположения",
-    "locationPrecise": "Рядом (по умолчанию)",
-    "locationPreciseDesc": "Показываться в результатах поблизости с приблизительным расстоянием",
-    "locationCityOnly": "Только город",
-    "locationCityOnlyDesc": "Показывать только город/регион, без расстояния",
-    "locationHidden": "Скрыто",
-    "locationHiddenDesc": "Не показываться в разделе «Обнаружить»",
-    "locationPermissionTitle": "Требуется доступ к местоположению",
-    "locationPermissionBody": "Чтобы показать вам людей поблизости, OTKr нужен доступ к местоположению. Ваша точная позиция никогда не сохраняется — мы применяем случайное смещение в несколько сотен метров для конфиденциальности.",
-    "locationPermissionOpenSettings": "Открыть настройки",
-    "locationPermissionRetry": "Повторить"
+  "Time": {
+    "justNow": "только что",
+    "minutesAgo": "{count} мин. назад",
+    "hoursAgo": "{count} ч. назад",
+    "daysAgo": "{count} дн. назад"
   }
 }

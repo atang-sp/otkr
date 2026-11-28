@@ -6,7 +6,7 @@ import PostItem from './PostItem';
 import { loadPostPage, loadProfileActivityPage, loadBookmarkPage, getOrCreateConversation, blockUser, getProfileByUsername, getFollowStatus, getFollowCounts, getUserBottlesWithTemplates, toggleFollow as apiToggleFollow, type TimelineCursor } from '@otkr/api';
 import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from './BottlePoster';
-import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
+import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
 import * as LucideIcons from 'lucide-react-native';
 import { PostList } from './PostList';
 import { useRouter, Link, useFocusEffect } from 'expo-router';
@@ -177,6 +177,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
       <PostList<PostWithAuthor | ProfileBottle>
         key={activeTab}
         data={activeTab === 'bottles' ? bottles : posts}
+        getItemType={(item) => ('template_id' in item ? 'bottle' : 'post')}
         numColumns={1}
         ListHeaderComponent={
 
@@ -285,12 +286,14 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
           if ('template_id' in item) {
             const template = item.bottle_templates;
             if (!template) return null;
+            const localize = shouldLocalizeBottleTemplate(template);
+            const title = localize ? bottleText(t, template.title) : template.title;
             return (
               <View className="p-4 border-b border-border bg-background">
-                <Text className="text-xl font-bold text-foreground mb-2">{template.creator_id ? template.title : t(template.title)}</Text>
-                {!!template.description && <Text className="text-muted-foreground mb-4">{template.creator_id ? template.description : t(template.description)}</Text>}
+                <Text className="text-xl font-bold text-foreground mb-2">{title}</Text>
+                {!!template.description && <Text className="text-muted-foreground mb-4">{localize ? bottleText(t, template.description) : template.description}</Text>}
 
-                <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'} username={username} viewerAnswers={!isCurrentUser ? bottleAnswers(viewerBottles.find(bottle => bottle.template_id === item.template_id)?.answers, template.schema) : undefined} sections={bottleSections(template.schema)}
+                <BottlePoster title={title} localizeLabels={localize} username={username} viewerAnswers={!isCurrentUser ? bottleAnswers(viewerBottles.find(bottle => bottle.template_id === item.template_id)?.answers, template.schema) : undefined} sections={bottleSections(template.schema)}
                   answers={bottleAnswers(item.answers, template.schema)} color={item.color_hex || '#9370DB'} />
               </View>
             );
@@ -310,6 +313,15 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
         ListEmptyComponent={
           <View className="py-10 items-center">
             <Text className="text-muted-foreground">{t("Mobile.emptyTab", { tab: t(({ posts: "Profile.postsTab", reposts: "Profile.repostsTab", likes: "Profile.likesTab", bottles: "SP Preference Bottles", bookmarks: "Post.bookmark" })[activeTab]) })}</Text>
+            {activeTab === 'bottles' && isCurrentUser && (
+              <TouchableOpacity
+                accessibilityRole="button"
+                onPress={() => router.push('/(drawer)/(tabs)/bottles')}
+                className="mt-4 bg-purple-600 rounded-full px-6 py-3"
+              >
+                <Text className="text-white font-bold">{t('Profile.fillBottlesCta')}</Text>
+              </TouchableOpacity>
+            )}
           </View>
         }
       />

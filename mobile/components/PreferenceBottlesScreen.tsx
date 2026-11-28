@@ -5,7 +5,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import type { Database } from '@otkr/types';
 import { supabase } from '../utils/supabase';
 import BottlePoster from './BottlePoster';
-import { bottleAnswers, bottleSections } from '../utils/preference-bottles';
+import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
 import { getAllBottleTemplates, getUserBottlesWithTemplates, shareBottleToFeed, getBottleShareStatus, getProfile, getRegionUserCount } from '@otkr/api';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
@@ -97,24 +97,29 @@ export default function PreferenceBottlesScreen() {
           </TouchableOpacity>
         </View>
       ) : tab === 'templates' ? (
-        activeTemplates.length ? activeTemplates.map((template) => (
+        activeTemplates.length ? activeTemplates.map((template) => {
+          const localize = shouldLocalizeBottleTemplate(template);
+          return (
           <TouchableOpacity key={template.id} accessibilityRole="button"
             onPress={() => router.push(`/bottles/${template.id}`)}
             className="bg-card border border-border rounded-2xl p-5 mb-4">
-            <Text className="text-foreground text-lg font-bold mb-2">{template.creator_id ? template.title : t(template.title)}</Text>
-            {!!template.description && <Text className="text-muted-foreground mb-4">{template.creator_id ? template.description : t(template.description)}</Text>}
+            <Text className="text-foreground text-lg font-bold mb-2">{localize ? bottleText(t, template.title) : template.title}</Text>
+            {!!template.description && <Text className="text-muted-foreground mb-4">{localize ? bottleText(t, template.description) : template.description}</Text>}
             {template.creator_id === userId && <TouchableOpacity onPress={event => { event.stopPropagation(); router.push({ pathname: '/bottles/template-editor', params: { id: template.id } }); }} className="py-3"><Text className="text-purple-400">{t("管理模板")}</Text></TouchableOpacity>}
             <Text className="text-purple-400 font-bold">{saved.some((bottle) => bottle.template_id === template.id) ? t("编辑我的喜好 →") : t("填写喜好瓶子 →")}</Text>
           </TouchableOpacity>
-        )) : <Text className="text-muted-foreground text-center py-10">{t("暂无喜好模板。")}</Text>
+          );
+        }) : <Text className="text-muted-foreground text-center py-10">{t("暂无喜好模板。")}</Text>
       ) : (
         saved.length ? saved.map((bottle) => {
           const template = templates.find((item) => item.id === bottle.template_id);
           if (!template) return null;
           const alreadyShared = sharedIds.has(bottle.id);
+          const localize = shouldLocalizeBottleTemplate(template);
+          const title = localize ? bottleText(t, template.title) : template.title;
           return <View key={bottle.id} className="bg-card border border-border rounded-2xl p-4 mb-4">
-            <Text className="text-foreground text-xl font-bold mb-4">{template.creator_id ? template.title : t(template.title)}</Text>
-            <BottlePoster title={template.creator_id ? template.title : t(template.title)} localizeLabels={!template.creator_id || template.title === 'SP纯小圈基础属性档案'} sections={bottleSections(template.schema)} answers={bottleAnswers(bottle.answers, template.schema)} color={bottle.color_hex || '#9370DB'} regionTag={regionTag} />
+            <Text className="text-foreground text-xl font-bold mb-4">{title}</Text>
+            <BottlePoster title={title} localizeLabels={localize} sections={bottleSections(template.schema)} answers={bottleAnswers(bottle.answers, template.schema)} color={bottle.color_hex || '#9370DB'} regionTag={regionTag} />
             <View className="flex-row justify-center mt-1">
               <TouchableOpacity onPress={() => router.push(`/bottles/${template.id}`)} accessibilityRole="button" className="py-3 px-4">
                 <Text className="text-purple-400 font-bold">{t("编辑喜好")}</Text>

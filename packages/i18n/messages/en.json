@@ -26,7 +26,8 @@
     "ariaBottles": "Bottles",
     "ariaSettings": "Settings",
     "unreadCount": "{count} unread",
-    "unreadUnavailable": "Unread count unavailable"
+    "unreadUnavailable": "Unread count unavailable",
+    "about": "About"
   },
   "Auth": {
     "slogan1": "A space for your people",
@@ -163,7 +164,8 @@
     "repostsTab": "Reposts",
     "bottlesTab": "Attribute Bottles",
     "settings": "Settings",
-    "likesTab": "Likes"
+    "likesTab": "Likes",
+    "fillBottlesCta": "Fill preference bottles →"
   },
   "Settings": {
     "settings": "Settings",
@@ -185,7 +187,18 @@
     "noBlockedUsers": "You haven't blocked any users.",
     "unblock": "Unblock",
     "unblocking": "Unblocking...",
-    "languageSaveError": "Language could not be saved. Retry before switching."
+    "languageSaveError": "Language could not be saved. Retry before switching.",
+    "locationVisibility": "Location visibility",
+    "locationPrecise": "Nearby (default)",
+    "locationPreciseDesc": "Appear in nearby results with approximate distance",
+    "locationCityOnly": "City only",
+    "locationCityOnlyDesc": "Only show your city/region, not distance",
+    "locationHidden": "Hidden",
+    "locationHiddenDesc": "Do not appear in Discover at all",
+    "locationPermissionTitle": "Location access needed",
+    "locationPermissionBody": "To show you nearby people, OTKr needs location access. Your exact position is never stored — we apply a random offset of several hundred meters for privacy.",
+    "locationPermissionOpenSettings": "Open Settings",
+    "locationPermissionRetry": "Try Again"
   },
   "Chat": {
     "askInbox": "Ask Inbox",
@@ -641,19 +654,13 @@
     "inviteCodeCopied": "Invite code copied",
     "noUnusedInvites": "No unused invite codes left (up to 2 unused codes at a time). Open Invites to manage them.",
     "manageInvites": "Manage invites",
-    "prefillSaveFailed": "Forum account linked, but syncing your profile details failed. You can update them in Edit Profile."
+    "prefillSaveFailed": "Forum account linked, but syncing your profile details failed. You can update them in Edit Profile.",
+    "applyFilters": "Apply filters"
   },
-  "Settings": {
-    "locationVisibility": "Location visibility",
-    "locationPrecise": "Nearby (default)",
-    "locationPreciseDesc": "Appear in nearby results with approximate distance",
-    "locationCityOnly": "City only",
-    "locationCityOnlyDesc": "Only show your city/region, not distance",
-    "locationHidden": "Hidden",
-    "locationHiddenDesc": "Do not appear in Discover at all",
-    "locationPermissionTitle": "Location access needed",
-    "locationPermissionBody": "To show you nearby people, OTKr needs location access. Your exact position is never stored — we apply a random offset of several hundred meters for privacy.",
-    "locationPermissionOpenSettings": "Open Settings",
-    "locationPermissionRetry": "Try Again"
+  "Time": {
+    "justNow": "just now",
+    "minutesAgo": "{count}m",
+    "hoursAgo": "{count}h",
+    "daysAgo": "{count}d"
   }
 }

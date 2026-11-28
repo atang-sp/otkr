@@ -1,6 +1,92 @@
 import { expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
 import { locales, languages, messages, translate, translateError, resolveTranslationKey } from '../../packages/i18n';
 import { officialBottleAliases } from '../../packages/i18n/official-bottle-aliases';
+import { formatRelativeTime } from '../../mobile/utils/time';
+
+function findDuplicateJsonKeys(text) {
+  let i = 0;
+  const n = text.length;
+  const duplicates = [];
+
+  const skipWs = () => {
+    while (i < n && /\s/.test(text[i])) i++;
+  };
+
+  const readString = () => {
+    i++; // opening quote
+    let out = '';
+    while (i < n) {
+      const ch = text[i++];
+      if (ch === '\\') {
+        const esc = text[i++];
+        if (esc === 'u') {
+          out += String.fromCharCode(parseInt(text.slice(i, i + 4), 16));
+          i += 4;
+        } else {
+          const escapes = { '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t' };
+          out += escapes[esc] ?? esc;
+        }
+      } else if (ch === '"') {
+        return out;
+      } else {
+        out += ch;
+      }
+    }
+    throw new Error('Unterminated JSON string');
+  };
+
+  const parseValue = (path) => {
+    skipWs();
+    const ch = text[i];
+    if (ch === '{') {
+      i++;
+      skipWs();
+      const seen = new Set();
+      if (text[i] === '}') { i++; return; }
+      while (i < n) {
+        skipWs();
+        const key = readString();
+        const fullPath = path ? `${path}.${key}` : key;
+        if (seen.has(key)) duplicates.push(fullPath);
+        seen.add(key);
+        skipWs();
+        if (text[i] !== ':') throw new Error(`Expected ':' at offset ${i}`);
+        i++;
+        parseValue(fullPath);
+        skipWs();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] === '}') { i++; return; }
+        throw new Error(`Expected ',' or '}' at offset ${i}`);
+      }
+    } else if (ch === '[') {
+      i++;
+      skipWs();
+      if (text[i] === ']') { i++; return; }
+      while (i < n) {
+        parseValue(`${path}[]`);
+        skipWs();
+        if (text[i] === ',') { i++; continue; }
+        if (text[i] === ']') { i++; return; }
+        throw new Error(`Expected ',' or ']' at offset ${i}`);
+      }
+    } else if (ch === '"') {
+      readString();
+    } else {
+      while (i < n && !/[,\]\}\s]/.test(text[i])) i++;
+    }
+  };
+
+  parseValue('');
+  return duplicates;
+}
+
+const flattenCatalog = (value, prefix = '') =>
+  Object.fromEntries(
+    Object.entries(value).flatMap(([key, entry]) =>
+      typeof entry === 'string' ? [[prefix + key, entry]] : Object.entries(flattenCatalog(entry, prefix + key + '.'))
+    )
+  );
 test('native and Web expose the same seven locales, including all new native keys', () => {
   expect(languages.map(language => language.code).sort()).toEqual([...locales].sort());
   const keys = Object.keys(messages.en.Mobile).sort();
@@ -44,4 +130,107 @@ test('locale changes translate reusable Web labels and new native prompts', () =
       if (locale !== 'zh') expect(translate(locale, label)).not.toBe(label);
     }
   }
+});
+
+test('raw locale JSON files contain no duplicate keys at any nesting depth', () => {
+  for (const locale of locales) {
+    const fileUrl = new URL(`../../packages/i18n/messages/${locale}.json`, import.meta.url);
+    const raw = readFileSync(fileUrl, 'utf8');
+    expect(findDuplicateJsonKeys(raw)).toEqual([]);
+  }
+});
+
+test('merged Settings, Sidebar.about, bottle aliases, Time, Tag, Post, Discover, and Profile keys resolve and localize', () => {
+  const mustBeTranslatedKeys = [
+    'Settings.language',
+    'Settings.tagMuting',
+    'Settings.blockedUsers',
+    'Settings.saved',
+    'Settings.locationVisibility',
+    'Sidebar.about',
+    'Discover.applyFilters',
+    'Profile.fillBottlesCta',
+    'Time.justNow',
+    'Time.minutesAgo',
+    'Time.hoursAgo',
+    'Time.daysAgo',
+    'Tag.postCount',
+    'Tag.empty',
+    'Post.edit',
+    'Post.editCaption',
+    'Post.editTags',
+    'Post.editWindowNote',
+    'Post.editWindowExpired',
+    'Post.saveEdit',
+    'Post.editSaved',
+    'Post.edited',
+    'Post.reportReason',
+    'Post.reportSpam',
+    'Post.reportInappropriate',
+    'Post.reportHarassment',
+    'Post.quoteReposts',
+    'Post.moreQuoteReposts',
+  ];
+
+  const englishCatalog = flattenCatalog(messages.en);
+  const universalAllowlist = new Set([
+    'Auth.emailPlaceholder',
+    'Bottle.posture_otk',
+    'Bottle.other_cosplay',
+  ]);
+
+  for (const locale of locales) {
+    const catalog = flattenCatalog(messages[locale]);
+    for (const key of mustBeTranslatedKeys) {
+      expect(typeof catalog[key]).toBe('string');
+      expect(catalog[key].length).toBeGreaterThan(0);
+      if (locale !== 'en') expect(catalog[key]).not.toBe(englishCatalog[key]);
+    }
+    if (locale !== 'en') {
+      const sameAsEnglish = Object.keys(englishCatalog).filter(
+        key => catalog[key] === englishCatalog[key] && !universalAllowlist.has(key)
+      );
+      expect(sameAsEnglish).toEqual([]);
+    }
+  }
+
+  expect(resolveTranslationKey('关于')).toBe('Sidebar.about');
+  expect(resolveTranslationKey('About')).toBe('Sidebar.about');
+  expect(resolveTranslationKey('已屏蔽用户')).toBe('Settings.blockedUsers');
+  expect(resolveTranslationKey('已保存')).toBe('Settings.saved');
+  expect(resolveTranslationKey('bottle_title')).toBe('Bottle.bottle_title');
+  expect(resolveTranslationKey('bottle_desc')).toBe('Bottle.bottle_desc');
+
+  for (const locale of locales) {
+    expect(translate(locale, '关于')).toBe(messages[locale].Sidebar.about);
+    expect(translate(locale, 'About')).toBe(messages[locale].Sidebar.about);
+    expect(translate(locale, '已屏蔽用户')).toBe(messages[locale].Settings.blockedUsers);
+    expect(translate(locale, '已保存')).toBe(messages[locale].Settings.saved);
+    expect(translate(locale, 'bottle_title')).toBe(messages[locale].Bottle.bottle_title);
+    expect(translate(locale, 'bottle_desc')).toBe(messages[locale].Bottle.bottle_desc);
+    expect(translate(locale, 'Time.justNow')).toBe(messages[locale].Time.justNow);
+    expect(translate(locale, 'Time.minutesAgo', { count: 5 })).toContain('5');
+    expect(translate(locale, 'Time.hoursAgo', { count: 3 })).toContain('3');
+    expect(translate(locale, 'Time.daysAgo', { count: 2 })).toContain('2');
+  }
+});
+
+test('formatRelativeTime uses localized Time keys when t is provided and falls back to English', () => {
+  const now = Date.now();
+  const isoAgo = (ms) => new Date(now - ms).toISOString();
+  const zhT = (key, values) => translate('zh', key, values);
+  const jaT = (key, values) => translate('ja', key, values);
+
+  expect(formatRelativeTime(isoAgo(10 * 1000))).toBe('just now');
+  expect(formatRelativeTime(isoAgo(5 * 60 * 1000))).toBe('5m');
+  expect(formatRelativeTime(isoAgo(3 * 60 * 60 * 1000))).toBe('3h');
+  expect(formatRelativeTime(isoAgo(2 * 24 * 60 * 60 * 1000))).toBe('2d');
+
+  expect(formatRelativeTime(isoAgo(10 * 1000), zhT)).toBe(messages.zh.Time.justNow);
+  expect(formatRelativeTime(isoAgo(5 * 60 * 1000), zhT)).toBe('5分钟前');
+  expect(formatRelativeTime(isoAgo(3 * 60 * 60 * 1000), zhT)).toBe('3小时前');
+  expect(formatRelativeTime(isoAgo(2 * 24 * 60 * 60 * 1000), zhT)).toBe('2天前');
+
+  expect(formatRelativeTime(isoAgo(10 * 1000), jaT)).toBe(messages.ja.Time.justNow);
+  expect(formatRelativeTime(isoAgo(5 * 60 * 1000), jaT)).toBe('5分前');
 });

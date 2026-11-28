@@ -474,7 +474,7 @@ export default function DiscoverScreen() {
       </View>
 
       {/* Filter modal */}
-      <Modal visible={filterVisible} transparent animationType="slide">
+      <Modal visible={filterVisible} transparent animationType="slide" onRequestClose={() => setFilterVisible(false)}>
         <Pressable onPress={() => setFilterVisible(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
           <Pressable onPress={e => e.stopPropagation()} className="bg-background rounded-t-3xl p-6" style={{ maxHeight: '80%' }}>
             <View className="flex-row justify-between items-center mb-6">
@@ -495,7 +495,7 @@ export default function DiscoverScreen() {
                       return (
                         <TouchableOpacity
                           key={String(opt.value)}
-                          onPress={() => { setSelectedRadius(active ? null : opt.value); setFilterVisible(false); }}
+                          onPress={() => setSelectedRadius(active ? null : opt.value)}
                           className={`px-4 py-2 rounded-full ${active ? 'bg-rose-500' : 'bg-card border border-border'}`}
                         >
                           <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
@@ -513,22 +513,32 @@ export default function DiscoverScreen() {
               title={t("地区")}
               options={regions}
               selected={selectedRegion}
-              onSelect={(value) => { setSelectedRegion(value); setFilterVisible(false); }}
+              onSelect={setSelectedRegion}
             />
 
             <FilterSection
               title={t("角色")}
               options={roles}
               selected={selectedRole}
-              onSelect={(value) => { setSelectedRole(value); setFilterVisible(false); }}
+              onSelect={setSelectedRole}
             />
 
-            <TouchableOpacity
-              onPress={() => { setSelectedRegion(null); setSelectedRole(null); setSelectedRadius(null); setFilterVisible(false); }}
-              className="mt-4 py-3 items-center"
-            >
-              <Text className="text-muted-foreground">{t("清除所有筛选")}</Text>
-            </TouchableOpacity>
+            <View className="flex-row gap-3 mt-4">
+              <TouchableOpacity
+                onPress={() => { setSelectedRegion(null); setSelectedRole(null); setSelectedRadius(null); setFilterVisible(false); }}
+                accessibilityRole="button"
+                className="flex-1 bg-card border border-border rounded-full py-3 items-center"
+              >
+                <Text className="text-muted-foreground font-medium">{t("清除所有筛选")}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setFilterVisible(false)}
+                accessibilityRole="button"
+                className="flex-1 bg-rose-500 rounded-full py-3 items-center"
+              >
+                <Text className="text-white font-bold">{t("Discover.applyFilters")}</Text>
+              </TouchableOpacity>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>

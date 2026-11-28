@@ -12,9 +12,10 @@ import { serverOperation } from '../utils/server';
 import { formatRelativeTime } from '../utils/time';
 import MarkdownContent from './MarkdownContent';
 import { useAccountNavigation } from './AccountNavigation';
-import { RequestOutcomeUnknownError, bottleAnswers, bottleSections, bottleCompatibility, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport } from '@otkr/api';
+import { RequestOutcomeUnknownError, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport } from '@otkr/api';
 import type { PostWithAuthor, TrailPost } from '@otkr/types';
 import PreferenceBottleGrid from './PreferenceBottleGrid';
+import { bottleAnswers, bottleCompatibility, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
 
 interface PostItemProps {
   item: PostWithAuthor;
@@ -48,7 +49,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const profile = item.profiles;
   const username = profile?.username || 'Anonymous';
   const avatarSource = profile?.avatar_url ? { uri: profile.avatar_url } : require('../assets/icon.png');
-  const date = formatRelativeTime(item.created_at);
+  const date = formatRelativeTime(item.created_at, t);
   const isEdited = !!item.edited_at;
 
   const toggleInteraction = async (table: 'likes' | 'reposts') => {
@@ -309,13 +310,13 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
         const tmpl = eb.bottle_templates!;
         const sections = bottleSections(tmpl.schema);
         const answers = bottleAnswers(eb.answers, tmpl.schema);
-        const localizeLabels = !tmpl.creator_id || tmpl.title === 'SP\u7eaf\u5c0f\u5708\u57fa\u7840\u5c5e\u6027\u6863\u6848';
+        const localizeLabels = shouldLocalizeBottleTemplate(tmpl);
         const match = item.viewer_bottle_answers ? bottleCompatibility(answers, item.viewer_bottle_answers) : null;
         return (
           <TouchableOpacity activeOpacity={0.8} onPress={() => router.push(`/profile/${username}`)} className="bg-card border border-border rounded-2xl p-4 mt-2 mb-3">
-            <Text className="text-foreground text-lg font-bold mb-2">{tmpl.creator_id ? tmpl.title : t(tmpl.title)}</Text>
+            <Text className="text-foreground text-lg font-bold mb-2">{localizeLabels ? bottleText(t, tmpl.title) : tmpl.title}</Text>
             {match && match.percentage !== null && (
-              <Text className="text-rose-400 mb-3">{t("Bottle.match", { percentage: match.percentage })} {match.overlap.length > 0 && <Text>{t("Parity.overlap", { labels: match.overlap.map(label => localizeLabels ? t(label) : label).join(", ") })}</Text>}</Text>
+              <Text className="text-rose-400 mb-3">{t("Bottle.match", { percentage: match.percentage })} {match.overlap.length > 0 && <Text>{t("Parity.overlap", { labels: match.overlap.map(label => localizeLabels ? bottleText(t, label) : label).join(", ") })}</Text>}</Text>
             )}
             <PreferenceBottleGrid sections={sections} answers={answers} color={eb.color_hex || '#9370DB'} localizeLabels={localizeLabels} />
           </TouchableOpacity>

@@ -2,7 +2,7 @@ import { useLanguage } from './Language';
 import { useId } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
-import { bottleLevel, type BottleSection } from '../utils/preference-bottles';
+import { bottleLevel, bottleText, type BottleSection } from '../utils/preference-bottles';
 
 const SHAPE = 'M35 10 C35 5 40 0 50 0 C60 0 65 5 65 10 V40 C65 45 70 50 80 60 C95 75 100 90 100 110 C100 135 80 150 50 150 C20 150 0 135 0 110 C0 90 5 75 20 60 C30 50 35 45 35 40 V10 Z';
 
@@ -59,16 +59,12 @@ export default function PreferenceBottleGrid({ sections, answers, color, onChang
   localizeLabels?: boolean;
 }) {
   const { t } = useLanguage();
-  const bottleT = (key: string) => {
-    const prefixed = t('Bottle.' + key);
-    return prefixed !== 'Bottle.' + key ? prefixed : t(key);
-  };
   return <View>
     {sections.map((section, index) => (
       <View key={index} className="mb-6">
-        <Text style={{ color: textColor }} className="text-foreground text-lg font-bold mb-4">{localizeLabels ? bottleT(section.section_name) : section.section_name}</Text>
+        <Text style={{ color: textColor }} className="text-foreground text-lg font-bold mb-4">{localizeLabels ? bottleText(t, section.section_name) : section.section_name}</Text>
         <View className="flex-row flex-wrap justify-center">
-          {section.labels.map((label) => <PreferenceBottle key={label} label={localizeLabels ? bottleT(label) : label}
+          {section.labels.map((label) => <PreferenceBottle key={label} label={localizeLabels ? bottleText(t, label) : label}
             level={bottleLevel(answers[label])} color={color} textColor={textColor}
             onChange={onChange ? (level) => onChange(label, level) : undefined} />)}
         </View>

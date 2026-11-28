@@ -6,7 +6,7 @@ import type { Database } from '@otkr/types';
 import { getBottleTemplate, saveUserBottle, getSavedBottle, shareBottleToFeed } from '@otkr/api';
 import { supabase } from '../../../utils/supabase';
 import PreferenceBottleGrid from '../../../components/PreferenceBottleGrid';
-import { bottleAnswers, bottleSections } from '../../../utils/preference-bottles';
+import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../../../utils/preference-bottles';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
 const COLORS = ['#9370DB', '#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#ec4899'];
@@ -82,6 +82,8 @@ export default function FillBottleScreen() {
     }
   };
 
+  const localize = template ? shouldLocalizeBottleTemplate(template) : false;
+
   return <View className="flex-1 bg-background">
     <Stack.Screen options={{ headerRight: () => (<TouchableOpacity onPress={handleSave} disabled={saving || loading || !template} accessibilityRole="button" style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}>{saving ? <ActivityIndicator color="#9370DB" /> : <Text className="text-purple-400 font-bold">{t("\u4fdd\u5b58")}</Text>}</TouchableOpacity>) }} />
     {loading ? <ActivityIndicator size="large" color="#9370DB" style={{ marginTop: 40 }} /> : error ? (
@@ -90,8 +92,8 @@ export default function FillBottleScreen() {
         <TouchableOpacity onPress={() => setReload((value) => value + 1)} className="p-3"><Text className="text-purple-400">{t("\u91cd\u65b0\u52a0\u8f7d")}</Text></TouchableOpacity>
       </View>
     ) : template && <ScrollView className="flex-1 p-4" contentContainerStyle={{ paddingBottom: 40 }}>
-      <Text className="text-foreground text-2xl font-bold text-center mb-2">{template.creator_id ? template.title : t(template.title)}</Text>
-      {!!template.description && <Text className="text-muted-foreground text-center mb-4">{template.creator_id ? template.description : t(template.description)}</Text>}
+      <Text className="text-foreground text-2xl font-bold text-center mb-2">{localize ? bottleText(t, template.title) : template.title}</Text>
+      {!!template.description && <Text className="text-muted-foreground text-center mb-4">{localize ? bottleText(t, template.description) : template.description}</Text>}
       <Text className="text-muted-foreground text-center mb-6">{t("\u70b9\u51fb\u74f6\u5b50\u8c03\u6574\u559c\u597d\u7a0b\u5ea6\uff0c\u6216\u7528 \uff0b / \u2212 \u5fae\u8c03\u30020% \u4e3a\u4e0d\u559c\u6b22\uff0c100% \u4e3a\u975e\u5e38\u559c\u6b22\u3002")}</Text>
       <Text className="text-foreground text-center mb-3">{t("\u74f6\u5b50\u989c\u8272")}</Text>
       <View className="flex-row flex-wrap justify-center mb-8">
@@ -100,7 +102,7 @@ export default function FillBottleScreen() {
           style={{ backgroundColor: value, margin: 4 }}
           className={`w-10 h-10 rounded-full ${color === value ? 'border-4 border-white' : ''}`} />)}
       </View>
-      <PreferenceBottleGrid sections={bottleSections(template.schema)} answers={answers} color={color} localizeLabels={!template.creator_id || template.title === 'SP\u7eaf\u5c0f\u5708\u57fa\u7840\u5c5e\u6027\u6863\u6848'}
+      <PreferenceBottleGrid sections={bottleSections(template.schema)} answers={answers} color={color} localizeLabels={localize}
         onChange={saving ? undefined : (label, level) => setAnswers((previous) => ({ ...previous, [label]: level }))} />
       <TouchableOpacity onPress={handleSave} disabled={saving} accessibilityRole="button" className="bg-purple-600 rounded-xl py-4 items-center">
         <Text className="text-white font-bold">{saving ? t("\u4fdd\u5b58\u4e2d\u2026") : t("\u4fdd\u5b58\u6211\u7684\u559c\u597d")}</Text>
