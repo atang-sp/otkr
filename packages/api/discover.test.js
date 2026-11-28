@@ -105,8 +105,8 @@ test('formatDistanceLabel and haversineKm produce privacy-safe distance bands', 
 });
 
 test('discoverProfiles sorts real before showcase, preserves DB order in distance bands, and picks best bottle match', async () => {
-  const templateA = { id: 'tpl-a', schema: [{ section_name: 'Tools', labels: ['Hand', 'Paddle'] }] };
-  const templateB = { id: 'tpl-b', schema: [{ section_name: 'Roles', labels: ['Strict', 'Gentle'] }] };
+  const templateA = { id: 'tpl-a', creator_id: null, title: 'bottle_title', schema: [{ section_name: 'Tools', labels: ['Hand', 'Paddle'] }] };
+  const templateB = { id: 'tpl-b', creator_id: 'creator-1', title: 'Custom Roles', schema: [{ section_name: 'Roles', labels: ['Strict', 'Gentle'] }] };
 
   const client = createMockClient({
     nearby: [
@@ -134,8 +134,8 @@ test('discoverProfiles sorts real before showcase, preserves DB order in distanc
   expect(result.profiles.map(p => p.id)).toEqual(['near1', 'near2', 'cityHigh', 'cityLow', 'sc1']);
   expect(result.profiles.find(p => p.id === 'near1')?.location_visibility).toBe('precise');
   expect(result.profiles.find(p => p.id === 'cityHigh')?.location_visibility).toBeNull();
-  expect(result.profiles.find(p => p.id === 'cityHigh')?.compatibility).toEqual({ percentage: 100, overlap: ['Hand'] });
-  expect(result.profiles.find(p => p.id === 'cityLow')?.compatibility).toEqual({ percentage: 0, overlap: [] });
+  expect(result.profiles.find(p => p.id === 'cityHigh')?.compatibility).toEqual({ percentage: 100, overlap: ['Hand'], localizeLabels: true });
+  expect(result.profiles.find(p => p.id === 'cityLow')?.compatibility).toEqual({ percentage: 0, overlap: [], localizeLabels: false });
   expect(result.profiles.find(p => p.id === 'sc1')?.is_showcase).toBe(true);
 });
 

@@ -316,7 +316,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
             {activeTab === 'bottles' && isCurrentUser && (
               <TouchableOpacity
                 accessibilityRole="button"
-                onPress={() => router.push('/(drawer)/(tabs)/bottles')}
+                onPress={() => router.push('/bottles')}
                 className="mt-4 bg-purple-600 rounded-full px-6 py-3"
               >
                 <Text className="text-white font-bold">{t('Profile.fillBottlesCta')}</Text>

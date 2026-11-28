@@ -178,6 +178,10 @@ test('merged Settings, Sidebar.about, bottle aliases, Time, Tag, Post, Discover,
     'Bottle.posture_otk',
     'Bottle.other_cosplay',
   ]);
+  const cognateAllowlist = {
+    de: new Set(['Bottle.type_warm', 'Bottle.tool_hand', 'Discover.region']),
+    fr: new Set(['Post.articleBadge', 'Mobile.p4', 'Bottle.type', 'Discover.distance']),
+  };
 
   for (const locale of locales) {
     const catalog = flattenCatalog(messages[locale]);
@@ -187,8 +191,9 @@ test('merged Settings, Sidebar.about, bottle aliases, Time, Tag, Post, Discover,
       if (locale !== 'en') expect(catalog[key]).not.toBe(englishCatalog[key]);
     }
     if (locale !== 'en') {
+      const localeCognates = cognateAllowlist[locale] || new Set();
       const sameAsEnglish = Object.keys(englishCatalog).filter(
-        key => catalog[key] === englishCatalog[key] && !universalAllowlist.has(key)
+        key => catalog[key] === englishCatalog[key] && !universalAllowlist.has(key) && !localeCognates.has(key)
       );
       expect(sameAsEnglish).toEqual([]);
     }

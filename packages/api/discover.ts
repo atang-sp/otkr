@@ -18,7 +18,7 @@ export interface DiscoverFilters {
 
 export interface DiscoverProfile extends Omit<Profile, 'latitude' | 'longitude' | 'location_visibility'> {
   location_visibility: string | null;
-  compatibility: { percentage: number | null; overlap: string[] } | null;
+  compatibility: { percentage: number | null; overlap: string[]; localizeLabels?: boolean } | null;
   distance_km: number | null;
   is_showcase?: boolean;
   source_username?: string | null;
@@ -161,7 +161,7 @@ export async function discoverProfiles(
   // 3. Build result with compatibility + distance (never expose raw coordinates)
   const profiles: DiscoverProfile[] = candidates.map(row => {
     const theirBottles = candidateBottleMap.get(row.id) || [];
-    let bestMatch: { percentage: number | null; overlap: string[] } | null = null;
+    let bestMatch: { percentage: number | null; overlap: string[]; localizeLabels: boolean } | null = null;
 
     for (const cb of theirBottles) {
       const template = (cb as unknown as { bottle_templates: BottleTemplate | null }).bottle_templates;
@@ -172,7 +172,8 @@ export async function discoverProfiles(
       const theirAnswers = bottleAnswers(cb.answers, template.schema);
       const match = bottleCompatibility(theirAnswers, viewerBottle.answers);
       if (match.percentage !== null && (bestMatch === null || bestMatch.percentage === null || match.percentage > bestMatch.percentage)) {
-        bestMatch = match;
+        const localizeLabels = !template.creator_id || template.title === 'SP纯小圈基础属性档案';
+        bestMatch = { ...match, localizeLabels };
       }
     }
 

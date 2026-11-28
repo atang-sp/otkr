@@ -138,7 +138,9 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
               </View>
               {profile.compatibility.overlap.length > 0 && (
                 <Text className="text-muted-foreground text-xs mt-1 px-8 text-center" numberOfLines={2}>
-                  {profile.compatibility.overlap.map((label) => bottleText(t, label)).join(', ')}
+                  {profile.compatibility.overlap
+                    .map((label) => (profile.compatibility?.localizeLabels ? bottleText(t, label) : label))
+                    .join(', ')}
                 </Text>
               )}
             </View>

@@ -84,6 +84,9 @@ export default function DiscoverScreen() {
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
+  const [draftRegion, setDraftRegion] = useState<string | null>(null);
+  const [draftRole, setDraftRole] = useState<string | null>(null);
+  const [draftRadius, setDraftRadius] = useState<number | null>(null);
   const [filterVisible, setFilterVisible] = useState(false);
   const [viewerRegion, setViewerRegion] = useState<string | null>(null);
   const [regionCount, setRegionCount] = useState<number | null>(null);
@@ -357,7 +360,12 @@ export default function DiscoverScreen() {
           )}
         </View>
         <TouchableOpacity
-          onPress={() => setFilterVisible(true)}
+          onPress={() => {
+            setDraftRegion(selectedRegion);
+            setDraftRole(selectedRole);
+            setDraftRadius(selectedRadius);
+            setFilterVisible(true);
+          }}
           accessibilityRole="button"
           accessibilityLabel={t("筛选")}
           className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-card border border-border"
@@ -491,11 +499,11 @@ export default function DiscoverScreen() {
                 <ScrollView horizontal showsHorizontalScrollIndicator={false}>
                   <View className="flex-row gap-2">
                     {RADIUS_OPTIONS.map(opt => {
-                      const active = selectedRadius === opt.value;
+                      const active = draftRadius === opt.value;
                       return (
                         <TouchableOpacity
                           key={String(opt.value)}
-                          onPress={() => setSelectedRadius(active ? null : opt.value)}
+                          onPress={() => setDraftRadius(active ? null : opt.value)}
                           className={`px-4 py-2 rounded-full ${active ? 'bg-rose-500' : 'bg-card border border-border'}`}
                         >
                           <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
@@ -512,27 +520,40 @@ export default function DiscoverScreen() {
             <FilterSection
               title={t("地区")}
               options={regions}
-              selected={selectedRegion}
-              onSelect={setSelectedRegion}
+              selected={draftRegion}
+              onSelect={setDraftRegion}
             />
 
             <FilterSection
               title={t("角色")}
               options={roles}
-              selected={selectedRole}
-              onSelect={setSelectedRole}
+              selected={draftRole}
+              onSelect={setDraftRole}
             />
 
             <View className="flex-row gap-3 mt-4">
               <TouchableOpacity
-                onPress={() => { setSelectedRegion(null); setSelectedRole(null); setSelectedRadius(null); setFilterVisible(false); }}
+                onPress={() => {
+                  setDraftRegion(null);
+                  setDraftRole(null);
+                  setDraftRadius(null);
+                  setSelectedRegion(null);
+                  setSelectedRole(null);
+                  setSelectedRadius(null);
+                  setFilterVisible(false);
+                }}
                 accessibilityRole="button"
                 className="flex-1 bg-card border border-border rounded-full py-3 items-center"
               >
                 <Text className="text-muted-foreground font-medium">{t("清除所有筛选")}</Text>
               </TouchableOpacity>
               <TouchableOpacity
-                onPress={() => setFilterVisible(false)}
+                onPress={() => {
+                  setSelectedRegion(draftRegion);
+                  setSelectedRole(draftRole);
+                  setSelectedRadius(draftRadius);
+                  setFilterVisible(false);
+                }}
                 accessibilityRole="button"
                 className="flex-1 bg-rose-500 rounded-full py-3 items-center"
               >

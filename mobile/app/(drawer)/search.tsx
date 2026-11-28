@@ -5,7 +5,7 @@ import { Stack, Link, useRouter } from 'expo-router';
 import { useState, useCallback, useRef } from 'react';
 import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
-import { searchPosts, searchProfiles, getTrendingTags, loadPostPage } from '@otkr/api';
+import { searchPosts, searchProfiles, getTrendingTags, loadPostPage, normalizeTags } from '@otkr/api';
 import type { PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
@@ -66,25 +66,42 @@ export default function SearchScreen() {
         if (request !== requestId.current) return;
         setProfiles(result.users);
       } else {
-        const cleanTag = q.replace(/^#+/, '').trim();
-        const normalizedQuery = cleanTag.toLowerCase();
-        setTagMatches(
-          normalizedQuery
-            ? trending.filter(tag => tag.toLowerCase().includes(normalizedQuery))
-            : []
-        );
-        if (!cleanTag) {
+        const rawTokens = q.split(/[\s,]+/).map(token => token.replace(/^#+/, '').trim().toLowerCase()).filter(Boolean);
+        if (!rawTokens.length) {
+          setTagMatches([]);
           setTagPosts([]);
           return;
         }
+        const trendingMatches = trending.filter(tag =>
+          rawTokens.some(token => tag.toLowerCase().includes(token))
+        );
+        let validTags: string[] = [];
         try {
-          const page = await loadPostPage(supabase, { viewerId, tag: cleanTag });
-          if (request !== requestId.current) return;
-          setTagPosts(page.posts);
+          validTags = normalizeTags(rawTokens.join(','));
         } catch {
-          if (request !== requestId.current) return;
-          setTagPosts([]);
+          validTags = [];
         }
+
+        let foundPosts: PostWithAuthor[] = [];
+        if (validTags.length === 1) {
+          const page = await loadPostPage(supabase, { viewerId, tag: validTags[0] });
+          if (request !== requestId.current) return;
+          foundPosts = page.posts;
+        }
+        if (foundPosts.length === 0) {
+          const fallback = await searchPosts(supabase, rawTokens.join(' '), viewerId);
+          if (request !== requestId.current) return;
+          foundPosts = fallback.posts.filter(post =>
+            (post.tags || []).some(tag =>
+              rawTokens.some(token => tag.toLowerCase().includes(token))
+            )
+          );
+        }
+        const postTags = foundPosts.flatMap(post => post.tags || []).filter(tag =>
+          rawTokens.some(token => tag.toLowerCase().includes(token))
+        );
+        setTagMatches([...new Set([...trendingMatches, ...postTags])]);
+        setTagPosts(foundPosts);
       }
     } catch {
       if (request !== requestId.current) return;
