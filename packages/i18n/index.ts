@@ -45,6 +45,13 @@ const errorAliases: Record<string, string> = {
   'Hourly question limit reached. Please try again later.': 'Validation.askRateHourly',
   'Invalid question permission.': 'Validation.askPermission',
   'Ask prompt cannot exceed 200 characters.': 'Validation.askPromptLength',
+  'Forbidden: admin access required': 'Admin.forbidden',
+  'Cannot ban an administrator.': 'Admin.cannotBanAdmin',
+  'Report not found.': 'Admin.reportNotFound',
+  'Invalid moderation action.': 'Admin.invalidAction',
+  'Invalid report status.': 'Admin.invalidFilter',
+  'Invalid report target type.': 'Admin.invalidFilter',
+  'Moderation note cannot exceed 1000 characters.': 'Admin.noteTooLong',
 };
 /** Display known interface errors; never echo an arbitrary backend response. */
 export function translateError(locale: Locale, error: unknown) {

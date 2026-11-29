@@ -222,6 +222,15 @@ test('merged Settings, Sidebar.about, bottle aliases, Time, Tag, Post, Discover,
     'Asks.manageAnonBlocks',
     'Asks.closedOff',
     'Asks.randomPromptBtn',
+    'Admin.reportsTitle',
+    'Admin.forbidden',
+    'Admin.anonymousAskBadge',
+    'Admin.resolveActionBtn',
+    'Admin.action_delete_post',
+    'Admin.action_archive_template',
+    'Admin.action_block_ask_sender',
+    'Admin.action_ban_user',
+    'Admin.cannotBanAdmin',
   ];
 
   const englishCatalog = flattenCatalog(messages.en);

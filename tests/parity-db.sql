@@ -469,3 +469,90 @@ DO $$ BEGIN
   END;
 END $$;
 RESET ROLE;
+
+-- Phase 3 assertions: push token cleanup isolation + admin report moderation RPCs & anonymous ask privacy
+SET session_replication_role = replica;
+INSERT INTO auth.users(id, email) VALUES
+  ('00000000-0000-4000-8000-000000000098', 'banned_parent@example.com'),
+  ('00000000-0000-4000-8000-000000000099', 'banned_child@example.com');
+INSERT INTO profiles(id, username, invited_by, push_token) VALUES
+  ('00000000-0000-4000-8000-000000000098', 'mod_target_parent', NULL, 'ExponentPushToken[dead-legacy]'),
+  ('00000000-0000-4000-8000-000000000099', 'mod_target_child', '00000000-0000-4000-8000-000000000098', 'ExponentPushToken[alive-token]');
+SET session_replication_role = origin;
+INSERT INTO push_tokens(user_id, token, platform) VALUES
+  ('00000000-0000-4000-8000-000000000098', 'ExponentPushToken[dead-legacy]', 'expo'),
+  ('00000000-0000-4000-8000-000000000099', 'ExponentPushToken[alive-token]', 'expo');
+
+-- Prepare reportable targets: a post, a bottle template, an anonymous ask, and a user report
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000098',false);
+INSERT INTO posts(id, author_id, caption, visibility) VALUES
+  ('90000000-0000-4000-8000-000000000001', auth.uid(), 'abusive post content', 'public');
+INSERT INTO bottle_templates(id, creator_id, title, description, is_public, schema) VALUES
+  ('90000000-0000-4000-8000-000000000002', auth.uid(), 'bad public tpl', 'bad desc', true, '[{"section_name":"S","labels":["A"]}]');
+INSERT INTO follows(follower_id, following_id) VALUES (auth.uid(), '00000000-0000-4000-8000-000000000002');
+INSERT INTO asks(id, recipient_id, asker_id, content, is_anonymous) VALUES
+  ('90000000-0000-4000-8000-000000000003', '00000000-0000-4000-8000-000000000002', auth.uid(), 'anonymous toxic ask', true);
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+INSERT INTO reports(id, reporter_id, target_type, target_id, reason, status) VALUES
+  ('91000000-0000-4000-8000-000000000001', auth.uid(), 'post', '90000000-0000-4000-8000-000000000001', 'Harassment', 'pending'),
+  ('91000000-0000-4000-8000-000000000002', auth.uid(), 'bottle_template', '90000000-0000-4000-8000-000000000002', 'inappropriate_template', 'pending'),
+  ('91000000-0000-4000-8000-000000000003', auth.uid(), 'ask', '90000000-0000-4000-8000-000000000003', 'harassment', 'pending'),
+  ('91000000-0000-4000-8000-000000000004', auth.uid(), 'user', '00000000-0000-4000-8000-000000000098', 'Spam', 'pending');
+RESET ROLE;
+
+-- Non-admin authenticated user must be rejected from admin RPCs, moderation_actions, and token cleanup
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+DO $$ BEGIN
+  BEGIN
+    PERFORM admin_list_reports(NULL, NULL, 10, NULL, NULL);
+    RAISE EXCEPTION 'non-admin listed reports';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM admin_resolve_report('91000000-0000-4000-8000-000000000001', 'resolved', 'delete_post', NULL);
+    RAISE EXCEPTION 'non-admin resolved report';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  BEGIN
+    PERFORM cleanup_invalid_push_tokens(ARRAY['ExponentPushToken[dead-legacy]']);
+    RAISE EXCEPTION 'authenticated caller executed service-only push cleanup';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+SELECT assert_true((SELECT count(*)=0 FROM moderation_actions), 'non-admin sees zero moderation_actions rows');
+RESET ROLE;
+
+-- Service role cleans up only dead push tokens
+SELECT assert_true(cleanup_invalid_push_tokens(ARRAY['ExponentPushToken[dead-legacy]']) = 1, 'cleanup_invalid_push_tokens removes dead token');
+SELECT assert_true((SELECT push_token IS NULL FROM profiles WHERE id='00000000-0000-4000-8000-000000000098'), 'cleanup_invalid_push_tokens clears legacy profiles.push_token');
+SELECT assert_true((SELECT count(*)=1 FROM push_tokens WHERE token='ExponentPushToken[alive-token]'), 'cleanup_invalid_push_tokens keeps valid tokens');
+
+-- Grant admin privilege to test_1 in admin_users and verify moderation loop
+INSERT INTO admin_users(user_id) VALUES ('00000000-0000-4000-8000-000000000001');
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+SELECT assert_true(is_admin(), 'admin_users membership enables is_admin()');
+SELECT assert_true((SELECT count(*)=1 FROM admin_list_reports('pending', 'ask', 10, NULL, NULL) WHERE id='91000000-0000-4000-8000-000000000003')
+  AND NOT EXISTS (SELECT 1 FROM admin_list_reports('pending', 'ask', 10, NULL, NULL) r WHERE r.status <> 'pending' OR r.target_type <> 'ask'), 'admin_list_reports filters by status and target_type');
+SELECT assert_true((SELECT target_is_anonymous AND target_author_id IS NULL AND target_author_username IS NULL AND target_preview='anonymous toxic ask'
+  FROM admin_list_reports(NULL, 'ask', 10, NULL, NULL) WHERE id='91000000-0000-4000-8000-000000000003'),
+  'admin_list_reports masks anonymous ask sender identity while exposing snippet');
+
+-- Delete reported post, archive template, block anonymous ask sender, and ban user + downstream
+SELECT assert_true((admin_resolve_report('91000000-0000-4000-8000-000000000001', 'resolved', 'delete_post', 'removed violation'))->>'action' = 'delete_post', 'admin_resolve_report deletes post');
+SELECT assert_true((admin_resolve_report('91000000-0000-4000-8000-000000000002', 'resolved', 'archive_template', 'archived template'))->>'action' = 'archive_template', 'admin_resolve_report archives template');
+SELECT assert_true((admin_resolve_report('91000000-0000-4000-8000-000000000003', 'resolved', 'block_ask_sender', 'blocked anonymous sender'))->>'action' = 'block_ask_sender', 'admin_resolve_report blocks anonymous ask sender');
+SELECT assert_true((admin_resolve_report('91000000-0000-4000-8000-000000000004', 'resolved', 'ban_user', 'banned account tree'))->>'action' = 'ban_user', 'admin_resolve_report bans target user and downstream');
+
+SELECT assert_true((SELECT count(*)=4 FROM moderation_actions WHERE admin_id='00000000-0000-4000-8000-000000000001'), 'admin sees all 4 moderation_actions audit records');
+RESET ROLE;
+
+SELECT assert_true((SELECT count(*)=0 FROM posts WHERE id='90000000-0000-4000-8000-000000000001'), 'reported post is deleted');
+SELECT assert_true((SELECT archived_at IS NOT NULL AND NOT is_public FROM bottle_templates WHERE id='90000000-0000-4000-8000-000000000002'), 'reported template is archived and unpublished');
+SELECT assert_true((SELECT status='REJECTED' FROM asks WHERE id='90000000-0000-4000-8000-000000000003'), 'reported anonymous ask is rejected');
+SELECT assert_true((SELECT count(*)=1 FROM ask_sender_blocks WHERE recipient_id='00000000-0000-4000-8000-000000000002' AND blocked_sender_id='00000000-0000-4000-8000-000000000098'), 'anonymous ask sender is blocked in ask_sender_blocks');
+SELECT assert_true((SELECT is_banned FROM profiles WHERE id='00000000-0000-4000-8000-000000000098')
+  AND (SELECT is_banned FROM profiles WHERE id='00000000-0000-4000-8000-000000000099'), 'ban_user cascades to downstream invited accounts');
+DELETE FROM admin_users WHERE user_id='00000000-0000-4000-8000-000000000001';

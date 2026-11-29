@@ -24,6 +24,7 @@ import {
   MessageCircle,
   Search,
   Settings,
+  ShieldAlert,
   Sparkles,
   User,
   X,
@@ -32,7 +33,7 @@ import {
 import type { Session } from "@supabase/supabase-js";
 import type { Database } from "@otkr/types";
 import { supabase } from "../utils/supabase";
-import { unreadCounts } from '@otkr/api';
+import { checkIsAdmin, unreadCounts } from '@otkr/api';
 
 type Profile = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
@@ -41,8 +42,9 @@ type Profile = Pick<
 const AccountContext = createContext<{
   session: Session | null;
   profile: Profile | null;
+  isAdmin: boolean;
   unread: { notifications: number; messages: number; pendingAsks: number };
-}>({ session: null, profile: null, unread: { notifications: 0, messages: 0, pendingAsks: 0 } });
+}>({ session: null, profile: null, isAdmin: false, unread: { notifications: 0, messages: 0, pendingAsks: 0 } });
 
 export function AccountNavigationProvider({
   session,
@@ -52,6 +54,7 @@ export function AccountNavigationProvider({
   children: ReactNode;
 }) {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [adminState, setAdminState] = useState<{ userId: string; isAdmin: boolean }>({ userId: '', isAdmin: false });
   const [unread, setUnread] = useState({ userId: '', notifications: 0, messages: 0, pendingAsks: 0 });
   const pathname = usePathname();
   const userId = session?.user.id;
@@ -82,13 +85,17 @@ export function AccountNavigationProvider({
       .then(({ data }) => {
         if (active) setProfile(data);
       });
+    void checkIsAdmin(supabase).then((allowed) => {
+      if (active) setAdminState({ userId, isAdmin: allowed });
+    });
     return () => {
       active = false;
     };
   }, [userId, pathname]);
+  const isAdmin = Boolean(userId && adminState.userId === userId && adminState.isAdmin);
   return (
     <AccountContext.Provider
-      value={{ session, profile: profile?.id === userId ? profile : null, unread: unread.userId === userId ? unread : { notifications: 0, messages: 0, pendingAsks: 0 } }}
+      value={{ session, profile: profile?.id === userId ? profile : null, isAdmin, unread: unread.userId === userId ? unread : { notifications: 0, messages: 0, pendingAsks: 0 } }}
     >
       {children}
     </AccountContext.Provider>
@@ -138,6 +145,7 @@ const titles: Record<string, string> = {
   "/settings/invites": "邀请好友",
   "/settings/reset-password": "修改密码",
   "/asks/inbox": "提问箱",
+  "/admin/reports": "Admin.reportsTitle",
   "/create": "发布动态",
   "/bottles/templates": "选择喜好模板",
   "/about": "Sidebar.about",
@@ -283,9 +291,15 @@ const menuItems = [
 
 export function AccountDrawerContent(props: DrawerContentComponentProps) {
   const { t, errorText } = useLanguage();
-  const { session, profile, unread } = useAccountNavigation();
+  const { session, profile, isAdmin, unread } = useAccountNavigation();
   const router = useRouter();
   const pathname = usePathname();
+  const drawerMenuItems = isAdmin
+    ? [
+        ...menuItems,
+        { href: "/admin/reports", label: "Admin.reportsTitle", Icon: ShieldAlert, path: "/admin/reports" },
+      ]
+    : menuItems;
   const navigate = (href: Href) => {
     props.navigation.closeDrawer();
     router.navigate(href);
@@ -352,7 +366,7 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
         )}
       </View>
       {(session
-        ? menuItems
+        ? drawerMenuItems
         : [
             { href: "/login", label: "登录", Icon: User, path: "/login" },
             { href: "/register", label: "注册", Icon: User, path: "/register" },

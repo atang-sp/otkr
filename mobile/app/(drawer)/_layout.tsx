@@ -35,6 +35,7 @@ export default function AppStackLayout() {
         <Stack.Screen name="bottles/template-editor" options={{ title: t("自定义模板") }} />
         <Stack.Screen name="bottles/[id]" options={{ title: t("SP 喜好瓶子") }} />
         <Stack.Screen name="asks/inbox" />
+        <Stack.Screen name="admin/reports" />
         <Stack.Screen name="settings/index" />
         <Stack.Screen name="settings/edit-profile" />
         <Stack.Screen name="settings/blocks" />

@@ -1,7 +1,10 @@
 import { Drawer } from 'expo-router/drawer';
+import { useRootNavigationState, useRouter, type Href } from 'expo-router';
 import * as Notifications from 'expo-notifications';
+import Constants from 'expo-constants';
 import { Platform, View, ActivityIndicator } from 'react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { extractNotificationRoute } from '@otkr/api';
 import { supabase } from '../utils/supabase';
 import { Session } from '@supabase/supabase-js';
 import { colorScheme } from 'nativewind';
@@ -36,8 +39,9 @@ async function registerPushNotifications(userId: string) {
     finalStatus = status;
   }
   if (finalStatus !== 'granted') return;
-  
-  const token = (await Notifications.getExpoPushTokenAsync()).data;
+
+  const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+  const token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
   await Promise.all([
     supabase.from('profiles').update({ push_token: token }).eq('id', userId),
     supabase.from('push_tokens').upsert({ user_id: userId, token, platform: 'expo' }, { onConflict: 'user_id,token' }),
@@ -45,8 +49,62 @@ async function registerPushNotifications(userId: string) {
 }
 
 export default function RootLayout() {
+  const router = useRouter();
+  const rootNavState = useRootNavigationState();
+  const navReady = Boolean(rootNavState?.key);
   const [session, setSession] = useState<Session | null>(null);
   const [initialized, setInitialized] = useState(false);
+  const sessionRef = useRef<Session | null>(null);
+  const readyRef = useRef(false);
+  const pendingRouteRef = useRef<string | null>(null);
+  const handledResponseIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    sessionRef.current = session;
+    readyRef.current = initialized && navReady;
+    if (initialized && navReady && session && pendingRouteRef.current) {
+      const target = pendingRouteRef.current;
+      pendingRouteRef.current = null;
+      router.push(target as Href);
+    }
+  }, [initialized, navReady, session, router]);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let active = true;
+
+    const handleNotificationResponse = (
+      response: Notifications.NotificationResponse | null | undefined,
+    ) => {
+      if (!active || !response) return;
+      const responseId = response.notification.request.identifier;
+      if (handledResponseIdsRef.current.has(responseId)) return;
+      const route = extractNotificationRoute(response.notification.request.content.data);
+      if (!route) return;
+      handledResponseIdsRef.current.add(responseId);
+
+      if (readyRef.current && sessionRef.current) {
+        router.push(route as Href);
+      } else {
+        pendingRouteRef.current = route;
+      }
+    };
+
+    void Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        handleNotificationResponse(response);
+      })
+      .catch(() => {});
+
+    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
+      handleNotificationResponse(response);
+    });
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, [router]);
 
   useEffect(() => {
     colorScheme.set('dark');

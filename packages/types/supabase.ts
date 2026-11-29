@@ -761,6 +761,10 @@ export type Database = {
           reason: string
           details: string | null
           status: 'pending' | 'reviewed' | 'resolved' | 'rejected'
+          resolution_action: string | null
+          resolution_note: string | null
+          reviewed_by: string | null
+          reviewed_at: string | null
           created_at: string
           updated_at: string
         }
@@ -772,6 +776,10 @@ export type Database = {
           reason: string
           details?: string | null
           status?: 'pending' | 'reviewed' | 'resolved' | 'rejected'
+          resolution_action?: string | null
+          resolution_note?: string | null
+          reviewed_by?: string | null
+          reviewed_at?: string | null
           created_at?: string
           updated_at?: string
         }
@@ -783,8 +791,43 @@ export type Database = {
           reason?: string
           details?: string | null
           status?: 'pending' | 'reviewed' | 'resolved' | 'rejected'
+          resolution_action?: string | null
+          resolution_note?: string | null
+          reviewed_by?: string | null
+          reviewed_at?: string | null
           created_at?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      moderation_actions: {
+        Row: {
+          id: string
+          admin_id: string
+          report_id: string | null
+          target_type: 'post' | 'user' | 'comment' | 'ask' | 'bottle_template'
+          target_id: string
+          target_user_id: string | null
+          action: 'mark_reviewed' | 'dismiss' | 'resolve_only' | 'delete_post' | 'delete_comment' | 'archive_template' | 'ban_user' | 'block_ask_sender'
+          note: string | null
+          metadata: Json
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          admin_id: string
+          report_id?: string | null
+          target_type: 'post' | 'user' | 'comment' | 'ask' | 'bottle_template'
+          target_id: string
+          target_user_id?: string | null
+          action: 'mark_reviewed' | 'dismiss' | 'resolve_only' | 'delete_post' | 'delete_comment' | 'archive_template' | 'ban_user' | 'block_ask_sender'
+          note?: string | null
+          metadata?: Json
+          created_at?: string
+        }
+        Update: {
+          note?: string | null
+          metadata?: Json
         }
         Relationships: []
       }
@@ -1152,6 +1195,50 @@ export type Database = {
         }[]
       }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      cleanup_invalid_push_tokens: { Args: { p_tokens: string[] }; Returns: number }
+      admin_list_reports: {
+        Args: {
+          p_status?: string | null
+          p_target_type?: string | null
+          p_limit?: number
+          p_before_time?: string | null
+          p_before_id?: string | null
+        }
+        Returns: {
+          id: string
+          reporter_id: string
+          reporter_username: string | null
+          reporter_avatar_url: string | null
+          target_type: 'post' | 'user' | 'comment' | 'ask' | 'bottle_template'
+          target_id: string
+          reason: string
+          details: string | null
+          status: 'pending' | 'reviewed' | 'resolved' | 'rejected'
+          resolution_action: string | null
+          resolution_note: string | null
+          reviewed_by: string | null
+          reviewed_at: string | null
+          created_at: string
+          updated_at: string
+          target_exists: boolean
+          target_title: string | null
+          target_preview: string | null
+          target_author_id: string | null
+          target_author_username: string | null
+          target_context_id: string | null
+          target_status: string | null
+          target_is_anonymous: boolean
+        }[]
+      }
+      admin_resolve_report: {
+        Args: {
+          p_report_id: string
+          p_status: string
+          p_action?: string | null
+          p_note?: string | null
+        }
+        Returns: Json
+      }
       skip_discover_target: { Args: { p_target_type: string; p_target_id: string }; Returns: undefined }
       unskip_discover_target: { Args: { p_target_type: string; p_target_id: string }; Returns: undefined }
       clear_discover_skips: { Args: Record<PropertyKey, never>; Returns: undefined }
