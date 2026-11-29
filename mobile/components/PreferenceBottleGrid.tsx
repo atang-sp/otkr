@@ -1,6 +1,8 @@
 import { useLanguage } from './Language';
 import { useId } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { runOnJS, useSharedValue } from 'react-native-reanimated';
 import Svg, { ClipPath, Defs, G, Path, Rect } from 'react-native-svg';
 import { bottleLevel, bottleText, type BottleSection } from '../utils/preference-bottles';
 
@@ -11,28 +13,55 @@ function PreferenceBottle({ label, level, color, onChange, textColor }: {
 }) {
   const { t } = useLanguage();
   const maskId = `bottle-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const dragStartLevel = useSharedValue(level);
+  const lastStep = useSharedValue(level);
+
+  const emitLevel = (next: number) => {
+    onChange?.(next);
+  };
+
+  const panGesture = Gesture.Pan()
+    .enabled(!!onChange)
+    .activeOffsetY([-6, 6])
+    .failOffsetX([-20, 20])
+    .onBegin(() => {
+      dragStartLevel.value = level;
+      lastStep.value = level;
+    })
+    .onUpdate((event) => {
+      const steps = Math.round((-event.translationY / 100) * 20) * 5;
+      const raw = dragStartLevel.value + steps;
+      const next = Math.round(Math.max(0, Math.min(100, raw)));
+      if (next !== lastStep.value) {
+        lastStep.value = next;
+        runOnJS(emitLevel)(next);
+      }
+    });
+
   return (
     <View style={{ width: 96, alignItems: 'center', marginBottom: 20 }}>
-      <TouchableOpacity
-        disabled={!onChange}
-        onPress={() => onChange?.(level >= 100 ? 0 : Math.min(100, (Math.floor(level / 25) + 1) * 25))}
-        accessibilityRole={onChange ? 'adjustable' : 'image'}
-        accessibilityLabel={label}
-        accessibilityValue={{ min: 0, max: 100, now: level, text: `${level}%` }}
-        accessibilityHint={onChange ? t('OfficialBottle.hint') : undefined}
-        accessibilityActions={onChange ? [{ name: 'increment' }, { name: 'decrement' }] : undefined}
-        onAccessibilityAction={(event) => onChange?.(bottleLevel(level + (event.nativeEvent.actionName === 'increment' ? 5 : -5)))}
-      >
-        <Svg width={72} height={108} viewBox="-3 -3 106 156">
-          <Defs><ClipPath id={maskId}><Path d={SHAPE} /></ClipPath></Defs>
-          <Path d={SHAPE} fill="#a1a1aa" fillOpacity={0.1} />
-          <G clipPath={`url(#${maskId})`}>
-            <Rect x={0} y={150 - level * 1.5} width={100} height={level * 1.5} fill={color} fillOpacity={0.9} />
-          </G>
-          <Path d={SHAPE} stroke="#a1a1aa" strokeWidth={3} fill="none" />
-          <Path d="M15 110 C15 95 25 80 35 65" stroke="white" strokeOpacity={0.5} strokeWidth={4} strokeLinecap="round" fill="none" />
-        </Svg>
-      </TouchableOpacity>
+      <GestureDetector gesture={panGesture}>
+        <TouchableOpacity
+          disabled={!onChange}
+          onPress={() => onChange?.(level >= 100 ? 0 : Math.min(100, (Math.floor(level / 25) + 1) * 25))}
+          accessibilityRole={onChange ? 'adjustable' : 'image'}
+          accessibilityLabel={label}
+          accessibilityValue={{ min: 0, max: 100, now: level, text: `${level}%` }}
+          accessibilityHint={onChange ? t('OfficialBottle.hint') : undefined}
+          accessibilityActions={onChange ? [{ name: 'increment' }, { name: 'decrement' }] : undefined}
+          onAccessibilityAction={(event) => onChange?.(bottleLevel(level + (event.nativeEvent.actionName === 'increment' ? 5 : -5)))}
+        >
+          <Svg width={72} height={108} viewBox="-3 -3 106 156">
+            <Defs><ClipPath id={maskId}><Path d={SHAPE} /></ClipPath></Defs>
+            <Path d={SHAPE} fill="#a1a1aa" fillOpacity={0.1} />
+            <G clipPath={`url(#${maskId})`}>
+              <Rect x={0} y={150 - level * 1.5} width={100} height={level * 1.5} fill={color} fillOpacity={0.9} />
+            </G>
+            <Path d={SHAPE} stroke="#a1a1aa" strokeWidth={3} fill="none" />
+            <Path d="M15 110 C15 95 25 80 35 65" stroke="white" strokeOpacity={0.5} strokeWidth={4} strokeLinecap="round" fill="none" />
+          </Svg>
+        </TouchableOpacity>
+      </GestureDetector>
       <Text style={{ color: textColor }} className="text-foreground text-sm text-center mt-2">{label}</Text>
       <Text style={{ color: textColor }} className="text-muted-foreground text-xs mt-1">{level}{t("%")}</Text>
       {onChange && (

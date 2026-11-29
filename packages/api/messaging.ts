@@ -84,12 +84,17 @@ export async function markMessagesRead(client: Client, userId: string, conversat
   if (error) throw new BusinessError('database', 'Could not update message read status. Please retry.');
 }
 export async function unreadCounts(client: Client, userId: string) {
-  const [notifications, messages] = await Promise.all([
+  const [notifications, messages, pendingAsks] = await Promise.all([
     client.from('notifications').select('id', { count: 'exact', head: true }).eq('recipient_id', userId).eq('is_read', false),
     client.from('messages').select('id', { count: 'exact', head: true }).neq('sender_id', userId).eq('is_read', false),
+    client.from('asks').select('id', { count: 'exact', head: true }).eq('recipient_id', userId).eq('status', 'PENDING'),
   ]);
   if (notifications.error || messages.error) throw new BusinessError('database', 'Could not refresh unread counts.');
-  return { notifications: notifications.count ?? 0, messages: messages.count ?? 0 };
+  return {
+    notifications: notifications.count ?? 0,
+    messages: messages.count ?? 0,
+    pendingAsks: pendingAsks.error ? 0 : (pendingAsks.count ?? 0),
+  };
 }
 
 export async function getConversationParticipants(client: Client, conversationId: string) {

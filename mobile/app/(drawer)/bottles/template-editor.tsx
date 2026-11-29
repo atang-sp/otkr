@@ -3,36 +3,50 @@ import { useEffect, useState } from 'react';
 import { Alert, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getBottleTemplate, saveBottleTemplate, archiveBottleTemplate, bottleSections } from '@otkr/api';
+import { bottleText, shouldLocalizeBottleTemplate } from '../../../utils/preference-bottles';
 import { supabase } from '../../../utils/supabase';
 import * as Crypto from 'expo-crypto';
 
 type Section = { id: string; name: string; labels: string };
 export default function TemplateEditor() {
-  const { id } = useLocalSearchParams<{ id?: string }>();
-  return <TemplateForm key={id || 'new'} id={id} />;
+  const { id, fork } = useLocalSearchParams<{ id?: string; fork?: string }>();
+  const editId = typeof id === 'string' && id ? id : undefined;
+  const forkId = !editId && typeof fork === 'string' && fork ? fork : undefined;
+  return <TemplateForm key={editId || (forkId ? `fork-${forkId}` : 'new')} id={editId} forkId={forkId} />;
 }
-function TemplateForm({ id }: { id?: string }) {
+function TemplateForm({ id, forkId }: { id?: string; forkId?: string }) {
   const { t, errorText } = useLanguage();
   const router = useRouter();
+  const sourceId = id ?? forkId;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [isPublic, setPublic] = useState(true);
   const [sections, setSections] = useState<Section[]>([]);
   const [used, setUsed] = useState(false);
-  const [busy, setBusy] = useState(!!id);
-  const [loaded, setLoaded] = useState(!id);
+  const [busy, setBusy] = useState(!!sourceId);
+  const [loaded, setLoaded] = useState(!sourceId);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let active = true;
-    if (id) void getBottleTemplate(supabase, id).then(template => {
+    if (sourceId) void getBottleTemplate(supabase, sourceId).then(template => {
       if (!active) return;
-      setTitle(template.title); setDescription(template.description || ''); setPublic(template.is_public); setUsed(template.usage_count > 0);
-      setSections(bottleSections(template.schema).map((section, index) => ({ id: `section-${index}`, name: section.section_name, labels: section.labels.join(', ') })));
+      const localize = !!forkId && shouldLocalizeBottleTemplate(template);
+      const baseTitle = localize ? bottleText(t, template.title) : template.title;
+      const baseDesc = template.description ? (localize ? bottleText(t, template.description) : template.description) : '';
+      setTitle(forkId ? `${baseTitle} (${t('Bottle.forkSuffix')})` : template.title);
+      setDescription(baseDesc);
+      setPublic(forkId ? true : template.is_public);
+      setUsed(!forkId && template.usage_count > 0);
+      setSections(bottleSections(template.schema).map((section, index) => ({
+        id: `section-${index}`,
+        name: localize ? bottleText(t, section.section_name) : section.section_name,
+        labels: section.labels.map(label => localize ? bottleText(t, label) : label).join(', '),
+      })));
       setLoaded(true);
     }).catch(() => { if (active) setError('Mobile.p30'); }).finally(() => { if (active) setBusy(false); });
     return () => { active = false; };
-  }, [id, attempt]);
+  }, [sourceId, forkId, attempt, t]);
   const change = (index: number, update: Partial<Section>) => setSections(previous => previous.map((section, at) => at === index ? { ...section, ...update } : section));
   const save = async () => {
     if (busy || !loaded) return;

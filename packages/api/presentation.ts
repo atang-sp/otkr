@@ -4,6 +4,9 @@ import { BusinessError } from './rules';
 import { privatePostMediaKey, resolvePostMediaUrls } from './media';
 import { bottleAnswers } from './preference-bottles';
 
+export const POST_WITH_AUTHOR_SELECT =
+  '*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id,asker_username,asker_avatar_url), embedded_bottle:user_bottle_id(*, bottle_templates(*))';
+
 /** Fetch shared trails and viewer state through the caller's RLS-bound client. */
 export async function presentPosts<T extends { id: string; author_id?: string; trail_ids?: string[] | null; image_url?: string | null; compressed_image_url?: string | null; embedded_bottle?: EmbeddedBottle | null }>(client: Client, posts: T[], viewerId: string) {
   if (!posts.length) return [];

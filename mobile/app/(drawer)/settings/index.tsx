@@ -1,12 +1,19 @@
-import { View, Text, TouchableOpacity, ScrollView, Alert, Switch } from 'react-native';
+import { View, Text, TouchableOpacity, ScrollView, Alert, Switch, TextInput } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { languages } from "@otkr/i18n";
 import { useLanguage } from "../../../components/Language";
 import { supabase } from '../../../utils/supabase';
-import { getAnonymousAsksAllowed, setAnonymousAsksAllowed, getLocationVisibility, setLocationVisibility } from '@otkr/api';
-import type { LocationVisibility } from '@otkr/api';
+import {
+  ASK_PERMISSIONS,
+  getProfileAskSettings,
+  updateProfileAskSettings,
+  getLocationVisibility,
+  setLocationVisibility,
+  type AskPermission,
+  type LocationVisibility,
+} from '@otkr/api';
 
 function SettingItem ({ IconComponent, title, route }: { IconComponent: typeof LucideIcons.User, title: string, route: Href }) {
   const router = useRouter();
@@ -28,6 +35,8 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { locale, t, setLocale, errorText } = useLanguage();
   const [anonymousAllowed, setAnonymousAllowed] = useState(false);
+  const [askPermission, setAskPermission] = useState<AskPermission>('everyone');
+  const [askPromptDraft, setAskPromptDraft] = useState('');
   const [askSettingsReady, setAskSettingsReady] = useState(false);
   const [savingAskSettings, setSavingAskSettings] = useState(false);
   const [locVisibility, setLocVisibility] = useState<LocationVisibility>('precise');
@@ -38,12 +47,14 @@ export default function SettingsScreen() {
     let active = true;
     void supabase.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
-      const [allowed, vis] = await Promise.all([
-        getAnonymousAsksAllowed(supabase, user.id),
+      const [askSettings, vis] = await Promise.all([
+        getProfileAskSettings(supabase, user.id),
         getLocationVisibility(supabase, user.id),
       ]);
       if (active) {
-        setAnonymousAllowed(allowed);
+        setAnonymousAllowed(askSettings.allowAnonymousAsks);
+        setAskPermission(askSettings.askPermission);
+        setAskPromptDraft(askSettings.askPrompt ?? '');
         setAskSettingsReady(true);
         setLocVisibility(vis);
         setLocVisReady(true);
@@ -52,16 +63,21 @@ export default function SettingsScreen() {
     return () => { active = false; };
   }, [t]);
 
-  const changeAskSettings = async (value: boolean) => {
+  const changeAskSettings = async (patch: { allowAnonymousAsks?: boolean; askPermission?: AskPermission; askPrompt?: string | null }, notifyPromptSaved = false) => {
     if (savingAskSettings) return;
     setSavingAskSettings(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) throw new Error('Please sign in again.');
-      await setAnonymousAsksAllowed(supabase, user.id, value);
-      setAnonymousAllowed(value);
-    } catch { Alert.alert(t('Error'), t('Operation failed. Please retry.')); }
-    finally { setSavingAskSettings(false); }
+      await updateProfileAskSettings(supabase, user.id, patch);
+      if (patch.allowAnonymousAsks !== undefined) setAnonymousAllowed(patch.allowAnonymousAsks);
+      if (patch.askPermission !== undefined) setAskPermission(patch.askPermission);
+      if (notifyPromptSaved) Alert.alert(t('已保存'), t('Settings.askPromptSaved'));
+    } catch (err) {
+      Alert.alert(t('Error'), errorText(err));
+    } finally {
+      setSavingAskSettings(false);
+    }
   };
 
   const changeLocVisibility = async (value: LocationVisibility) => {
@@ -92,7 +108,47 @@ export default function SettingsScreen() {
       <ScrollView className="flex-1">
         <Text className="text-foreground p-4 font-bold">{t("Settings.language")}</Text>
         <View className="flex-row flex-wrap px-4">{languages.map(language => <TouchableOpacity key={language.code} accessibilityRole="radio" accessibilityState={{ selected: locale === language.code }} onPress={() => void setLocale(language.code).catch(error => Alert.alert(t('Error'), errorText(error)))} className={`p-3 rounded-xl m-1 ${locale === language.code ? 'bg-rose-500' : 'bg-card'}`}><Text className="text-foreground">{language.label}</Text></TouchableOpacity>)}</View>
-        <View className="flex-row items-center p-4"><Text className="text-foreground flex-1">{t('Mobile.allowAnonymous')}</Text><Switch disabled={!askSettingsReady || savingAskSettings} value={anonymousAllowed} onValueChange={value => void changeAskSettings(value)} /></View>
+        <View className="flex-row items-center p-4"><Text className="text-foreground flex-1">{t('Mobile.allowAnonymous')}</Text><Switch disabled={!askSettingsReady || savingAskSettings || askPermission === 'off'} value={anonymousAllowed} onValueChange={value => void changeAskSettings({ allowAnonymousAsks: value })} /></View>
+
+        <Text className="text-foreground px-4 pt-2 pb-2 font-bold">{t("Settings.askPermissionTitle")}</Text>
+        <View className="flex-row flex-wrap px-4 gap-2 mb-3">
+          {ASK_PERMISSIONS.map((perm) => {
+            const active = askPermission === perm;
+            return (
+              <TouchableOpacity
+                key={perm}
+                disabled={!askSettingsReady || savingAskSettings}
+                onPress={() => void changeAskSettings({ askPermission: perm })}
+                className={`px-3 py-2 rounded-xl border ${active ? 'bg-rose-500/20 border-rose-500' : 'bg-card border-border'}`}
+              >
+                <Text className={`text-xs font-semibold ${active ? 'text-rose-400' : 'text-foreground'}`}>
+                  {t(`Settings.askPerm_${perm}`)}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+        <View className="px-4 mb-4">
+          <Text className="text-muted-foreground text-xs mb-1.5">{t("Settings.askPromptLabel")}</Text>
+          <View className="flex-row items-center gap-2">
+            <TextInput
+              value={askPromptDraft}
+              onChangeText={setAskPromptDraft}
+              placeholder={t("Settings.askPromptPlaceholder")}
+              placeholderTextColor="#71717a"
+              maxLength={200}
+              editable={askSettingsReady && !savingAskSettings}
+              className="flex-1 bg-card border border-border rounded-xl px-3 py-2.5 text-foreground text-sm"
+            />
+            <TouchableOpacity
+              disabled={!askSettingsReady || savingAskSettings}
+              onPress={() => void changeAskSettings({ askPrompt: askPromptDraft }, true)}
+              className="bg-purple-600 px-4 py-2.5 rounded-xl"
+            >
+              <Text className="text-white text-xs font-bold">{t("保存")}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
 
         {/* Location visibility */}
         <Text className="text-foreground p-4 font-bold">{t("Settings.locationVisibility")}</Text>

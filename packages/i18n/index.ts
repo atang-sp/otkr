@@ -41,6 +41,10 @@ const errorAliases: Record<string, string> = {
   'Please select a valid JPG, PNG, or WebP image.': 'Validation.imageFormat',
   'Invalid login credentials': 'Validation.credentials',
   'Email not confirmed': 'Validation.emailUnconfirmed',
+  'Too many questions to this user recently. Please wait.': 'Validation.askRatePair',
+  'Hourly question limit reached. Please try again later.': 'Validation.askRateHourly',
+  'Invalid question permission.': 'Validation.askPermission',
+  'Ask prompt cannot exceed 200 characters.': 'Validation.askPromptLength',
 };
 /** Display known interface errors; never echo an arbitrary backend response. */
 export function translateError(locale: Locale, error: unknown) {

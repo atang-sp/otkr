@@ -1,15 +1,17 @@
 import { useLanguage } from './Language';
-import { View, Text, ActivityIndicator, Image, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ActivityIndicator, Image, TouchableOpacity, Alert, ScrollView } from 'react-native';
 import { useState, useCallback, useRef, useEffect } from 'react';
 import { supabase } from '../utils/supabase';
 import PostItem from './PostItem';
-import { loadPostPage, loadProfileActivityPage, loadBookmarkPage, getOrCreateConversation, blockUser, getProfileByUsername, getFollowStatus, getFollowCounts, getUserBottlesWithTemplates, toggleFollow as apiToggleFollow, type TimelineCursor } from '@otkr/api';
+import { loadPostPage, loadProfileActivityPage, loadProfileQaPosts, loadBookmarkPage, getOrCreateConversation, blockUser, getProfileByUsername, getFollowStatus, getFollowCounts, getUserBottlesWithTemplates, toggleFollow as apiToggleFollow, type TimelineCursor } from '@otkr/api';
 import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from './BottlePoster';
+import BottleComparisonModal from './BottleComparisonModal';
 import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
 import * as LucideIcons from 'lucide-react-native';
 import { PostList } from './PostList';
 import { useRouter, Link, useFocusEffect } from 'expo-router';
+import { useAccountNavigation } from './AccountNavigation';
 
 type UserBottle = Database['public']['Tables']['user_bottles']['Row'];
 type ProfileBottle = UserBottle & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] | null };
@@ -19,12 +21,14 @@ export default function ProfileView(props: ProfileProps) {
 }
 function ProfileContent({ username, currentUserId }: ProfileProps) {
   const { t, errorText } = useLanguage();
+  const { unread } = useAccountNavigation();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [viewerBottles, setViewerBottles] = useState<UserBottle[]>([]);
   const [bottles, setBottles] = useState<ProfileBottle[]>([]);
   const [posts, setPosts] = useState<PostWithAuthor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'posts' | 'reposts' | 'likes' | 'bottles' | 'bookmarks'>('posts');
+  const [activeTab, setActiveTab] = useState<'posts' | 'qa' | 'reposts' | 'likes' | 'bottles' | 'bookmarks'>('posts');
+  const [compareItem, setCompareItem] = useState<ProfileBottle | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
   const isCurrentUser = profile?.id === currentUserId;
   const [operationError, setOperationError] = useState('');
@@ -53,6 +57,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
     }
     const options = {viewerId:currentUserId || '',before:older ? cursor.current || undefined : undefined};
     const page = activeTab === 'bookmarks' ? await loadBookmarkPage(supabase,{...options})
+      : activeTab === 'qa' ? await loadProfileQaPosts(supabase,{...options,profileId})
       : activeTab === 'posts' ? await loadPostPage(supabase,{...options,authorId:profileId})
       : await loadProfileActivityPage(supabase,{...options,kind:activeTab as 'likes' | 'reposts',profileId});
     if (request !== requestId.current) return;
@@ -78,7 +83,11 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
             ]).then(([b, m]) => ({ kind: 'bottles' as const, bottles: b, mine: m }))
           : (activeTab === 'posts'
               ? loadPostPage(supabase, { ...tabOptions, authorId: next.id })
-              : loadProfileActivityPage(supabase, { ...tabOptions, kind: activeTab as 'likes' | 'reposts', profileId: next.id })
+              : activeTab === 'qa'
+                ? loadProfileQaPosts(supabase, { ...tabOptions, profileId: next.id })
+                : activeTab === 'bookmarks'
+                  ? loadBookmarkPage(supabase, { ...tabOptions })
+                  : loadProfileActivityPage(supabase, { ...tabOptions, kind: activeTab as 'likes' | 'reposts', profileId: next.id })
             ).then(page => ({ kind: 'posts' as const, page })),
       ]);
       if (request !== requestId.current) return;
@@ -264,21 +273,35 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
 
             {!!profile.bio && <Text className="text-base text-muted-foreground mb-4">{profile.bio}</Text>}
 
+            {isCurrentUser && unread.pendingAsks > 0 && (
+              <TouchableOpacity
+                onPress={() => router.push('/asks/inbox')}
+                accessibilityRole="button"
+                className="mb-4 px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-500/30 flex-row items-center justify-between"
+              >
+                <View className="flex-row items-center flex-1 mr-2">
+                  <LucideIcons.Mail size={16} color="#fb7185" />
+                  <Text className="text-rose-300 text-sm font-medium ml-2">
+                    {t('Asks.pendingBanner', { count: unread.pendingAsks })}
+                  </Text>
+                </View>
+                <LucideIcons.ChevronRight size={16} color="#fb7185" />
+              </TouchableOpacity>
+            )}
 
-                        <View className="flex-row border-b border-border">
-              {([...(['posts', 'reposts', 'likes', 'bottles'] as const), ...(isCurrentUser ? ['bookmarks' as const] : [])]).map(tab => (
-
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} className="border-b border-border" contentContainerStyle={{ minWidth: '100%' }}>
+              {([...(['posts', 'qa', 'reposts', 'likes', 'bottles'] as const), ...(isCurrentUser ? ['bookmarks' as const] : [])]).map(tab => (
                 <TouchableOpacity
                   key={tab}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: activeTab === tab }}
-                  className={`flex-1 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
+                  className={`flex-1 min-w-[68px] px-3 py-3 items-center border-b-2 ${activeTab === tab ? 'border-white' : 'border-transparent'}`}
                   onPress={() => setActiveTab(tab)}
                 >
-                  <Text numberOfLines={1} className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{({ posts: t("动态"), reposts: t("转发"), likes: t("喜欢"), bottles: t("喜好瓶子"), bookmarks: t("Post.bookmark") })[tab]}</Text>
+                  <Text numberOfLines={1} className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>{({ posts: t("动态"), qa: t("Profile.qaTab"), reposts: t("转发"), likes: t("喜欢"), bottles: t("喜好瓶子"), bookmarks: t("Post.bookmark") })[tab]}</Text>
                 </TouchableOpacity>
               ))}
-            </View>
+            </ScrollView>
           </View>
         }
 
@@ -290,11 +313,37 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
             const title = localize ? bottleText(t, template.title) : template.title;
             return (
               <View className="p-4 border-b border-border bg-background">
-                <Text className="text-xl font-bold text-foreground mb-2">{title}</Text>
+                <View className="flex-row items-center justify-between mb-2">
+                  <Text className="text-xl font-bold text-foreground flex-1 mr-2">{title}</Text>
+                  {item.is_pinned && (
+                    <View className="flex-row items-center bg-purple-600/25 border border-purple-500/40 px-2.5 py-1 rounded-full">
+                      <LucideIcons.Pin size={12} color="#c084fc" />
+                      <Text className="text-purple-300 text-xs ml-1 font-medium">{t('Bottle.pinned')}</Text>
+                    </View>
+                  )}
+                </View>
                 {!!template.description && <Text className="text-muted-foreground mb-4">{localize ? bottleText(t, template.description) : template.description}</Text>}
 
-                <BottlePoster title={title} localizeLabels={localize} username={username} viewerAnswers={!isCurrentUser ? bottleAnswers(viewerBottles.find(bottle => bottle.template_id === item.template_id)?.answers, template.schema) : undefined} sections={bottleSections(template.schema)}
+                <BottlePoster title={title} templateId={template.id} localizeLabels={localize} username={username} viewerAnswers={!isCurrentUser ? bottleAnswers(viewerBottles.find(bottle => bottle.template_id === item.template_id)?.answers, template.schema) : undefined} sections={bottleSections(template.schema)}
                   answers={bottleAnswers(item.answers, template.schema)} color={item.color_hex || '#9370DB'} />
+                {!isCurrentUser && !template.archived_at && (
+                  <View className="flex-row gap-2 mt-3">
+                    <TouchableOpacity
+                      onPress={() => setCompareItem(item)}
+                      accessibilityRole="button"
+                      className="flex-1 py-3 rounded-xl bg-card border border-border items-center"
+                    >
+                      <Text className="text-foreground font-bold text-sm">{t('Bottle.compareAction')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => router.push(`/bottles/${template.id}`)}
+                      accessibilityRole="button"
+                      className="flex-1 py-3 rounded-xl bg-purple-600/20 border border-purple-500/30 items-center"
+                    >
+                      <Text className="text-purple-300 font-bold text-sm">{t('Bottle.tryAndCompare')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             );
           }
@@ -312,7 +361,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
         ListFooterComponent={hasMore ? <TouchableOpacity disabled={loadingMore} onPress={()=>void loadOlder()} accessibilityRole="button" className="p-4 items-center"><Text className="text-rose-400">{loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
         ListEmptyComponent={
           <View className="py-10 items-center">
-            <Text className="text-muted-foreground">{t("Mobile.emptyTab", { tab: t(({ posts: "Profile.postsTab", reposts: "Profile.repostsTab", likes: "Profile.likesTab", bottles: "SP Preference Bottles", bookmarks: "Post.bookmark" })[activeTab]) })}</Text>
+            <Text className="text-muted-foreground">{t("Mobile.emptyTab", { tab: t(({ posts: "Profile.postsTab", qa: "Profile.qaTab", reposts: "Profile.repostsTab", likes: "Profile.likesTab", bottles: "SP Preference Bottles", bookmarks: "Post.bookmark" })[activeTab]) })}</Text>
             {activeTab === 'bottles' && isCurrentUser && (
               <TouchableOpacity
                 accessibilityRole="button"
@@ -325,6 +374,29 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
           </View>
         }
       />
+      {compareItem?.bottle_templates && (
+        <BottleComparisonModal
+          visible={!!compareItem}
+          onClose={() => setCompareItem(null)}
+          title={shouldLocalizeBottleTemplate(compareItem.bottle_templates) ? bottleText(t, compareItem.bottle_templates.title) : compareItem.bottle_templates.title}
+          targetUsername={username}
+          ownerAnswers={bottleAnswers(compareItem.answers, compareItem.bottle_templates.schema)}
+          viewerAnswers={bottleAnswers(viewerBottles.find(b => b.template_id === compareItem.template_id)?.answers, compareItem.bottle_templates.schema)}
+          color={compareItem.color_hex || '#9370DB'}
+          localizeLabels={shouldLocalizeBottleTemplate(compareItem.bottle_templates)}
+          onFillOrCompare={() => {
+            const tid = compareItem.bottle_templates!.id;
+            setCompareItem(null);
+            router.push(`/bottles/${tid}`);
+          }}
+          onAskAboutBottle={() => {
+            const tmpl = compareItem.bottle_templates!;
+            const resolvedTitle = shouldLocalizeBottleTemplate(tmpl) ? bottleText(t, tmpl.title) : tmpl.title;
+            setCompareItem(null);
+            router.push({ pathname: '/profile/[username]/ask', params: { username, context: resolvedTitle } });
+          }}
+        />
+      )}
     </View>
   );
 }

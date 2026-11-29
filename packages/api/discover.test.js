@@ -1,5 +1,15 @@
 import { expect, test } from 'bun:test';
-import { discoverProfiles, formatDistanceLabel, haversineKm } from './discover';
+import {
+  discoverProfiles,
+  formatDistanceLabel,
+  getDiscoverFilterOptions,
+  haversineKm,
+  skipDiscoverTarget,
+  unskipDiscoverTarget,
+  clearDiscoverSkips,
+  touchLastActive,
+  allocateShowcaseInvite,
+} from './discover';
 
 function makeRow(id, overrides = {}) {
   return {
@@ -160,4 +170,139 @@ test('discoverProfiles tracks real and showcase pagination offsets independently
   expect(page2.hasMore).toBe(false);
   expect(page2.nextOffset).toBe(3);
   expect(page2.nextShowcaseOffset).toBe(3);
+});
+
+test('discoverProfiles prioritizes pinned bottles, filters >=100km visibility, forwards excludeIds and activity_band', async () => {
+  const calls = [];
+  const templateA = { id: 'tpl-a', creator_id: null, title: 'bottle_title', schema: [{ section_name: 'Tools', labels: ['Hand', 'Paddle'] }] };
+  const templateB = { id: 'tpl-b', creator_id: 'c1', title: 'Custom', schema: [{ section_name: 'Roles', labels: ['Strict', 'Gentle'] }] };
+  const client = {
+    async rpc(name, args) {
+      calls.push([name, args]);
+      if (name === 'discover_nearby') {
+        return {
+          data: [
+            makeRow('u1', { distance_m: 100000, activity_band: 'today' }),
+          ],
+          error: null,
+        };
+      }
+      return { data: [], error: null };
+    },
+    from() {
+      return {
+        select() {
+          return {
+            async eq() {
+              return {
+                data: [
+                  { user_id: 'viewer', template_id: 'tpl-a', answers: { Hand: 90, Paddle: 90 }, bottle_templates: templateA },
+                  { user_id: 'viewer', template_id: 'tpl-b', answers: { Strict: 90, Gentle: 20 }, bottle_templates: templateB },
+                ],
+                error: null,
+              };
+            },
+            async in() {
+              return {
+                data: [
+                  { user_id: 'u1', template_id: 'tpl-a', is_pinned: false, answers: { Hand: 90, Paddle: 90 }, bottle_templates: templateA },
+                  { user_id: 'u1', template_id: 'tpl-b', is_pinned: true, answers: { Strict: 90, Gentle: 90 }, bottle_templates: templateB },
+                ],
+                error: null,
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const result = await discoverProfiles(
+    client,
+    'viewer',
+    { latitude: 31.2, longitude: 121.4, radiusKm: 10, includeCityOnly: true },
+    { excludeRealIds: ['seen-1'], excludeShowcaseIds: ['seen-sc-1'] },
+  );
+
+  expect(calls[0][1].p_include_city_only).toBe(true);
+  expect(calls[0][1].p_exclude_ids).toEqual(['seen-1']);
+  expect(calls[1][1].p_exclude_ids).toEqual(['seen-sc-1']);
+  expect(result.profiles[0].location_visibility).toBeNull();
+  expect(result.profiles[0].activity_band).toBe('today');
+  expect(result.profiles[0].compatibility).toEqual({ percentage: 50, overlap: ['Strict'], localizeLabels: false });
+});
+
+test('skip, clear, touchLastActive, and allocateShowcaseInvite invoke RPCs cleanly', async () => {
+  const rpcCalls = [];
+  const client = {
+    async rpc(name, args) {
+      rpcCalls.push([name, args]);
+      if (name === 'allocate_showcase_invite') {
+        return { data: { code: 'ABCD1234', status: 'created_and_allocated' }, error: null };
+      }
+      return { data: null, error: null };
+    },
+  };
+
+  await skipDiscoverTarget(client, 'profile', 'p-1');
+  await clearDiscoverSkips(client);
+  await touchLastActive(client);
+  const alloc = await allocateShowcaseInvite(client, 'sc-1');
+
+  expect(rpcCalls).toEqual([
+    ['skip_discover_target', { p_target_type: 'profile', p_target_id: 'p-1' }],
+    ['clear_discover_skips', undefined],
+    ['touch_last_active', undefined],
+    ['allocate_showcase_invite', { p_showcase_id: 'sc-1' }],
+  ]);
+  expect(alloc).toEqual({ code: 'ABCD1234', status: 'created_and_allocated' });
+});
+
+test('discoverProfiles forwards kink, applies minCompatibility threshold, and unskipDiscoverTarget/filterOptions call RPCs', async () => {
+  const rpcCalls = [];
+  const templateA = { id: 'tpl-a', creator_id: null, title: 'bottle_title', schema: [{ section_name: 'Tools', labels: ['Hand', 'Paddle'] }] };
+  const client = {
+    async rpc(name, args) {
+      rpcCalls.push([name, args]);
+      if (name === 'discover_nearby') {
+        return { data: [makeRow('high'), makeRow('low')], error: null };
+      }
+      if (name === 'get_discover_filter_options') {
+        return { data: { regions: ['Shanghai'], roles: ['Switch'], kinks: ['Bondage'] }, error: null };
+      }
+      return { data: null, error: null };
+    },
+    from() {
+      return {
+        select() {
+          return {
+            async eq() {
+              return { data: [{ user_id: 'viewer', template_id: 'tpl-a', answers: { Hand: 90, Paddle: 10 }, bottle_templates: templateA }], error: null };
+            },
+            async in() {
+              return {
+                data: [
+                  { user_id: 'high', template_id: 'tpl-a', answers: { Hand: 90, Paddle: 10 }, bottle_templates: templateA },
+                  { user_id: 'low', template_id: 'tpl-a', answers: { Hand: 90, Paddle: 90 }, bottle_templates: templateA },
+                ],
+                error: null,
+              };
+            },
+          };
+        },
+      };
+    },
+  };
+
+  const result = await discoverProfiles(client, 'viewer', { kink: 'Bondage', minCompatibility: 75 });
+  expect(rpcCalls[0][0]).toBe('discover_nearby');
+  expect(rpcCalls[0][1].p_kink).toBe('Bondage');
+  expect(rpcCalls.some(([n]) => n === 'discover_nearby_showcase')).toBe(false);
+  expect(result.profiles.map(p => p.id)).toEqual(['high']);
+
+  const options = await getDiscoverFilterOptions(client);
+  expect(options).toEqual({ regions: ['Shanghai'], roles: ['Switch'], kinks: ['Bondage'] });
+
+  await unskipDiscoverTarget(client, 'showcase', 'sc-9');
+  expect(rpcCalls.at(-1)).toEqual(['unskip_discover_target', { p_target_type: 'showcase', p_target_id: 'sc-9' }]);
 });

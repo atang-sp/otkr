@@ -1,4 +1,4 @@
-export { bottleSections, bottleLevel, bottleAnswers, bottleCompatibility, type BottleSection } from '@otkr/api';
+export { bottleSections, bottleLevel, bottleAnswers, bottleCompatibility, bottleMatchDetails, type BottleSection, type BottleMatchDetails, type BottleMatchItem } from '@otkr/api';
 
 /** Translate a bottle template title, description, section, or label with `Bottle.` prefix fallback. */
 export function bottleText(t: (key: string, values?: Record<string, string | number>) => string, key: string): string {

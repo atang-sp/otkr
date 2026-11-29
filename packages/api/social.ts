@@ -100,11 +100,11 @@ export async function loadBookmarkPage(client: Client, options: { viewerId: stri
   const rows = (data || []).slice(0, size);
   if (!rows.length) return { posts: [] as import('@otkr/types').PostWithAuthor[], hasMore: false, cursor: null };
   const ids = rows.map(r => r.post_id);
+  const { POST_WITH_AUTHOR_SELECT, presentPosts } = await import('./presentation');
   const { data: postData, error: postError } = await client.from('posts')
-    .select('*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
+    .select(POST_WITH_AUTHOR_SELECT)
     .in('id', ids);
   if (postError) throw new BusinessError('database', 'Could not load bookmarks.');
-  const { presentPosts } = await import('./presentation');
   const posts = await presentPosts(client, postData || [], options.viewerId);
   const orderMap = new Map(ids.map((id, i) => [id, i]));
   posts.sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));

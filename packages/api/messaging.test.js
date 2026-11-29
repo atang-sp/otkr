@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { markMessagesRead, markNotificationsRead, mergeMessages, notificationTarget, loadMessagePage, catchUpMessages, notificationTextKey, getOrCreateConversation } from './messaging';
+import { markMessagesRead, markNotificationsRead, mergeMessages, notificationTarget, loadMessagePage, catchUpMessages, notificationTextKey, getOrCreateConversation, unreadCounts } from './messaging';
 import { removeComment } from './social';
 
 test('realtime duplicates, send response and reconnect backlog collapse by ID', () => {
@@ -87,4 +87,20 @@ test('new conversations sort participants and recover a concurrent unique-key ra
   await expect(getOrCreateConversation(client,'z-user')).rejects.toThrow('another user');
   const denied={...client,from:()=>{const query={select:()=>query,eq:()=>query,maybeSingle:async()=>({error:{code:'offline'}})};return query;}};
   await expect(getOrCreateConversation(denied,'a-user')).rejects.toThrow('load the conversation');
+});
+
+test('unreadCounts includes notifications, messages, and pending asks', async () => {
+  const counts = { notifications: 3, messages: 5, asks: 2 };
+  const client = {
+    from(table) {
+      const query = {
+        select() { return query; },
+        eq() { return query; },
+        neq() { return query; },
+        then(resolve) { resolve({ count: counts[table], error: null }); },
+      };
+      return query;
+    },
+  };
+  expect(await unreadCounts(client, 'u-1')).toEqual({ notifications: 3, messages: 5, pendingAsks: 2 });
 });

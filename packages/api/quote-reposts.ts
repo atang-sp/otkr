@@ -1,12 +1,12 @@
 import type { Client } from './profile';
 import { BusinessError } from './rules';
-import { presentPosts } from './presentation';
+import { POST_WITH_AUTHOR_SELECT, presentPosts } from './presentation';
 import type { PostWithAuthor } from '@otkr/types';
 
 export async function loadQuoteReposts(client: Client, postId: string, viewerId: string, options: { before?: { id: string; created_at: string } | null; size?: number } = {}) {
   const size = options.size ?? 30;
   let query = client.from('posts')
-    .select('*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
+    .select(POST_WITH_AUTHOR_SELECT)
     .contains('trail_ids', [postId])
     .order('created_at', { ascending: false }).order('id', { ascending: false })
     .limit(size + 1);

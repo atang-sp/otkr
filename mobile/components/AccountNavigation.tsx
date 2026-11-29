@@ -41,8 +41,8 @@ type Profile = Pick<
 const AccountContext = createContext<{
   session: Session | null;
   profile: Profile | null;
-  unread: { notifications: number; messages: number };
-}>({ session: null, profile: null, unread: { notifications: 0, messages: 0 } });
+  unread: { notifications: number; messages: number; pendingAsks: number };
+}>({ session: null, profile: null, unread: { notifications: 0, messages: 0, pendingAsks: 0 } });
 
 export function AccountNavigationProvider({
   session,
@@ -52,7 +52,7 @@ export function AccountNavigationProvider({
   children: ReactNode;
 }) {
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [unread, setUnread] = useState({ userId: '', notifications: 0, messages: 0 });
+  const [unread, setUnread] = useState({ userId: '', notifications: 0, messages: 0, pendingAsks: 0 });
   const pathname = usePathname();
   const userId = session?.user.id;
   useEffect(() => {
@@ -63,7 +63,11 @@ export function AccountNavigationProvider({
       catch { /* Keep known counts and retry on focus/reconnect. */ }
     };
     void refresh();
-    const channel = supabase.channel(`account-unread:${userId}`).on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refresh(); }).on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, () => { void refresh(); }).subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
+    const channel = supabase.channel(`account-unread:${userId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refresh(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, () => { void refresh(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'asks', filter: `recipient_id=eq.${userId}` }, () => { void refresh(); })
+      .subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
     const listener = AppState.addEventListener('change', status => { if (status === 'active') void refresh(); });
     return () => { active = false; listener.remove(); void supabase.removeChannel(channel); };
   }, [userId, pathname]);
@@ -84,7 +88,7 @@ export function AccountNavigationProvider({
   }, [userId, pathname]);
   return (
     <AccountContext.Provider
-      value={{ session, profile: profile?.id === userId ? profile : null, unread: unread.userId === userId ? unread : { notifications: 0, messages: 0 } }}
+      value={{ session, profile: profile?.id === userId ? profile : null, unread: unread.userId === userId ? unread : { notifications: 0, messages: 0, pendingAsks: 0 } }}
     >
       {children}
     </AccountContext.Provider>
@@ -159,7 +163,7 @@ export function AppHeader({
   const isTabRoot = ["/", "/bottles", "/discover", "/notifications", "/messages"].includes(
     pathname,
   );
-  const hasUnread = unread.notifications + unread.messages > 0;
+  const hasUnread = unread.notifications + unread.messages + unread.pendingAsks > 0;
   const buttonStyle = {
     width: 48,
     height: 48,
@@ -376,7 +380,7 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
               marginLeft: 20,
             }}
           >
-            {t(label)}{path === "/notifications" && unread.notifications > 0 ? ` (${unread.notifications})` : path === "/messages" && unread.messages > 0 ? ` (${unread.messages})` : ''}
+            {t(label)}{path === "/notifications" && unread.notifications > 0 ? ` (${unread.notifications})` : path === "/messages" && unread.messages > 0 ? ` (${unread.messages})` : path === "/asks/inbox" && unread.pendingAsks > 0 ? ` (${unread.pendingAsks})` : ''}
           </Text>
         </TouchableOpacity>
       ))}

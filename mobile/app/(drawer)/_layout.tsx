@@ -31,6 +31,7 @@ export default function AppStackLayout() {
         <Stack.Screen name="messages/[id]" />
         <Stack.Screen name="reblog/[id]" options={{ title: t("转发动态") }} />
         <Stack.Screen name="bottles/templates" />
+        <Stack.Screen name="bottles/template/[id]" options={{ title: t("Bottle.respondentsTab") }} />
         <Stack.Screen name="bottles/template-editor" options={{ title: t("自定义模板") }} />
         <Stack.Screen name="bottles/[id]" options={{ title: t("SP 喜好瓶子") }} />
         <Stack.Screen name="asks/inbox" />

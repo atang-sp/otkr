@@ -254,6 +254,30 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       )}
 
 
+      {item.answered_asks && item.answered_asks.length > 0 && (
+        <View className="mt-1 space-y-2 mb-3">
+          {item.answered_asks.map((ask) => (
+            <View key={ask.id} className="bg-card border border-border rounded-xl p-3">
+              <View className="flex-row items-center mb-1 flex-wrap">
+                {!ask.is_anonymous && ask.asker_username ? (
+                  <Link href={`/profile/${ask.asker_username}`} asChild>
+                    <TouchableOpacity>
+                      <Text className="text-xs font-bold text-rose-400">@{ask.asker_username}</Text>
+                    </TouchableOpacity>
+                  </Link>
+                ) : (
+                  <Text className="text-xs font-bold text-foreground">
+                    {ask.is_anonymous ? t("Anonymous") : t("User")}
+                  </Text>
+                )}
+                <Text className="text-xs text-muted-foreground ml-1">{t("asked:")}</Text>
+              </View>
+              <Text className="text-sm text-foreground/90">{ask.content}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+
       {!!item.title && <Text className="text-lg font-bold text-foreground mb-2">{item.title}</Text>}
       {!!item.caption && (isDetail ? <MarkdownContent content={item.caption} /> : <Text numberOfLines={6} className="text-base text-muted-foreground mb-3">{item.caption}</Text>)}
 
@@ -273,22 +297,6 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
         <View className="flex-row flex-wrap gap-1 mb-2">
           {item.tags.map((tag: string) => (
             <TouchableOpacity key={tag} onPress={() => router.push(`/tag/${encodeURIComponent(tag)}`)} accessibilityRole="button"><Text className="text-sm text-rose-400">#{tag}</Text></TouchableOpacity>
-          ))}
-        </View>
-      )}
-
-      {item.answered_asks && item.answered_asks.length > 0 && (
-        <View className="mt-1 space-y-2 mb-3">
-          {item.answered_asks.map((ask: any) => (
-            <View key={ask.id} className="bg-card border border-border rounded-xl p-3">
-              <View className="flex-row items-center mb-1">
-                <Text className="text-xs font-bold text-foreground">
-                  {ask.is_anonymous ? t("Anonymous") : t("User")}
-                </Text>
-                <Text className="text-xs text-muted-foreground ml-1">{t("asked:")}</Text>
-              </View>
-              <Text className="text-sm text-muted-foreground">{ask.content}</Text>
-            </View>
           ))}
         </View>
       )}
@@ -313,13 +321,24 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
         const localizeLabels = shouldLocalizeBottleTemplate(tmpl);
         const match = item.viewer_bottle_answers ? bottleCompatibility(answers, item.viewer_bottle_answers) : null;
         return (
-          <TouchableOpacity activeOpacity={0.8} onPress={() => router.push(`/profile/${username}`)} className="bg-card border border-border rounded-2xl p-4 mt-2 mb-3">
-            <Text className="text-foreground text-lg font-bold mb-2">{localizeLabels ? bottleText(t, tmpl.title) : tmpl.title}</Text>
-            {match && match.percentage !== null && (
-              <Text className="text-rose-400 mb-3">{t("Bottle.match", { percentage: match.percentage })} {match.overlap.length > 0 && <Text>{t("Parity.overlap", { labels: match.overlap.map(label => localizeLabels ? bottleText(t, label) : label).join(", ") })}</Text>}</Text>
+          <View className="bg-card border border-border rounded-2xl p-4 mt-2 mb-3">
+            <TouchableOpacity activeOpacity={0.8} onPress={() => router.push(`/profile/${username}`)}>
+              <Text className="text-foreground text-lg font-bold mb-2">{localizeLabels ? bottleText(t, tmpl.title) : tmpl.title}</Text>
+              {match && match.percentage !== null && (
+                <Text className="text-rose-400 mb-3">{t("Bottle.match", { percentage: match.percentage })} {match.overlap.length > 0 && <Text>{t("Parity.overlap", { labels: match.overlap.map(label => localizeLabels ? bottleText(t, label) : label).join(", ") })}</Text>}</Text>
+              )}
+              <PreferenceBottleGrid sections={sections} answers={answers} color={eb.color_hex || '#9370DB'} localizeLabels={localizeLabels} />
+            </TouchableOpacity>
+            {!tmpl.archived_at && (
+              <TouchableOpacity
+                onPress={() => router.push(`/bottles/${tmpl.id}`)}
+                accessibilityRole="button"
+                className="mt-2 pt-3 border-t border-border/60 items-center"
+              >
+                <Text className="text-purple-400 font-bold text-sm">{t("Bottle.tryTemplate")}</Text>
+              </TouchableOpacity>
             )}
-            <PreferenceBottleGrid sections={sections} answers={answers} color={eb.color_hex || '#9370DB'} localizeLabels={localizeLabels} />
-          </TouchableOpacity>
+          </View>
         );
       })()}
 

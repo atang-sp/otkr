@@ -1,5 +1,6 @@
 import type { Client } from './profile';
-import { BusinessError } from './rules';
+import { getViewerPremium } from './profile';
+import { BusinessError, normalizeVisibility, validateTags, type Visibility } from './rules';
 import { bottleSections, preserveHistoricalAnswers } from './preference-bottles';
 import { normalizeBottleInput, validateTemplate, validateTemplateMetadata } from './bottle-validation';
 export async function getBottleTemplate(client: Client, id: string) {
@@ -34,7 +35,7 @@ export async function saveBottleTemplate(client: Client, body: unknown, id?: str
   return data;
 }
 export async function getUserBottlesWithTemplates(client: Client, userId: string) {
-  const { data, error } = await client.from('user_bottles').select('*, bottle_templates(*)').eq('user_id', userId).order('updated_at', { ascending: false });
+  const { data, error } = await client.from('user_bottles').select('*, bottle_templates(*)').eq('user_id', userId).order('is_pinned', { ascending: false }).order('updated_at', { ascending: false });
   if (error) throw new BusinessError('database', 'Could not load preference bottles.');
   return data || [];
 }
@@ -45,9 +46,47 @@ export async function getSavedBottle(client: Client, userId: string, templateId:
   return data;
 }
 
+export type BottleTemplateRow = import('@otkr/types').Database['public']['Tables']['bottle_templates']['Row'];
+export interface BottleTemplateCatalogItem extends BottleTemplateRow {
+  creator: { username: string; avatar_url: string | null } | null;
+}
+
 export async function getAllBottleTemplates(client: Client) {
   const { data, error } = await client.from('bottle_templates').select('*').order('created_at', { ascending: false });
   if (error) throw new BusinessError('database', 'Could not load templates.');
+  return data || [];
+}
+
+export async function getBottleTemplateCatalog(client: Client): Promise<BottleTemplateCatalogItem[]> {
+  const { data, error } = await client
+    .from('bottle_templates')
+    .select('*, creator:profiles!bottle_templates_creator_id_fkey(username, avatar_url)')
+    .is('archived_at', null)
+    .order('usage_count', { ascending: false })
+    .order('created_at', { ascending: false });
+  if (error) throw new BusinessError('database', 'Could not load templates.');
+  return (data || []).map((row) => {
+    const raw = row as BottleTemplateRow & {
+      creator?: { username: string; avatar_url: string | null } | Array<{ username: string; avatar_url: string | null }> | null;
+    };
+    const creator = Array.isArray(raw.creator) ? raw.creator[0] ?? null : raw.creator ?? null;
+    return { ...raw, creator };
+  });
+}
+
+export async function getTemplateRespondents(
+  client: Client,
+  templateId: string,
+  options?: { limit?: number; offset?: number },
+) {
+  const limit = Math.max(1, Math.min(50, Math.floor(options?.limit ?? 20)));
+  const offset = Math.max(0, Math.floor(options?.offset ?? 0));
+  const { data, error } = await client.rpc('get_template_respondents', {
+    p_template_id: templateId,
+    p_limit: limit,
+    p_offset: offset,
+  });
+  if (error) throw new BusinessError('database', 'Could not load template respondents.');
   return data || [];
 }
 
@@ -57,24 +96,56 @@ export async function getUserTemplates(client: Client, userId: string) {
   return data || [];
 }
 
-export async function shareBottleToFeed(client: Client, userId: string, userBottleId: string, caption?: string) {
+export interface ShareBottleOptions {
+  caption?: string | null;
+  visibility?: Visibility;
+  isNsfw?: boolean;
+  tags?: string | readonly string[];
+}
+
+export async function shareBottleToFeed(
+  client: Client,
+  userId: string,
+  userBottleId: string,
+  options?: string | ShareBottleOptions,
+) {
+  const opts: ShareBottleOptions = typeof options === 'string' ? { caption: options } : (options ?? {});
   const { data: bottle, error: bottleError } = await client.from('user_bottles').select('*, bottle_templates(*)').eq('id', userBottleId).eq('user_id', userId).single();
   if (bottleError || !bottle) throw new BusinessError('not_found', 'Bottle not found or does not belong to you.');
   const { data: existing } = await client.from('posts').select('id').eq('user_bottle_id', userBottleId).maybeSingle();
   if (existing) throw new BusinessError('conflict', 'This bottle has already been shared.');
+
+  const caption = opts.caption?.trim() || null;
+  if (caption) {
+    const isPremium = await getViewerPremium(client, userId);
+    const limit = isPremium ? 50000 : 10000;
+    if (caption.length > limit) throw new BusinessError('validation', `Content cannot exceed ${limit} characters.`);
+  }
+  const tags = opts.tags ? validateTags(opts.tags) : [];
+  const visibility = normalizeVisibility(opts.visibility);
+
   const { data: post, error: postError } = await client.from('posts').insert({
     author_id: userId,
-    caption: caption?.trim() || null,
+    caption,
+    visibility,
+    is_nsfw: opts.isNsfw === true,
+    tags,
     user_bottle_id: userBottleId,
   }).select('*').single();
+  if (postError?.code === '23505') throw new BusinessError('conflict', 'This bottle has already been shared.');
   if (postError || !post) throw new BusinessError('database', 'Could not share bottle. Please retry.');
   return post;
 }
 
-export async function getBottleShareStatus(client: Client, userBottleIds: string[]) {
-  if (!userBottleIds.length) return new Set<string>();
-  const { data } = await client.from('posts').select('user_bottle_id').in('user_bottle_id', userBottleIds).not('user_bottle_id', 'is', null);
-  return new Set((data || []).map(row => row.user_bottle_id!));
+export async function getBottleShareStatus(client: Client, userBottleIds: string[]): Promise<Map<string, string>> {
+  if (!userBottleIds.length) return new Map();
+  const { data } = await client.from('posts').select('id, user_bottle_id').in('user_bottle_id', userBottleIds).not('user_bottle_id', 'is', null);
+  return new Map((data || []).filter(row => row.user_bottle_id).map(row => [row.user_bottle_id!, row.id]));
+}
+
+export async function pinUserBottle(client: Client, bottleId: string | null): Promise<void> {
+  const { error } = await client.rpc('pin_user_bottle', { p_bottle_id: bottleId });
+  if (error) throw new BusinessError('database', 'Could not update pinned preference bottle.');
 }
 
 export async function archiveBottleTemplate(client: Client, id: string) {

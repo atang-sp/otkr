@@ -2,7 +2,7 @@ import type { Client } from './profile';
 import { BusinessError } from './rules';
 import type { Database } from '@otkr/types';
 
-type ReportTargetType = 'post' | 'user' | 'comment';
+export type ReportTargetType = 'post' | 'user' | 'comment' | 'ask' | 'bottle_template';
 type ReportRow = Database['public']['Tables']['reports']['Row'];
 
 export async function submitReport(client: Client, targetType: ReportTargetType, targetId: string, reason: string, details?: string) {

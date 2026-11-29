@@ -19,8 +19,12 @@ export async function publishPost(client: Client, form: FormData) {
   const { user, profile } = await identity(client);
   const file = formImage(form, 'image');
   const parentId = String(form.get('parent_post_id') || '');
-  if (parentId && (file || form.get('ask_ids'))) throw new BusinessError('validation', 'A reblog cannot also upload an image or answer questions.');
-  const input = validatePostInput({ title: form.get('title'), caption: form.get('caption'), tags: String(form.get('tags') || ''), visibility: form.get('visibility'), is_nsfw: form.get('is_nsfw') }, { hasImage: !!file || !!parentId, isPremium: profile.is_premium });
+  const userBottleId = String(form.get('user_bottle_id') || '').trim() || null;
+  if (parentId && (file || form.get('ask_ids') || userBottleId)) throw new BusinessError('validation', 'A reblog cannot also upload an image, attach a bottle, or answer questions.');
+  if (userBottleId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userBottleId)) {
+    throw new BusinessError('validation', 'Invalid preference bottle.');
+  }
+  const input = validatePostInput({ title: form.get('title'), caption: form.get('caption'), tags: String(form.get('tags') || ''), visibility: form.get('visibility'), is_nsfw: form.get('is_nsfw') }, { hasImage: !!file || !!parentId || !!userBottleId, isPremium: profile.is_premium });
   const askIds = parseAskIds(String(form.get('ask_ids') || ''));
   if (file) validateImage(file, 'post');
   // Check ownership/status before uploading. The transaction rechecks under lock.
@@ -28,9 +32,25 @@ export async function publishPost(client: Client, form: FormData) {
     const { data, error } = await client.rpc('get_inbox_asks', { p_ask_ids: askIds });
     if (error || data?.length !== askIds.length) throw new BusinessError('conflict', 'Some selected questions are unavailable or already answered.');
   }
+  if (userBottleId) {
+    const [{ data: bottle, error: bottleError }, { data: existing }] = await Promise.all([
+      client.from('user_bottles').select('id').eq('id', userBottleId).eq('user_id', user.id).maybeSingle(),
+      client.from('posts').select('id').eq('user_bottle_id', userBottleId).maybeSingle(),
+    ]);
+    if (bottleError || !bottle) throw new BusinessError('not_found', 'Bottle not found or does not belong to you.');
+    if (existing) throw new BusinessError('conflict', 'This bottle has already been shared.');
+  }
   const images = file ? await processAndUploadImage(user.id, Buffer.from(await file.arrayBuffer()), profile.username, client) : null;
   const { data, error } = await client.rpc('publish_post', {
-    p_post: { ...input, parent_post_id: parentId || null, image_url: images?.originalUrl ?? null, compressed_image_url: images?.compressedUrl ?? null, width: images?.width ?? null, height: images?.height ?? null },
+    p_post: {
+      ...input,
+      parent_post_id: parentId || null,
+      user_bottle_id: userBottleId,
+      image_url: images?.originalUrl ?? null,
+      compressed_image_url: images?.compressedUrl ?? null,
+      width: images?.width ?? null,
+      height: images?.height ?? null,
+    },
     p_ask_ids: askIds,
   });
   if (error || !data) {

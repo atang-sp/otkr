@@ -1,6 +1,6 @@
 import type { Client } from './profile';
 import { BusinessError } from './rules';
-import { presentPosts } from './presentation';
+import { POST_WITH_AUTHOR_SELECT, presentPosts } from './presentation';
 import type { PostWithAuthor } from '@otkr/types';
 
 export async function searchPosts(client: Client, query: string, viewerId: string, options: { limit?: number; offset?: number } = {}) {
@@ -12,7 +12,7 @@ export async function searchPosts(client: Client, query: string, viewerId: strin
   const ids = (result.data || []).map((r: { id: string }) => r.id);
   if (!ids.length) return { posts: [] as PostWithAuthor[], hasMore: false };
   const { data, error } = await client.from('posts')
-    .select('*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
+    .select(POST_WITH_AUTHOR_SELECT)
     .in('id', ids);
   if (error) throw new BusinessError('database', 'Search failed. Please retry.');
   const posts = await presentPosts(client, data || [], viewerId);

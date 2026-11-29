@@ -1,14 +1,13 @@
-import { failure } from '@otkr/api';
-import { loadReports, updateReportStatus } from '@otkr/api';
+import { BusinessError, failure, loadReports, updateReportStatus } from '@otkr/api';
 import { requestClient } from '@/lib/supabase/request';
 
 export const runtime = 'nodejs';
 
 async function requireAdmin(client: Awaited<ReturnType<typeof requestClient>>) {
   const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new Error('Unauthorized');
-  const { data: profile } = await client.from('profiles').select('role').eq('id', user.id).single();
-  if (profile?.role !== 'admin') throw new Error('Forbidden: admin access required');
+  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const { data: isAdmin, error } = await client.rpc('is_admin');
+  if (error || !isAdmin) throw new BusinessError('forbidden', 'Forbidden: admin access required');
   return user;
 }
 
@@ -25,7 +24,7 @@ export async function GET(request: Request) {
     return Response.json(result);
   } catch (error) {
     const result = failure(error);
-    return Response.json(result, { status: 403 });
+    return Response.json(result, { status: result.code === 'unauthorized' ? 401 : 403 });
   }
 }
 
@@ -41,6 +40,6 @@ export async function PATCH(request: Request) {
     return Response.json({ success: true });
   } catch (error) {
     const result = failure(error);
-    return Response.json(result, { status: 403 });
+    return Response.json(result, { status: result.code === 'unauthorized' ? 401 : 403 });
   }
 }

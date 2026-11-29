@@ -13,6 +13,12 @@ const fields = [
   ['username', 'Username', 30], ['bio', 'Bio', 160], ['role', 'Role', 50],
   ['pronouns', 'Pronouns', 50], ['location_region', 'Region', 100], ['kinks', 'Kinks (comma separated)', 1500],
 ] as const;
+
+const FIELD_PRESETS: Partial<Record<(typeof fields)[number][0], readonly string[]>> = {
+  role: ['Dom', 'Sub', 'Switch', 'Top', 'Bottom', 'Brat', 'Side'],
+  pronouns: ['She/Her', 'He/Him', 'They/Them'],
+  location_region: ['上海', '北京', '广州', '深圳', '成都', '杭州', '南京', '香港', 'Tokyo', 'Singapore'],
+};
 export default function EditProfileScreen() {
   const { t, errorText } = useLanguage();
   const [form, setForm] = useState({ username: '', bio: '', role: '', pronouns: '', location_region: '', kinks: '' });
@@ -72,7 +78,34 @@ export default function EditProfileScreen() {
         <Image source={avatar?.uri || avatarUrl ? { uri: avatar?.uri || avatarUrl! } : require('../../../assets/icon.png')} style={{ width: 96, height: 96, borderRadius: 48 }} />
         <Text className="text-rose-400 mt-3">{t("Choose avatar")}</Text>
       </TouchableOpacity>
-      {fields.map(([key, label, limit]) => <View key={key} className="mb-4"><Text className="text-muted-foreground mb-2">{t(label)}</Text><TextInput testID={"profile-field-" + key} accessibilityLabel={t(label)} className="bg-card text-foreground p-3 rounded-lg border border-border" value={form[key]} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} maxLength={limit} multiline={key === 'bio'} editable={!saving} autoCapitalize="none" style={key === 'bio' ? { minHeight: 96, textAlignVertical: 'top' } : undefined} /></View>)}
+      {fields.map(([key, label, limit]) => {
+        const presets = FIELD_PRESETS[key];
+        return (
+          <View key={key} className="mb-4">
+            <Text className="text-muted-foreground mb-2">{t(label)}</Text>
+            <TextInput testID={"profile-field-" + key} accessibilityLabel={t(label)} className="bg-card text-foreground p-3 rounded-lg border border-border" value={form[key]} onChangeText={value => setForm(current => ({ ...current, [key]: value }))} maxLength={limit} multiline={key === 'bio'} editable={!saving} autoCapitalize="none" style={key === 'bio' ? { minHeight: 96, textAlignVertical: 'top' } : undefined} />
+            {presets && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} className="mt-2">
+                <View className="flex-row gap-2">
+                  {presets.map((preset) => {
+                    const active = form[key].trim() === preset;
+                    return (
+                      <TouchableOpacity
+                        key={preset}
+                        disabled={saving}
+                        onPress={() => setForm(current => ({ ...current, [key]: active ? '' : preset }))}
+                        className={`px-3 py-1 rounded-full border ${active ? 'bg-purple-600 border-purple-500' : 'bg-card border-border'}`}
+                      >
+                        <Text className={`text-xs ${active ? 'text-white font-semibold' : 'text-muted-foreground'}`}>{preset}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </ScrollView>
+            )}
+          </View>
+        );
+      })}
       {!!error && <Text accessibilityRole="alert" className="text-red-400 mb-4">{errorText(error)}</Text>}
     </ScrollView>
   </KeyboardAvoidingView>;

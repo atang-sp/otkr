@@ -11,18 +11,28 @@ type UserBottle = Database['public']['Tables']['user_bottles']['Row'];
 export interface DiscoverFilters {
   region?: string | null;
   role?: string | null;
+  kink?: string | null;
+  minCompatibility?: number | null;
   latitude?: number | null;
   longitude?: number | null;
   radiusKm?: number | null;
+  includeCityOnly?: boolean;
 }
 
-export interface DiscoverProfile extends Omit<Profile, 'latitude' | 'longitude' | 'location_visibility'> {
+export interface DiscoverProfile extends Omit<Profile, 'latitude' | 'longitude' | 'location_visibility' | 'last_active_at' | 'ask_permission' | 'ask_prompt'> {
   location_visibility: string | null;
+  activity_band?: 'today' | 'week' | null;
   compatibility: { percentage: number | null; overlap: string[]; localizeLabels?: boolean } | null;
   distance_km: number | null;
   is_showcase?: boolean;
   source_username?: string | null;
   source?: string | null;
+}
+
+export interface DiscoverFilterOptions {
+  regions: string[];
+  roles: string[];
+  kinks: string[];
 }
 
 export interface DiscoverResult {
@@ -74,6 +84,7 @@ interface NearbyRow {
   push_token: string | null;
   created_at: string;
   distance_m: number | null;
+  activity_band?: string | null;
 }
 
 /** Row shape returned by discover_nearby_showcase RPC. */
@@ -90,6 +101,7 @@ interface NearbyShowcaseRow {
   location_region: string | null;
   created_at: string;
   distance_m: number | null;
+  activity_band?: string | null;
 }
 
 /**
@@ -106,13 +118,23 @@ export async function discoverProfiles(
   client: Client,
   viewerId: string,
   filters?: DiscoverFilters,
-  options?: { limit?: number; offset?: number; showcaseOffset?: number },
+  options?: {
+    limit?: number;
+    offset?: number;
+    showcaseOffset?: number;
+    excludeRealIds?: string[];
+    excludeShowcaseIds?: string[];
+  },
 ): Promise<DiscoverResult> {
   const limit = Math.max(1, Math.min(50, Math.floor(options?.limit ?? 20)));
   const offset = Math.max(0, Math.floor(options?.offset ?? 0));
   const showcaseOffset = Math.max(0, Math.floor(options?.showcaseOffset ?? 0));
 
   const radiusM = filters?.radiusKm != null ? Math.round(filters.radiusKm * 1000) : null;
+  const includeCityOnly = filters?.includeCityOnly ?? false;
+  const kinkFilter = filters?.kink?.trim() || null;
+  const excludeRealIds = options?.excludeRealIds?.length ? options.excludeRealIds : undefined;
+  const excludeShowcaseIds = options?.excludeShowcaseIds?.length ? options.excludeShowcaseIds : undefined;
 
   // 1. Spatial query via RPC — all exclusion + geo-filtering in PostgreSQL
   const { data: nearbyData, error: nearbyError } = await client.rpc('discover_nearby', {
@@ -123,6 +145,9 @@ export async function discoverProfiles(
     p_role: filters?.role ?? null,
     p_limit: limit,
     p_offset: offset,
+    p_include_city_only: includeCityOnly,
+    ...(excludeRealIds ? { p_exclude_ids: excludeRealIds } : {}),
+    ...(kinkFilter ? { p_kink: kinkFilter } : {}),
   });
   if (nearbyError) throw new BusinessError('database', 'Could not load discovery data.');
 
@@ -161,6 +186,7 @@ export async function discoverProfiles(
   // 3. Build result with compatibility + distance (never expose raw coordinates)
   const profiles: DiscoverProfile[] = candidates.map(row => {
     const theirBottles = candidateBottleMap.get(row.id) || [];
+    let pinnedMatch: { percentage: number | null; overlap: string[]; localizeLabels: boolean } | null = null;
     let bestMatch: { percentage: number | null; overlap: string[]; localizeLabels: boolean } | null = null;
 
     for (const cb of theirBottles) {
@@ -171,13 +197,20 @@ export async function discoverProfiles(
 
       const theirAnswers = bottleAnswers(cb.answers, template.schema);
       const match = bottleCompatibility(theirAnswers, viewerBottle.answers);
-      if (match.percentage !== null && (bestMatch === null || bestMatch.percentage === null || match.percentage > bestMatch.percentage)) {
+      if (match.percentage !== null) {
         const localizeLabels = !template.creator_id || template.title === 'SP纯小圈基础属性档案';
-        bestMatch = { ...match, localizeLabels };
+        const candidate = { ...match, localizeLabels };
+        if (cb.is_pinned) {
+          pinnedMatch = candidate;
+        }
+        if (bestMatch === null || bestMatch.percentage === null || match.percentage > bestMatch.percentage) {
+          bestMatch = candidate;
+        }
       }
     }
 
     const distKm = row.distance_m != null ? Math.round(row.distance_m / 100) / 10 : null;
+    const activityBand = row.activity_band === 'today' || row.activity_band === 'week' ? row.activity_band : null;
     return {
       id: row.id,
       username: row.username,
@@ -194,15 +227,23 @@ export async function discoverProfiles(
       muted_tags: row.muted_tags,
       push_token: row.push_token,
       created_at: row.created_at,
-      location_visibility: distKm !== null ? 'precise' : null,
+      location_visibility: distKm !== null && distKm < 100 ? 'precise' : null,
       location_updated_at: null,
-      compatibility: bestMatch,
+      activity_band: activityBand,
+      compatibility: pinnedMatch ?? bestMatch,
       distance_km: distKm,
     };
   });
 
+  const minCompatibility = filters?.minCompatibility != null && filters.minCompatibility > 0
+    ? Math.min(100, Math.round(filters.minCompatibility))
+    : null;
+  const visibleProfiles = minCompatibility !== null
+    ? profiles.filter(p => (p.compatibility?.percentage ?? -1) >= minCompatibility)
+    : profiles;
+
   // 4. Load unclaimed showcase profiles to fill sparse results
-  const showcaseSlots = Math.max(0, limit - profiles.length);
+  const showcaseSlots = minCompatibility !== null ? 0 : Math.max(0, limit - visibleProfiles.length);
   let showcaseHasMore = false;
   let nextShowcaseOffset = showcaseOffset;
   if (showcaseSlots > 0) {
@@ -215,6 +256,9 @@ export async function discoverProfiles(
       p_role: filters?.role ?? null,
       p_limit: queryLimit,
       p_offset: showcaseOffset,
+      p_include_city_only: includeCityOnly,
+      ...(excludeShowcaseIds ? { p_exclude_ids: excludeShowcaseIds } : {}),
+      ...(kinkFilter ? { p_kink: kinkFilter } : {}),
     });
 
     if (!scError) {
@@ -225,7 +269,7 @@ export async function discoverProfiles(
 
       for (const sc of pageShowcase) {
         const distKm = sc.distance_m != null ? Math.round(sc.distance_m / 100) / 10 : null;
-        profiles.push({
+        visibleProfiles.push({
           id: sc.id,
           username: sc.username,
           avatar_url: sc.avatar_url,
@@ -243,6 +287,7 @@ export async function discoverProfiles(
           created_at: sc.created_at,
           location_visibility: null,
           location_updated_at: null,
+          activity_band: null,
           compatibility: null,
           distance_km: distKm,
           is_showcase: true,
@@ -255,7 +300,7 @@ export async function discoverProfiles(
 
   // 5. Sort: real users first, then by distance ascending, then compatibility descending
   // (RPC already returns distance-sorted, but we merge with showcase here)
-  profiles.sort((a, b) => {
+  visibleProfiles.sort((a, b) => {
     const aShowcase = a.is_showcase ? 1 : 0;
     const bShowcase = b.is_showcase ? 1 : 0;
     if (aShowcase !== bShowcase) return aShowcase - bShowcase;
@@ -271,7 +316,7 @@ export async function discoverProfiles(
 
   const hasMore = realHasMore || showcaseHasMore;
 
-  return { profiles: profiles.slice(0, limit), hasMore, nextOffset, nextShowcaseOffset };
+  return { profiles: visibleProfiles.slice(0, limit), hasMore, nextOffset, nextShowcaseOffset };
 }
 
 /** Get distinct location_region values from all non-banned profiles + unclaimed showcase profiles. */
@@ -327,4 +372,89 @@ export async function getShowcaseBySourceUsername(client: Client, source: string
     .maybeSingle();
   if (error) throw new BusinessError('database', 'Could not look up forum profile.');
   return data;
+}
+
+/** Load top regions, roles, and kinks for Discover filters via single aggregated RPC. */
+export async function getDiscoverFilterOptions(client: Client): Promise<DiscoverFilterOptions> {
+  const { data, error } = await client.rpc('get_discover_filter_options');
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new BusinessError('database', 'Could not load discover filter options.');
+  }
+  const payload = data as Record<string, unknown>;
+  const list = (val: unknown) => Array.isArray(val) ? val.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [];
+  return {
+    regions: list(payload.regions),
+    roles: list(payload.roles),
+    kinks: list(payload.kinks),
+  };
+}
+
+/** Persist a left-swipe skip for the 7-day cooldown period. */
+export async function skipDiscoverTarget(
+  client: Client,
+  targetType: 'profile' | 'showcase',
+  targetId: string,
+): Promise<void> {
+  const { error } = await client.rpc('skip_discover_target', {
+    p_target_type: targetType,
+    p_target_id: targetId,
+  });
+  if (error) throw new BusinessError('database', 'Could not skip profile.');
+}
+
+/** Undo a single discover skip (e.g. from Undo card button). */
+export async function unskipDiscoverTarget(
+  client: Client,
+  targetType: 'profile' | 'showcase',
+  targetId: string,
+): Promise<void> {
+  const { error } = await client.rpc('unskip_discover_target', {
+    p_target_type: targetType,
+    p_target_id: targetId,
+  });
+  if (error) throw new BusinessError('database', 'Could not restore skipped profile.');
+}
+
+/** Clear all active discover skips for the current user. */
+export async function clearDiscoverSkips(client: Client): Promise<void> {
+  const { error } = await client.rpc('clear_discover_skips');
+  if (error) throw new BusinessError('database', 'Could not reset skipped profiles.');
+}
+
+/** Record coarse activity heartbeat (throttled server-side to once per 15 minutes). */
+export async function touchLastActive(client: Client): Promise<void> {
+  const { error } = await client.rpc('touch_last_active');
+  if (error) throw new BusinessError('database', 'Could not refresh activity status.');
+}
+
+export interface ShowcaseInviteAllocationResult {
+  code: string | null;
+  status: 'existing_for_target' | 'allocated' | 'created_and_allocated' | 'all_allocated';
+}
+
+/** Allocate a distinct unused invite code for a forum showcase profile. */
+export async function allocateShowcaseInvite(
+  client: Client,
+  showcaseId: string,
+): Promise<ShowcaseInviteAllocationResult> {
+  const { data, error } = await client.rpc('allocate_showcase_invite', {
+    p_showcase_id: showcaseId,
+  });
+  if (error || !data || typeof data !== 'object' || Array.isArray(data)) {
+    throw new BusinessError('database', 'Could not prepare invite code.');
+  }
+  const payload = data as Record<string, unknown>;
+  const status = payload.status;
+  if (
+    status !== 'existing_for_target'
+    && status !== 'allocated'
+    && status !== 'created_and_allocated'
+    && status !== 'all_allocated'
+  ) {
+    throw new BusinessError('database', 'Could not prepare invite code.');
+  }
+  return {
+    code: typeof payload.code === 'string' ? payload.code : null,
+    status,
+  };
 }

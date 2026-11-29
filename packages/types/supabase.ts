@@ -35,7 +35,15 @@ export type Database = {
         }
         Insert: { id?: string; creator_id?: string | null; title: string; description?: string | null; schema: Json; is_public?: boolean; archived_at?: string | null }
         Update: { title?: string; description?: string | null; schema?: Json; is_public?: boolean; archived_at?: string | null }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "bottle_templates_creator_id_fkey"
+            columns: ["creator_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       user_bottles: {
         Row: {
@@ -44,11 +52,12 @@ export type Database = {
           template_id: string
           answers: Json
           color_hex: string
+          is_pinned: boolean
           created_at: string
           updated_at: string
         }
-        Insert: { user_id: string; template_id: string; answers: Json; color_hex?: string; updated_at?: string }
-        Update: { answers?: Json; color_hex?: string; updated_at?: string }
+        Insert: { user_id: string; template_id: string; answers: Json; color_hex?: string; is_pinned?: boolean; updated_at?: string }
+        Update: { answers?: Json; color_hex?: string; is_pinned?: boolean; updated_at?: string }
         Relationships: [
           {
             foreignKeyName: "user_bottles_template_id_fkey"
@@ -631,6 +640,8 @@ export type Database = {
       profiles: {
         Row: {
           allow_anonymous_asks: boolean
+          ask_permission: string
+          ask_prompt: string | null
           avatar_url: string | null
           bio: string | null
           created_at: string
@@ -647,11 +658,14 @@ export type Database = {
           longitude: number | null
           location_visibility: string
           location_updated_at: string | null
+          last_active_at: string | null
           muted_tags: string[] | null
           push_token: string | null
         }
         Insert: {
           allow_anonymous_asks?: boolean
+          ask_permission?: string
+          ask_prompt?: string | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
@@ -668,11 +682,14 @@ export type Database = {
           longitude?: number | null
           location_visibility?: string
           location_updated_at?: string | null
+          last_active_at?: string | null
           muted_tags?: string[] | null
           push_token?: string | null
         }
         Update: {
           allow_anonymous_asks?: boolean
+          ask_permission?: string
+          ask_prompt?: string | null
           avatar_url?: string | null
           bio?: string | null
           created_at?: string
@@ -689,6 +706,7 @@ export type Database = {
           longitude?: number | null
           location_visibility?: string
           location_updated_at?: string | null
+          last_active_at?: string | null
           muted_tags?: string[] | null
           push_token?: string | null
         }
@@ -738,7 +756,7 @@ export type Database = {
         Row: {
           id: string
           reporter_id: string
-          target_type: 'post' | 'user' | 'comment'
+          target_type: 'post' | 'user' | 'comment' | 'ask' | 'bottle_template'
           target_id: string
           reason: string
           details: string | null
@@ -749,7 +767,7 @@ export type Database = {
         Insert: {
           id?: string
           reporter_id: string
-          target_type: 'post' | 'user' | 'comment'
+          target_type: 'post' | 'user' | 'comment' | 'ask' | 'bottle_template'
           target_id: string
           reason: string
           details?: string | null
@@ -760,7 +778,7 @@ export type Database = {
         Update: {
           id?: string
           reporter_id?: string
-          target_type?: 'post' | 'user' | 'comment'
+          target_type?: 'post' | 'user' | 'comment' | 'ask' | 'bottle_template'
           target_id?: string
           reason?: string
           details?: string | null
@@ -863,11 +881,64 @@ export type Database = {
           },
         ]
       }
+      discover_skips: {
+        Row: {
+          viewer_id: string
+          target_type: 'profile' | 'showcase'
+          target_id: string
+          skipped_at: string
+        }
+        Insert: {
+          viewer_id: string
+          target_type: 'profile' | 'showcase'
+          target_id: string
+          skipped_at?: string
+        }
+        Update: {
+          skipped_at?: string
+        }
+        Relationships: []
+      }
+      admin_users: {
+        Row: {
+          user_id: string
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          created_at?: string
+        }
+        Update: {
+          created_at?: string
+        }
+        Relationships: []
+      }
+      showcase_invite_allocations: {
+        Row: {
+          inviter_id: string
+          showcase_id: string
+          invite_id: string
+          created_at: string
+        }
+        Insert: {
+          inviter_id: string
+          showcase_id: string
+          invite_id: string
+          created_at?: string
+        }
+        Update: {
+          invite_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       answered_asks: {
         Row: {
           asker_id: string | null
+          asker_username: string | null
+          asker_avatar_url: string | null
           content: string | null
           created_at: string | null
           id: string | null
@@ -943,7 +1014,80 @@ export type Database = {
       reject_ask: { Args: { p_id: string }; Returns: string }
       users_can_interact: { Args: { p_other: string }; Returns: boolean }
       post_is_visible: { Args: { p_id: string }; Returns: boolean }
-      get_ask_profile: { Args: { p_username: string }; Returns: { id: string; username: string; avatar_url: string | null; allow_anonymous_asks: boolean }[] }
+      get_ask_profile: {
+        Args: { p_username: string }
+        Returns: {
+          id: string
+          username: string
+          avatar_url: string | null
+          allow_anonymous_asks: boolean
+          ask_permission: string
+          ask_prompt: string | null
+          can_ask: boolean
+        }[]
+      }
+      block_anonymous_asker: {
+        Args: { p_ask_id: string; p_report_reason?: string | null; p_report_details?: string | null }
+        Returns: Json
+      }
+      get_ask_blocks: {
+        Args: Record<PropertyKey, never>
+        Returns: { id: string; source_ask_id: string | null; source_preview: string | null; created_at: string }[]
+      }
+      unblock_anonymous_asker: { Args: { p_block_id: string }; Returns: undefined }
+      get_inbox_history: {
+        Args: { p_status: string; p_limit?: number; p_offset?: number }
+        Returns: {
+          id: string
+          content: string
+          is_anonymous: boolean
+          status: string
+          post_id: string | null
+          created_at: string
+          asker_id: string | null
+          asker_username: string | null
+          asker_avatar_url: string | null
+        }[]
+      }
+      restore_ask: { Args: { p_id: string }; Returns: string }
+      get_sent_asks: {
+        Args: { p_limit?: number; p_offset?: number }
+        Returns: {
+          id: string
+          recipient_id: string
+          recipient_username: string
+          recipient_avatar_url: string | null
+          content: string
+          is_anonymous: boolean
+          status: string
+          post_id: string | null
+          created_at: string
+        }[]
+      }
+      retract_ask: { Args: { p_id: string }; Returns: string }
+      get_profile_qa_post_ids: {
+        Args: {
+          p_profile_id: string
+          p_limit?: number
+          p_before_time?: string | null
+          p_before_id?: string | null
+        }
+        Returns: { id: string; created_at: string }[]
+      }
+      get_template_respondents: {
+        Args: { p_template_id: string; p_limit?: number; p_offset?: number }
+        Returns: {
+          user_id: string
+          username: string
+          avatar_url: string | null
+          role: string | null
+          location_region: string | null
+          answers: Json
+          color_hex: string
+          is_pinned: boolean
+          updated_at: string
+        }[]
+      }
       edit_post: { Args: { p_post_id: string; p_caption?: string; p_tags?: string[] }; Returns: undefined }
       delete_own_post: { Args: { p_id: string }; Returns: Json }
       publish_post: { Args: { p_post: Json; p_ask_ids?: string[] }; Returns: string }
@@ -996,7 +1140,9 @@ export type Database = {
       get_post_asks: {
         Args: { p_post_id: string }
         Returns: {
-          asker_id: string
+          asker_id: string | null
+          asker_username: string | null
+          asker_avatar_url: string | null
           content: string
           created_at: string
           id: string
@@ -1005,6 +1151,14 @@ export type Database = {
           status: string
         }[]
       }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
+      skip_discover_target: { Args: { p_target_type: string; p_target_id: string }; Returns: undefined }
+      unskip_discover_target: { Args: { p_target_type: string; p_target_id: string }; Returns: undefined }
+      clear_discover_skips: { Args: Record<PropertyKey, never>; Returns: undefined }
+      get_discover_filter_options: { Args: Record<PropertyKey, never>; Returns: Json }
+      touch_last_active: { Args: Record<PropertyKey, never>; Returns: undefined }
+      allocate_showcase_invite: { Args: { p_showcase_id: string }; Returns: Json }
+      pin_user_bottle: { Args: { p_bottle_id?: string | null }; Returns: undefined }
       is_username_available: { Args: { candidate: string }; Returns: boolean }
       claim_showcase_profile: { Args: { p_source: string; p_source_username: string }; Returns: boolean }
       discover_nearby: {
@@ -1016,6 +1170,9 @@ export type Database = {
           p_role?: string | null
           p_limit?: number
           p_offset?: number
+          p_include_city_only?: boolean
+          p_exclude_ids?: string[]
+          p_kink?: string | null
         }
         Returns: {
           id: string
@@ -1034,6 +1191,7 @@ export type Database = {
           push_token: string | null
           created_at: string
           distance_m: number | null
+          activity_band: string | null
         }[]
       }
       discover_nearby_showcase: {
@@ -1045,6 +1203,9 @@ export type Database = {
           p_role?: string | null
           p_limit?: number
           p_offset?: number
+          p_include_city_only?: boolean
+          p_exclude_ids?: string[]
+          p_kink?: string | null
         }
         Returns: {
           id: string
@@ -1252,7 +1413,7 @@ export type PostWithAuthor = Post & {
   profiles: Pick<Profile, "username" | "avatar_url"> | null;
   // The security-invoker view projects only public answer fields. Anonymous
   // answers intentionally have no asker identity; this is not an asks row.
-  answered_asks?: Pick<Database['public']['Views']['answered_asks']['Row'], 'id' | 'content' | 'is_anonymous' | 'asker_id'>[];
+  answered_asks?: Pick<Database['public']['Views']['answered_asks']['Row'], 'id' | 'content' | 'is_anonymous' | 'asker_id' | 'asker_username' | 'asker_avatar_url'>[];
   trail_posts?: TrailPost[];
   source_unavailable?: boolean;
   initial_liked?: boolean;

@@ -51,3 +51,36 @@ export function bottleCompatibility(owner: unknown, viewer: unknown) {
   const overlap = important.filter(label => mine[label] > 50);
   return { percentage: important.length ? Math.round(overlap.length / important.length * 100) : null, overlap };
 }
+
+export interface BottleMatchItem {
+  label: string;
+  ownerLevel: number;
+  viewerLevel: number;
+}
+
+export interface BottleMatchDetails {
+  percentage: number | null;
+  overlap: string[];
+  bidirectionalScore: number | null;
+  conflicts: BottleMatchItem[];
+  items: BottleMatchItem[];
+}
+
+/** Detailed bottle comparison including conflicts (>=75% vs 0% hard limit) and bidirectional affinity. */
+export function bottleMatchDetails(owner: unknown, viewer: unknown): BottleMatchDetails {
+  const base = bottleCompatibility(owner, viewer);
+  const profile = bottleAnswers(owner);
+  const mine = bottleAnswers(viewer);
+  const labels = [...new Set([...Object.keys(profile), ...Object.keys(mine)])];
+  const items: BottleMatchItem[] = labels
+    .map(label => ({ label, ownerLevel: profile[label] ?? 0, viewerLevel: mine[label] ?? 0 }))
+    .sort((a, b) => Math.max(b.ownerLevel, b.viewerLevel) - Math.max(a.ownerLevel, a.viewerLevel) || a.label.localeCompare(b.label));
+  const conflicts = items.filter(
+    item => (item.ownerLevel >= 75 && item.viewerLevel === 0) || (item.viewerLevel >= 75 && item.ownerLevel === 0),
+  );
+  const active = items.filter(item => item.ownerLevel > 0 || item.viewerLevel > 0);
+  const bidirectionalScore = active.length
+    ? Math.round(active.reduce((sum, item) => sum + (100 - Math.abs(item.ownerLevel - item.viewerLevel)), 0) / active.length)
+    : null;
+  return { ...base, bidirectionalScore, conflicts, items };
+}

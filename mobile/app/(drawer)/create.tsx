@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
-import { parseAskIds, presentPosts, RequestOutcomeUnknownError, RequestTimeoutError, saveUserSettings, validatePostInput, VISIBILITIES, withRequestTimeout, getInboxAsks, getViewerPremium, getPostWithAuthor, type Visibility } from '@otkr/api';
+import { parseAskIds, presentPosts, RequestOutcomeUnknownError, RequestTimeoutError, saveUserSettings, validatePostInput, VISIBILITIES, withRequestTimeout, getInboxAsks, getViewerPremium, getPostWithAuthor, getUserBottlesWithTemplates, getBottleShareStatus, type Visibility } from '@otkr/api';
 import type { PostWithAuthor } from '@otkr/types';
 import { serverOperation } from '../../utils/server';
 import { appendPickedImage } from '../../utils/image-upload';
 import { ContentGate, useContentPreferences } from '../../components/ContentPreferences';
 import { PostImage } from '../../components/PostImage';
 import MarkdownContent from '../../components/MarkdownContent';
+import { bottleText, shouldLocalizeBottleTemplate } from '../../utils/preference-bottles';
 
 export default function CreatePostScreen() {
   const { ask_ids, parent_post_id } = useLocalSearchParams<{ ask_ids?: string; parent_post_id?: string }>();
@@ -38,6 +39,8 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
   const [contextReady, setContextReady] = useState(!ask_ids && !parent_post_id);
   const [contextAttempt, setContextAttempt] = useState(0);
   const [source, setSource] = useState<PostWithAuthor | null>(null);
+  const [attachableBottles, setAttachableBottles] = useState<{ id: string; title: string }[]>([]);
+  const [selectedBottleId, setSelectedBottleId] = useState<string | null>(null);
   const inFlight = useRef(false);
   const initializedPreference = useRef(false);
   const headerHeight = useHeaderHeight();
@@ -69,6 +72,21 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
         const [post] = await presentPosts(supabase, [raw as unknown as PostWithAuthor], user.id);
         if (!post || post.source_unavailable) throw new Error(t('Mobile.sourceUnavailable'));
         if (active) setSource(post as PostWithAuthor);
+      }
+      if (!ask_ids && !parent_post_id) {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) {
+          const userBottles = await getUserBottlesWithTemplates(supabase, user.id);
+          const sharedMap = await getBottleShareStatus(supabase, userBottles.map(b => b.id));
+          const unshared = userBottles
+            .filter(b => !sharedMap.has(b.id) && b.bottle_templates)
+            .map(b => {
+              const tmpl = b.bottle_templates!;
+              const title = shouldLocalizeBottleTemplate(tmpl) ? bottleText(t, tmpl.title) : tmpl.title;
+              return { id: b.id, title };
+            });
+          if (active) setAttachableBottles(unshared);
+        }
       }
       if (active) setContextReady(true);
     }
@@ -103,7 +121,7 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       const { data: { user } } = await withRequestTimeout(supabase.auth.getUser());
       if (!user) throw new Error(t("Please sign in again."));
       const isPremium = await getViewerPremium(supabase, user.id);
-      const input = validatePostInput({ title, caption: content, tags: tagsText, visibility, is_nsfw: isNsfw }, { hasImage: !!image || !!source?.image_url, isPremium });
+      const input = validatePostInput({ title, caption: content, tags: tagsText, visibility, is_nsfw: isNsfw }, { hasImage: !!image || !!source?.image_url || !!selectedBottleId, isPremium });
       const form = new FormData();
       form.append('title', input.title || '');
       form.append('caption', input.caption || '');
@@ -111,6 +129,7 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       form.append('visibility', visibility);
       form.append('is_nsfw', String(isNsfw));
       if (parent_post_id) form.append('parent_post_id', parent_post_id);
+      if (selectedBottleId && !parent_post_id) form.append('user_bottle_id', selectedBottleId);
       form.append('ask_ids', parseAskIds(ask_ids || '').join(','));
       if (image) await appendPickedImage(form, 'image', image);
       const post = await serverOperation<{ id: string }>('/api/posts', { body: form, trackOutcome: true });
@@ -141,10 +160,32 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       <View className="flex-row items-center justify-between mb-4"><Text className="text-foreground flex-1">{t("Mark sensitive content")}</Text><Switch testID="composer-sensitive" accessibilityLabel={t("Mark sensitive content")} value={isNsfw} onValueChange={setIsNsfw} disabled={loading} /></View>
       {image && <View className="mb-4"><Image source={{ uri: image.uri }} style={{ width: '100%', height: 240, borderRadius: 12 }} resizeMode="contain" /><TouchableOpacity onPress={() => setImage(null)} disabled={loading} className="p-3"><Text className="text-rose-400">{t("Remove image")}</Text></TouchableOpacity></View>}
       {!parent_post_id && <TouchableOpacity testID="composer-image" disabled={loading} onPress={() => void pickImage()} className="bg-card p-4 rounded-xl items-center mb-4"><Text className="text-foreground">{image ? t("Change Image") : t("Add Image")}</Text></TouchableOpacity>}
+      {!parent_post_id && !ask_ids && attachableBottles.length > 0 && (
+        <View className="mb-4">
+          <Text className="text-foreground font-bold mb-2">{t("Bottle.attachOptional")}</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+            <View className="flex-row gap-2">
+              {attachableBottles.map(bottle => {
+                const active = selectedBottleId === bottle.id;
+                return (
+                  <TouchableOpacity
+                    key={bottle.id}
+                    disabled={loading}
+                    onPress={() => setSelectedBottleId(active ? null : bottle.id)}
+                    className={`px-3.5 py-2 rounded-xl border ${active ? 'bg-purple-600 border-purple-500' : 'bg-card border-border'}`}
+                  >
+                    <Text className={active ? 'text-white font-bold text-sm' : 'text-foreground text-sm'}>{bottle.title}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </ScrollView>
+        </View>
+      )}
       {!!error && <Text accessibilityRole="alert" className="text-red-400 mb-4">{errorText(error)}</Text>}
       {outcomeUnknown && <View className="mb-4"><Text accessibilityRole="alert" className="text-red-400">{t('Upload.publishOutcomeUnknown')}</Text><TouchableOpacity accessibilityRole="button" onPress={() => setOutcomeUnknown(false)} className="p-3"><Text className="text-rose-400">{t('Upload.publishRetryAfterCheck')}</Text></TouchableOpacity></View>}
       {publishedId && <TouchableOpacity accessibilityRole="button" onPress={() => router.dismissTo(`/post/${publishedId}`)} className="p-3"><Text className="text-rose-400">{t('Upload.openPublishedPost')}</Text></TouchableOpacity>}
-      <TouchableOpacity testID="composer-publish" accessibilityRole="button" onPress={() => void handlePost()} disabled={loading || outcomeUnknown || !!publishedId || !contextReady || (!content.trim() && !image && !source?.image_url)} className="bg-rose-500 p-4 rounded-full items-center">{loading ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold">{t("Publish Post")}</Text>}</TouchableOpacity>
+      <TouchableOpacity testID="composer-publish" accessibilityRole="button" onPress={() => void handlePost()} disabled={loading || outcomeUnknown || !!publishedId || !contextReady || (!content.trim() && !image && !source?.image_url && !selectedBottleId)} className="bg-rose-500 p-4 rounded-full items-center">{loading ? <ActivityIndicator color="white" /> : <Text className="text-white font-bold">{t("Publish Post")}</Text>}</TouchableOpacity>
     </ScrollView>
   </KeyboardAvoidingView>;
 }

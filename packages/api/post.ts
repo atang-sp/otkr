@@ -1,5 +1,5 @@
 import { timelineCursorFilter, type TimelineCursor } from './pagination';
-import { presentPosts } from './presentation';
+import { POST_WITH_AUTHOR_SELECT, presentPosts } from './presentation';
 import { normalizeTags, BusinessError } from './rules';
 import type { Client } from './profile';
 import { getViewerPremium } from './profile';
@@ -22,7 +22,7 @@ export async function getPost(supabase: Client, postId: string) {
 /** Resolve the author explicitly: posts has more than one profile relationship. */
 export async function getPostWithAuthor(client: Client, postId: string) {
   const { data, error } = await client.from('posts')
-    .select('*, profiles:author_id(username, avatar_url), answered_asks(id, content, is_anonymous, asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
+    .select(POST_WITH_AUTHOR_SELECT)
     .eq('id', postId).maybeSingle();
   if (error) throw error;
   return data;
@@ -73,7 +73,7 @@ export async function loadPostPage(client: Client, options: { viewerId: string; 
     if (!rows.length) return { posts: [], hasMore: false, cursor: null };
     forYouPage = rows.map(r => ({ id: r.post_id, created_at: r.created_at }));
   }
-  let query = client.from('posts').select('*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*))')
+  let query = client.from('posts').select(POST_WITH_AUTHOR_SELECT)
     .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(size+1);
   if (options.authorId) query=query.eq('author_id',options.authorId);
   if (options.authorIds) query=query.in('author_id',options.authorIds);
@@ -138,7 +138,7 @@ export async function loadPostDetail(client: Client, postId: string, viewerId: s
 
 export async function loadProfileActivityPage(client: Client, options: { kind: 'likes' | 'reposts'; profileId: string; viewerId: string; before?: TimelineCursor; size?: number; tag?: string | null }) {
   const size=Math.max(1,Math.min(100,Math.floor(options.size ?? 30)));
-  let query=client.from(options.kind).select(options.tag ? 'post_id,created_at,post:post_id!inner(*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*)))' : 'post_id,created_at,post:post_id(*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id), embedded_bottle:user_bottle_id(*, bottle_templates(*)))')
+  let query=client.from(options.kind).select(options.tag ? `post_id,created_at,post:post_id!inner(${POST_WITH_AUTHOR_SELECT})` : `post_id,created_at,post:post_id(${POST_WITH_AUTHOR_SELECT})`)
     .eq('user_id',options.profileId).order('created_at',{ascending:false}).order('post_id',{ascending:false}).limit(size+1);
   if (options.before) query=query.or(timelineCursorFilter(options.before,'lt','post_id'));
   if (options.tag) {
@@ -166,4 +166,37 @@ export async function getPostEditHistory(client: Client, postId: string) {
   const { data, error } = await client.from('post_edit_history').select('*').eq('post_id', postId).order('edited_at', { ascending: false });
   if (error) throw new BusinessError('database', 'Could not load edit history.');
   return data || [];
+}
+
+export async function loadProfileQaPosts(
+  client: Client,
+  options: { profileId: string; viewerId: string; before?: TimelineCursor; size?: number },
+) {
+  const size = Math.max(1, Math.min(50, Math.floor(options.size ?? 20)));
+  if (options.before) timelineCursorFilter(options.before, 'lt');
+  const { data: idRows, error: rpcError } = await client.rpc('get_profile_qa_post_ids', {
+    p_profile_id: options.profileId,
+    p_limit: size + 1,
+    p_before_time: options.before?.created_at ?? null,
+    p_before_id: options.before?.id ?? null,
+  });
+  if (rpcError) throw new BusinessError('database', 'Could not load answered questions.');
+  const sliced = (idRows || []).slice(0, size);
+  if (!sliced.length) return { posts: [] as PostWithAuthor[], hasMore: false, cursor: null };
+
+  const ids = sliced.map(row => row.id);
+  const { data: postData, error: postError } = await client
+    .from('posts')
+    .select(POST_WITH_AUTHOR_SELECT)
+    .in('id', ids);
+  if (postError) throw new BusinessError('database', 'Could not load answered questions.');
+  const posts = await presentPosts(client, (postData || []) as unknown as PostWithAuthor[], options.viewerId);
+  const orderMap = new Map(ids.map((id, i) => [id, i]));
+  posts.sort((a, b) => (orderMap.get(a.id) ?? 0) - (orderMap.get(b.id) ?? 0));
+  const last = sliced[sliced.length - 1];
+  return {
+    posts,
+    hasMore: (idRows?.length ?? 0) > size,
+    cursor: last ? { id: last.id, created_at: last.created_at } : null,
+  };
 }

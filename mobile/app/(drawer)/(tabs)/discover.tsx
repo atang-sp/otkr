@@ -1,21 +1,27 @@
 import { useLanguage } from '../../../components/Language';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, Modal, Pressable, Linking, Platform, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, ScrollView, FlatList, Modal, Pressable, Linking, Platform, Alert, Switch } from 'react-native';
+import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { supabase } from '../../../utils/supabase';
 import {
   discoverProfiles,
-  getDistinctRegions,
-  getDistinctRoles,
+  getDiscoverFilterOptions,
   getRegionUserCount,
   getProfile,
   getLocationVisibility,
+  setLocationVisibility,
   toggleFollow as apiToggleFollow,
   updateLocation,
-  getInvites,
-  createInviteCode,
-  MAX_UNUSED_INVITES,
+  skipDiscoverTarget,
+  unskipDiscoverTarget,
+  clearDiscoverSkips,
+  touchLastActive,
+  allocateShowcaseInvite,
+  getOrCreateConversation,
+  getUserBottlesWithTemplates,
+  formatDistanceLabel,
 } from '@otkr/api';
 import type { DiscoverProfile, LocationVisibility } from '@otkr/api';
 import DiscoverCard from '../../../components/DiscoverCard';
@@ -24,14 +30,8 @@ import * as LucideIcons from 'lucide-react-native';
 
 const FORUM_BASE_URL = 'https://atang-sp.run.place';
 
-const RADIUS_OPTIONS = [
-  { label: '10 km', value: 10 },
-  { label: '25 km', value: 25 },
-  { label: '50 km', value: 50 },
-  { label: '100 km', value: 100 },
-  { label: '300 km', value: 300 },
-  { value: null },
-] as const;
+const RADIUS_OPTIONS = [10, 25, 50, 100, 300, null] as const;
+const COMPAT_OPTIONS = [50, 75, 90, null] as const;
 
 interface ViewerLocationState {
   userId: string;
@@ -40,20 +40,27 @@ interface ViewerLocationState {
   coords: Coords | null;
 }
 
-function buildScopeKey(
-  loc: ViewerLocationState,
-  region: string | null,
-  role: string | null,
-  radius: number | null,
-): string {
-  const activeRadius = loc.coords ? radius : null;
+interface ActiveDiscoverFilters {
+  region: string | null;
+  role: string | null;
+  kink: string | null;
+  minCompat: number | null;
+  radius: number | null;
+  includeCityOnly: boolean;
+}
+
+function buildScopeKey(loc: ViewerLocationState, filters: ActiveDiscoverFilters): string {
+  const activeRadius = loc.coords ? filters.radius : null;
   return [
     loc.userId,
     loc.visibility,
     loc.coords ? 'gps' : 'nogps',
-    region ?? '',
-    role ?? '',
+    filters.region ?? '',
+    filters.role ?? '',
+    filters.kink ?? '',
+    filters.minCompat ?? '',
     activeRadius ?? '',
+    activeRadius !== null && filters.includeCityOnly ? 'city' : 'strict',
   ].join('|');
 }
 
@@ -78,23 +85,45 @@ export default function DiscoverScreen() {
 
   const [locationInfo, setLocationInfo] = useState<ViewerLocationState | null>(null);
 
-  // Filters
+  // Filters & view mode
+  const [viewMode, setViewMode] = useState<'cards' | 'grid'>('cards');
   const [regions, setRegions] = useState<string[]>([]);
   const [roles, setRoles] = useState<string[]>([]);
+  const [kinkOptions, setKinkOptions] = useState<string[]>([]);
   const [selectedRegion, setSelectedRegion] = useState<string | null>(null);
   const [selectedRole, setSelectedRole] = useState<string | null>(null);
+  const [selectedKink, setSelectedKink] = useState<string | null>(null);
+  const [selectedMinCompat, setSelectedMinCompat] = useState<number | null>(null);
   const [selectedRadius, setSelectedRadius] = useState<number | null>(null);
+  const [selectedIncludeCityOnly, setSelectedIncludeCityOnly] = useState(false);
   const [draftRegion, setDraftRegion] = useState<string | null>(null);
   const [draftRole, setDraftRole] = useState<string | null>(null);
+  const [draftKink, setDraftKink] = useState<string | null>(null);
+  const [draftMinCompat, setDraftMinCompat] = useState<number | null>(null);
   const [draftRadius, setDraftRadius] = useState<number | null>(null);
+  const [draftIncludeCityOnly, setDraftIncludeCityOnly] = useState(false);
   const [filterVisible, setFilterVisible] = useState(false);
+  const [privacyModalVisible, setPrivacyModalVisible] = useState(false);
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
+  const [hasViewerBottles, setHasViewerBottles] = useState(true);
+  const [resettingSkips, setResettingSkips] = useState(false);
+  const [skipHistory, setSkipHistory] = useState<DiscoverProfile[]>([]);
+  const [followedIds, setFollowedIds] = useState<Set<string>>(new Set());
   const [viewerRegion, setViewerRegion] = useState<string | null>(null);
   const [regionCount, setRegionCount] = useState<number | null>(null);
-  const filtersRef = useRef({ region: selectedRegion, role: selectedRole, radius: selectedRadius });
+  const filtersRef = useRef<ActiveDiscoverFilters>({
+    region: selectedRegion,
+    role: selectedRole,
+    kink: selectedKink,
+    minCompat: selectedMinCompat,
+    radius: selectedRadius,
+    includeCityOnly: selectedIncludeCityOnly,
+  });
 
   // Showcase invite modal
   const [inviteTarget, setInviteTarget] = useState<DiscoverProfile | null>(null);
   const [inviteCode, setInviteCode] = useState<string | null>(null);
+  const [inviteStatus, setInviteStatus] = useState<string | null>(null);
   const [inviteLoading, setInviteLoading] = useState(false);
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -102,11 +131,11 @@ export default function DiscoverScreen() {
   const loadProfiles = useCallback(async (
     loc: ViewerLocationState,
     reset = false,
-    filterOverride?: { region: string | null; role: string | null; radius: number | null },
+    filterOverride?: ActiveDiscoverFilters,
   ) => {
     const request = ++requestId.current;
     const activeFilters = filterOverride ?? filtersRef.current;
-    const scope = buildScopeKey(loc, activeFilters.region, activeFilters.role, activeFilters.radius);
+    const scope = buildScopeKey(loc, activeFilters);
 
     if (reset) {
       realOffset.current = 0;
@@ -114,6 +143,7 @@ export default function DiscoverScreen() {
       loadedScope.current = scope;
       profilesRef.current = [];
       setCurrentIndex(0);
+      setSkipHistory([]);
       setProfiles([]);
     }
     setLoading(true);
@@ -122,15 +152,27 @@ export default function DiscoverScreen() {
       const filters = {
         region: activeFilters.region || undefined,
         role: activeFilters.role || undefined,
+        kink: activeFilters.kink || undefined,
+        minCompatibility: activeFilters.minCompat ?? undefined,
         latitude: loc.coords?.latitude,
         longitude: loc.coords?.longitude,
         radiusKm: loc.coords ? activeFilters.radius : null,
+        includeCityOnly: activeFilters.includeCityOnly,
       };
+
+      const excludeRealIds = reset
+        ? undefined
+        : profilesRef.current.filter(p => !p.is_showcase).map(p => p.id);
+      const excludeShowcaseIds = reset
+        ? undefined
+        : profilesRef.current.filter(p => p.is_showcase).map(p => p.id);
 
       const result = await discoverProfiles(supabase, loc.userId, filters, {
         limit: 20,
-        offset: realOffset.current,
-        showcaseOffset: showcaseOffset.current,
+        offset: reset ? 0 : (excludeRealIds?.length ? 0 : realOffset.current),
+        showcaseOffset: reset ? 0 : (excludeShowcaseIds?.length ? 0 : showcaseOffset.current),
+        excludeRealIds,
+        excludeShowcaseIds,
       });
       if (request !== requestId.current) return;
 
@@ -161,12 +203,10 @@ export default function DiscoverScreen() {
 
   const loadFilters = useCallback(async () => {
     try {
-      const [regionList, roleList] = await Promise.all([
-        getDistinctRegions(supabase),
-        getDistinctRoles(supabase),
-      ]);
-      setRegions(regionList);
-      setRoles(roleList);
+      const options = await getDiscoverFilterOptions(supabase);
+      setRegions(options.regions);
+      setRoles(options.roles);
+      setKinkOptions(options.kinks);
     } catch { /* filters are optional */ }
   }, []);
 
@@ -183,6 +223,8 @@ export default function DiscoverScreen() {
       } else {
         setRegionCount(null);
       }
+      const bottles = await getUserBottlesWithTemplates(supabase, user.id);
+      setHasViewerBottles(bottles.length > 0);
     } catch { /* non-critical */ }
   }, []);
 
@@ -198,6 +240,7 @@ export default function DiscoverScreen() {
       if (!user) throw new Error('Please sign in again.');
       if (locReq !== locationRequestId.current) return;
       setUserId(user.id);
+      void touchLastActive(supabase).catch(() => { /* non-critical */ });
 
       const visibility = await getLocationVisibility(supabase, user.id).catch((): LocationVisibility => 'precise');
       if (locReq !== locationRequestId.current) return;
@@ -217,12 +260,7 @@ export default function DiscoverScreen() {
       const nextLoc: ViewerLocationState = { userId: user.id, visibility, status, coords };
       setLocationInfo(nextLoc);
 
-      const nextScope = buildScopeKey(
-        nextLoc,
-        filtersRef.current.region,
-        filtersRef.current.role,
-        filtersRef.current.radius,
-      );
+      const nextScope = buildScopeKey(nextLoc, filtersRef.current);
       if (forceReload || loadedScope.current !== nextScope || profilesRef.current.length === 0) {
         await loadProfiles(nextLoc, true);
       } else {
@@ -247,17 +285,21 @@ export default function DiscoverScreen() {
   }, [syncLocationAndMaybeLoad, loadFilters, loadViewerRegion]));
 
   useEffect(() => {
-    filtersRef.current = { region: selectedRegion, role: selectedRole, radius: selectedRadius };
+    const nextFilters: ActiveDiscoverFilters = {
+      region: selectedRegion,
+      role: selectedRole,
+      kink: selectedKink,
+      minCompat: selectedMinCompat,
+      radius: selectedRadius,
+      includeCityOnly: selectedIncludeCityOnly,
+    };
+    filtersRef.current = nextFilters;
     if (!locationInfo) return;
-    const nextScope = buildScopeKey(locationInfo, selectedRegion, selectedRole, selectedRadius);
+    const nextScope = buildScopeKey(locationInfo, nextFilters);
     if (loadedScope.current !== nextScope) {
-      void loadProfiles(locationInfo, true, {
-        region: selectedRegion,
-        role: selectedRole,
-        radius: selectedRadius,
-      });
+      void loadProfiles(locationInfo, true, nextFilters);
     }
-  }, [locationInfo, selectedRegion, selectedRole, selectedRadius, loadProfiles]);
+  }, [locationInfo, selectedRegion, selectedRole, selectedKink, selectedMinCompat, selectedRadius, selectedIncludeCityOnly, loadProfiles]);
 
   const handleDismiss = useCallback(() => {
     setCurrentIndex(prev => {
@@ -269,12 +311,80 @@ export default function DiscoverScreen() {
     });
   }, [hasMore, loading, locationInfo, loadProfiles]);
 
+  const handleSkip = useCallback((profile: DiscoverProfile) => {
+    setSkipHistory(prev => [...prev.slice(-19), profile]);
+    void skipDiscoverTarget(
+      supabase,
+      profile.is_showcase ? 'showcase' : 'profile',
+      profile.id,
+    ).catch(() => { /* non-critical */ });
+  }, []);
+
+  const handleUndoSkip = useCallback(() => {
+    const lastSkipped = skipHistory[skipHistory.length - 1];
+    if (!lastSkipped) return;
+    setSkipHistory(prev => prev.slice(0, -1));
+    const idx = profilesRef.current.findIndex(p => p.id === lastSkipped.id);
+    if (idx >= 0) {
+      setCurrentIndex(idx);
+    } else {
+      setCurrentIndex(prev => Math.max(0, prev - 1));
+    }
+    void unskipDiscoverTarget(
+      supabase,
+      lastSkipped.is_showcase ? 'showcase' : 'profile',
+      lastSkipped.id,
+    ).catch(() => { /* non-critical */ });
+  }, [skipHistory]);
+
+  const handleResetSkips = async () => {
+    if (resettingSkips) return;
+    setResettingSkips(true);
+    try {
+      await clearDiscoverSkips(supabase);
+      await syncLocationAndMaybeLoad(true);
+    } catch (err) {
+      Alert.alert(t('Error'), errorText(err));
+    } finally {
+      setResettingSkips(false);
+    }
+  };
+
+  const handleMessage = async (profileId: string) => {
+    try {
+      const conversation = await getOrCreateConversation(supabase, profileId);
+      router.push(`/messages/${conversation.id}`);
+    } catch (err) {
+      Alert.alert(t('Error'), errorText(err));
+    }
+  };
+
+  const handleChangePrivacy = async (nextVisibility: LocationVisibility) => {
+    if (!userId || savingPrivacy) return;
+    setSavingPrivacy(true);
+    try {
+      await setLocationVisibility(supabase, userId, nextVisibility);
+      setPrivacyModalVisible(false);
+      await syncLocationAndMaybeLoad(true);
+    } catch (err) {
+      Alert.alert(t('Error'), errorText(err));
+    } finally {
+      setSavingPrivacy(false);
+    }
+  };
+
   const handleFollow = async (profileId: string) => {
     if (!userId) return;
     const target = profilesRef.current.find(p => p.id === profileId);
     if (!target || target.is_showcase) return;
     try {
-      await apiToggleFollow(supabase, profileId);
+      const res = await apiToggleFollow(supabase, profileId);
+      setFollowedIds(prev => {
+        const next = new Set(prev);
+        if (res.following) next.add(profileId);
+        else next.delete(profileId);
+        return next;
+      });
     } catch (err) {
       Alert.alert(t('Error'), errorText(err));
     }
@@ -287,18 +397,14 @@ export default function DiscoverScreen() {
 
     setInviteTarget(target);
     setInviteCode(null);
+    setInviteStatus(null);
     setInviteError(null);
     setInviteCopied(false);
     setInviteLoading(true);
     try {
-      const existing = await getInvites(supabase, userId);
-      const unused = existing.filter(item => !item.used_by);
-      if (unused.length > 0) {
-        setInviteCode(unused[0].code);
-      } else if (existing.filter(item => !item.used_by).length < MAX_UNUSED_INVITES) {
-        const created = await createInviteCode(supabase);
-        setInviteCode(created);
-      }
+      const allocation = await allocateShowcaseInvite(supabase, target.id);
+      setInviteCode(allocation.code);
+      setInviteStatus(allocation.status);
     } catch (err) {
       setInviteError(errorText(err));
     } finally {
@@ -322,9 +428,10 @@ export default function DiscoverScreen() {
   const showLocationUnavailable = isPreciseMode && locationInfo?.status === 'unavailable';
   const showLocationPrompt = showLocationDenied || showLocationUnavailable;
   const hasRadiusFilter = hasCoords && selectedRadius !== null;
-  const hasActiveFilters = !!(selectedRegion || selectedRole || hasRadiusFilter);
+  const hasActiveFilters = !!(selectedRegion || selectedRole || selectedKink || (selectedMinCompat && selectedMinCompat > 0) || hasRadiusFilter);
   const currentProfile = profiles[currentIndex];
-  const exhausted = !loading && currentIndex >= profiles.length;
+  const nextProfile = profiles[currentIndex + 1];
+  const exhausted = !loading && (viewMode === 'cards' ? currentIndex >= profiles.length : profiles.length === 0);
 
   return (
     <View className="flex-1 bg-background">
@@ -332,10 +439,14 @@ export default function DiscoverScreen() {
       <View className="flex-row items-center justify-between px-4 py-2.5">
         <View className="flex-row items-center gap-2">
           {hasCoords && (
-            <View className="flex-row items-center bg-green-500/20 rounded-full px-2.5 py-1">
+            <TouchableOpacity
+              onPress={() => setPrivacyModalVisible(true)}
+              accessibilityRole="button"
+              className="flex-row items-center bg-green-500/20 rounded-full px-2.5 py-1"
+            >
               <LucideIcons.Navigation size={11} color="#22c55e" />
               <Text className="text-green-500 text-xs font-medium ml-1">GPS</Text>
-            </View>
+            </TouchableOpacity>
           )}
           {showLocationPrompt && (
             <TouchableOpacity
@@ -347,35 +458,83 @@ export default function DiscoverScreen() {
             </TouchableOpacity>
           )}
           {locationInfo?.visibility === 'city_only' && (
-            <View className="flex-row items-center bg-card border border-border rounded-full px-2.5 py-1">
+            <TouchableOpacity
+              onPress={() => setPrivacyModalVisible(true)}
+              accessibilityRole="button"
+              className="flex-row items-center bg-card border border-border rounded-full px-2.5 py-1"
+            >
               <LucideIcons.MapPin size={11} color="#a1a1aa" />
               <Text className="text-muted-foreground text-xs ml-1">{t("Settings.locationCityOnly")}</Text>
-            </View>
+            </TouchableOpacity>
           )}
           {locationInfo?.visibility === 'hidden' && (
-            <View className="flex-row items-center bg-card border border-border rounded-full px-2.5 py-1">
+            <TouchableOpacity
+              onPress={() => setPrivacyModalVisible(true)}
+              accessibilityRole="button"
+              className="flex-row items-center bg-card border border-border rounded-full px-2.5 py-1"
+            >
               <LucideIcons.EyeOff size={11} color="#a1a1aa" />
               <Text className="text-muted-foreground text-xs ml-1">{t("Settings.locationHidden")}</Text>
-            </View>
+            </TouchableOpacity>
           )}
         </View>
-        <TouchableOpacity
-          onPress={() => {
-            setDraftRegion(selectedRegion);
-            setDraftRole(selectedRole);
-            setDraftRadius(selectedRadius);
-            setFilterVisible(true);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={t("筛选")}
-          className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-card border border-border"
-        >
-          <LucideIcons.SlidersHorizontal size={16} color={hasActiveFilters ? '#f43f5e' : '#a1a1aa'} />
-          <Text className={`text-xs font-medium ${hasActiveFilters ? 'text-rose-400' : 'text-muted-foreground'}`}>
-            {t("筛选")}
-          </Text>
-        </TouchableOpacity>
+        <View className="flex-row items-center gap-2">
+          {viewMode === 'cards' && skipHistory.length > 0 && (
+            <TouchableOpacity
+              onPress={handleUndoSkip}
+              accessibilityRole="button"
+              accessibilityLabel={t("Discover.undoSkip")}
+              className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30"
+            >
+              <LucideIcons.RotateCcw size={13} color="#fbbf24" />
+              <Text className="text-amber-300 text-xs font-medium">{t("Discover.undoSkip")}</Text>
+            </TouchableOpacity>
+          )}
+          <TouchableOpacity
+            onPress={() => setViewMode(prev => prev === 'cards' ? 'grid' : 'cards')}
+            accessibilityRole="button"
+            accessibilityLabel={viewMode === 'cards' ? t("Discover.gridView") : t("Discover.cardView")}
+            className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-full bg-card border border-border"
+          >
+            {viewMode === 'cards'
+              ? <LucideIcons.LayoutGrid size={14} color="#a1a1aa" />
+              : <LucideIcons.Layers size={14} color="#a1a1aa" />}
+            <Text className="text-muted-foreground text-xs font-medium">
+              {viewMode === 'cards' ? t("Discover.gridView") : t("Discover.cardView")}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => {
+              setDraftRegion(selectedRegion);
+              setDraftRole(selectedRole);
+              setDraftKink(selectedKink);
+              setDraftMinCompat(selectedMinCompat);
+              setDraftRadius(selectedRadius);
+              setDraftIncludeCityOnly(selectedIncludeCityOnly);
+              setFilterVisible(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={t("筛选")}
+            className="flex-row items-center gap-1.5 px-3 py-1.5 rounded-full bg-card border border-border"
+          >
+            <LucideIcons.SlidersHorizontal size={16} color={hasActiveFilters ? '#f43f5e' : '#a1a1aa'} />
+            <Text className={`text-xs font-medium ${hasActiveFilters ? 'text-rose-400' : 'text-muted-foreground'}`}>
+              {t("筛选")}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
+
+      {!hasViewerBottles && (
+        <TouchableOpacity
+          onPress={() => router.push('/bottles')}
+          accessibilityRole="button"
+          className="mx-4 mb-2 px-3.5 py-2 bg-purple-500/15 border border-purple-500/30 rounded-xl flex-row items-center justify-between"
+        >
+          <Text className="text-purple-300 text-xs flex-1 mr-2">{t('Discover.fillBottleForMatch')}</Text>
+          <LucideIcons.ChevronRight size={14} color="#c084fc" />
+        </TouchableOpacity>
+      )}
 
       {/* Location permission / availability banner */}
       {showLocationPrompt && (
@@ -417,7 +576,7 @@ export default function DiscoverScreen() {
           {hasRadiusFilter && (
             <TouchableOpacity onPress={() => { setSelectedRadius(null); }} className="flex-row items-center bg-rose-500/20 rounded-full px-3 py-1.5">
               <LucideIcons.Navigation size={12} color="#f43f5e" />
-              <Text className="text-rose-400 text-sm ml-1">{selectedRadius} km</Text>
+              <Text className="text-rose-400 text-sm ml-1">{t('Discover.radiusKm', { count: selectedRadius! })}</Text>
               <LucideIcons.X size={12} color="#f43f5e" style={{ marginLeft: 4 }} />
             </TouchableOpacity>
           )}
@@ -434,10 +593,22 @@ export default function DiscoverScreen() {
               <LucideIcons.X size={12} color="#f43f5e" style={{ marginLeft: 4 }} />
             </TouchableOpacity>
           )}
+          {selectedKink && (
+            <TouchableOpacity onPress={() => { setSelectedKink(null); }} className="flex-row items-center bg-rose-500/20 rounded-full px-3 py-1.5">
+              <Text className="text-rose-400 text-sm">#{selectedKink}</Text>
+              <LucideIcons.X size={12} color="#f43f5e" style={{ marginLeft: 4 }} />
+            </TouchableOpacity>
+          )}
+          {selectedMinCompat !== null && selectedMinCompat > 0 && (
+            <TouchableOpacity onPress={() => { setSelectedMinCompat(null); }} className="flex-row items-center bg-purple-500/20 rounded-full px-3 py-1.5">
+              <Text className="text-purple-300 text-sm">{t('Discover.minCompatChip', { count: selectedMinCompat })}</Text>
+              <LucideIcons.X size={12} color="#c084fc" style={{ marginLeft: 4 }} />
+            </TouchableOpacity>
+          )}
         </View>
       )}
 
-      {/* Card area */}
+      {/* Card / Grid area */}
       <View className="flex-1 justify-center items-center px-4">
         {loading && profiles.length === 0 ? (
           <ActivityIndicator size="large" color="#9370DB" />
@@ -465,81 +636,228 @@ export default function DiscoverScreen() {
             <TouchableOpacity onPress={() => router.push('/settings/invites')} className="mt-6 bg-rose-500 rounded-full px-6 py-3">
               <Text className="text-white font-bold">{t("邀请朋友")}</Text>
             </TouchableOpacity>
-            <TouchableOpacity onPress={() => void syncLocationAndMaybeLoad(true)} className="mt-3 px-6 py-3">
+            {skipHistory.length > 0 && (
+              <TouchableOpacity
+                onPress={handleUndoSkip}
+                className="mt-3 bg-amber-500/20 border border-amber-500/30 rounded-full px-6 py-2.5"
+              >
+                <Text className="text-amber-300 text-sm font-medium">{t("Discover.undoSkip")}</Text>
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={() => void handleResetSkips()}
+              disabled={resettingSkips}
+              className="mt-3 bg-card border border-border rounded-full px-6 py-2.5"
+            >
+              <Text className="text-foreground text-sm">
+                {resettingSkips ? t("处理中…") : t("Discover.resetSkips")}
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => void syncLocationAndMaybeLoad(true)} className="mt-2 px-6 py-2.5">
               <Text className="text-muted-foreground">{t("重新发现")}</Text>
             </TouchableOpacity>
           </View>
-        ) : currentProfile ? (
-          <DiscoverCard
-            key={currentProfile.id}
-            profile={currentProfile}
-            onDismiss={handleDismiss}
-            onFollow={handleFollow}
-            onInvite={handleInviteShowcase}
-            forumBaseUrl={FORUM_BASE_URL}
+        ) : viewMode === 'grid' ? (
+          <FlatList
+            data={profiles}
+            key="grid"
+            numColumns={2}
+            className="w-full flex-1"
+            contentContainerStyle={{ paddingBottom: 96, gap: 10 }}
+            columnWrapperStyle={{ gap: 10 }}
+            keyExtractor={item => `${item.is_showcase ? 'sc' : 'u'}-${item.id}`}
+            onEndReached={() => {
+              if (hasMore && !loading && locationInfo) void loadProfiles(locationInfo, false);
+            }}
+            onEndReachedThreshold={0.4}
+            renderItem={({ item }) => {
+              const distText = formatDistanceLabel(item.distance_km);
+              const displayDist = distText === 'sameCity' ? t('Discover.sameCity') : distText;
+              const isFollowed = followedIds.has(item.id);
+              return (
+                <TouchableOpacity
+                  onPress={() => {
+                    if (item.is_showcase) {
+                      if (item.source_username) {
+                        void Linking.openURL(`${FORUM_BASE_URL}/u/${item.source_username}/summary`);
+                      }
+                    } else {
+                      router.push(`/profile/${item.username}`);
+                    }
+                  }}
+                  className="flex-1 bg-card border border-border rounded-2xl p-3"
+                >
+                  <View className="items-center mb-2">
+                    <Image
+                      source={item.avatar_url ? { uri: item.avatar_url } : require('../../../assets/icon.png')}
+                      style={{ width: 64, height: 64, borderRadius: 32 }}
+                      contentFit="cover"
+                    />
+                  </View>
+                  <Text className="text-foreground font-bold text-sm text-center" numberOfLines={1}>
+                    @{item.username}
+                  </Text>
+                  <View className="flex-row flex-wrap justify-center gap-1 mt-1">
+                    {!!item.role && (
+                      <Text className="text-purple-300 text-[11px]" numberOfLines={1}>{item.role}</Text>
+                    )}
+                    {item.activity_band === 'today' && (
+                      <Text className="text-emerald-400 text-[10px]">· {t('Discover.activeToday')}</Text>
+                    )}
+                  </View>
+                  <Text className="text-muted-foreground text-[11px] text-center mt-0.5" numberOfLines={1}>
+                    {[displayDist, item.location_region].filter(Boolean).join(' · ') || (item.is_showcase ? t('Discover.fromForum') : '')}
+                  </Text>
+                  {item.compatibility?.percentage != null && (
+                    <View className="mt-1.5 self-center bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 rounded-full">
+                      <Text className="text-rose-300 text-[11px] font-bold">{item.compatibility.percentage}%</Text>
+                    </View>
+                  )}
+                  <TouchableOpacity
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      if (item.is_showcase) void handleInviteShowcase(item.id);
+                      else void handleFollow(item.id);
+                    }}
+                    className={`mt-2.5 py-1.5 rounded-full items-center ${item.is_showcase ? 'bg-amber-500/20' : isFollowed ? 'bg-muted' : 'bg-rose-500/20'}`}
+                  >
+                    <Text className={`text-xs font-semibold ${item.is_showcase ? 'text-amber-300' : isFollowed ? 'text-muted-foreground' : 'text-rose-300'}`}>
+                      {item.is_showcase ? t('邀请加入') : isFollowed ? t('Profile.following') : t('关注')}
+                    </Text>
+                  </TouchableOpacity>
+                </TouchableOpacity>
+              );
+            }}
+            ListFooterComponent={loading ? <ActivityIndicator color="#9370DB" className="my-4" /> : null}
           />
+        ) : currentProfile ? (
+          <View className="w-full flex-1 justify-center items-center">
+            {nextProfile && (
+              <DiscoverCard
+                key={`back-${nextProfile.id}`}
+                profile={nextProfile}
+                isBackCard
+                onDismiss={() => {}}
+                onFollow={() => {}}
+                forumBaseUrl={FORUM_BASE_URL}
+              />
+            )}
+            <DiscoverCard
+              key={currentProfile.id}
+              profile={currentProfile}
+              onDismiss={handleDismiss}
+              onSkip={handleSkip}
+              onFollow={handleFollow}
+              onMessage={(id) => void handleMessage(id)}
+              onInvite={handleInviteShowcase}
+              forumBaseUrl={FORUM_BASE_URL}
+            />
+          </View>
         ) : null}
       </View>
 
       {/* Filter modal */}
       <Modal visible={filterVisible} transparent animationType="slide" onRequestClose={() => setFilterVisible(false)}>
         <Pressable onPress={() => setFilterVisible(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
-          <Pressable onPress={e => e.stopPropagation()} className="bg-background rounded-t-3xl p-6" style={{ maxHeight: '80%' }}>
-            <View className="flex-row justify-between items-center mb-6">
+          <Pressable onPress={e => e.stopPropagation()} className="bg-background rounded-t-3xl p-6" style={{ maxHeight: '85%' }}>
+            <View className="flex-row justify-between items-center mb-4">
               <Text className="text-xl font-bold text-foreground">{t("筛选")}</Text>
               <TouchableOpacity onPress={() => setFilterVisible(false)}>
                 <LucideIcons.X size={20} color="#a1a1aa" />
               </TouchableOpacity>
             </View>
 
-            {/* Radius filter — only shown when GPS is available */}
-            {hasCoords && (
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {/* Radius filter — only shown when GPS is available */}
+              {hasCoords && (
+                <View className="mb-6">
+                  <Text className="text-foreground font-bold mb-3">{t("距离")}</Text>
+                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                    <View className="flex-row gap-2">
+                      {RADIUS_OPTIONS.map(opt => {
+                        const active = draftRadius === opt;
+                        return (
+                          <TouchableOpacity
+                            key={String(opt)}
+                            onPress={() => setDraftRadius(active ? null : opt)}
+                            className={`px-4 py-2 rounded-full ${active ? 'bg-rose-500' : 'bg-card border border-border'}`}
+                          >
+                            <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
+                              {opt === null ? t("不限") : t('Discover.radiusKm', { count: opt })}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
+                    </View>
+                  </ScrollView>
+                  {draftRadius !== null && !draftRegion && (
+                    <View className="flex-row items-center justify-between mt-4 bg-card border border-border rounded-xl px-3.5 py-2.5">
+                      <Text className="text-foreground text-sm flex-1 mr-2">{t("Discover.includeCityOnly")}</Text>
+                      <Switch value={draftIncludeCityOnly} onValueChange={setDraftIncludeCityOnly} />
+                    </View>
+                  )}
+                </View>
+              )}
+
+              <FilterSection
+                title={t("地区")}
+                options={regions}
+                selected={draftRegion}
+                onSelect={setDraftRegion}
+              />
+
+              <FilterSection
+                title={t("角色")}
+                options={roles}
+                selected={draftRole}
+                onSelect={setDraftRole}
+              />
+
+              {kinkOptions.length > 0 && (
+                <FilterSection
+                  title={t("Discover.kinkFilter")}
+                  options={kinkOptions}
+                  selected={draftKink}
+                  onSelect={setDraftKink}
+                />
+              )}
+
               <View className="mb-6">
-                <Text className="text-foreground font-bold mb-3">{t("距离")}</Text>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                  <View className="flex-row gap-2">
-                    {RADIUS_OPTIONS.map(opt => {
-                      const active = draftRadius === opt.value;
-                      return (
-                        <TouchableOpacity
-                          key={String(opt.value)}
-                          onPress={() => setDraftRadius(active ? null : opt.value)}
-                          className={`px-4 py-2 rounded-full ${active ? 'bg-rose-500' : 'bg-card border border-border'}`}
-                        >
-                          <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
-                            {opt.value === null ? t("不限") : opt.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
-                </ScrollView>
+                <Text className="text-foreground font-bold mb-3">{t("Discover.minCompatTitle")}</Text>
+                <View className="flex-row flex-wrap gap-2">
+                  {COMPAT_OPTIONS.map(opt => {
+                    const active = draftMinCompat === opt;
+                    return (
+                      <TouchableOpacity
+                        key={String(opt)}
+                        onPress={() => setDraftMinCompat(active ? null : opt)}
+                        className={`px-4 py-2 rounded-full ${active ? 'bg-purple-600' : 'bg-card border border-border'}`}
+                      >
+                        <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
+                          {opt === null ? t("不限") : `≥ ${opt}%`}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
-            )}
-
-            <FilterSection
-              title={t("地区")}
-              options={regions}
-              selected={draftRegion}
-              onSelect={setDraftRegion}
-            />
-
-            <FilterSection
-              title={t("角色")}
-              options={roles}
-              selected={draftRole}
-              onSelect={setDraftRole}
-            />
+            </ScrollView>
 
             <View className="flex-row gap-3 mt-4">
               <TouchableOpacity
                 onPress={() => {
                   setDraftRegion(null);
                   setDraftRole(null);
+                  setDraftKink(null);
+                  setDraftMinCompat(null);
                   setDraftRadius(null);
+                  setDraftIncludeCityOnly(false);
                   setSelectedRegion(null);
                   setSelectedRole(null);
+                  setSelectedKink(null);
+                  setSelectedMinCompat(null);
                   setSelectedRadius(null);
+                  setSelectedIncludeCityOnly(false);
                   setFilterVisible(false);
                 }}
                 accessibilityRole="button"
@@ -551,7 +869,10 @@ export default function DiscoverScreen() {
                 onPress={() => {
                   setSelectedRegion(draftRegion);
                   setSelectedRole(draftRole);
+                  setSelectedKink(draftKink);
+                  setSelectedMinCompat(draftMinCompat);
                   setSelectedRadius(draftRadius);
+                  setSelectedIncludeCityOnly(draftIncludeCityOnly);
                   setFilterVisible(false);
                 }}
                 accessibilityRole="button"
@@ -603,7 +924,7 @@ export default function DiscoverScreen() {
               </View>
             ) : (
               <Text className="text-muted-foreground text-sm mb-4">
-                {t('Discover.noUnusedInvites')}
+                {inviteStatus === 'all_allocated' ? t('Discover.allInvitesAllocated') : t('Discover.noUnusedInvites')}
               </Text>
             )}
 
@@ -631,6 +952,43 @@ export default function DiscoverScreen() {
                 <Text className="text-foreground font-bold text-sm">{t('Discover.manageInvites')}</Text>
               </TouchableOpacity>
             </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Quick location privacy switcher modal */}
+      <Modal visible={privacyModalVisible} transparent animationType="fade" onRequestClose={() => setPrivacyModalVisible(false)}>
+        <Pressable onPress={() => setPrivacyModalVisible(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: 24 }}>
+          <Pressable onPress={e => e.stopPropagation()} className="bg-card border border-border rounded-3xl p-6">
+            <View className="flex-row justify-between items-center mb-4">
+              <Text className="text-lg font-bold text-foreground">{t('Discover.quickPrivacyTitle')}</Text>
+              <TouchableOpacity onPress={() => setPrivacyModalVisible(false)}>
+                <LucideIcons.X size={20} color="#a1a1aa" />
+              </TouchableOpacity>
+            </View>
+            {([
+              { value: 'precise' as LocationVisibility, label: t('Settings.locationPrecise'), desc: t('Settings.locationPreciseDesc'), icon: LucideIcons.Navigation },
+              { value: 'city_only' as LocationVisibility, label: t('Settings.locationCityOnly'), desc: t('Settings.locationCityOnlyDesc'), icon: LucideIcons.MapPin },
+              { value: 'hidden' as LocationVisibility, label: t('Settings.locationHidden'), desc: t('Settings.locationHiddenDesc'), icon: LucideIcons.EyeOff },
+            ]).map(opt => {
+              const active = locationInfo?.visibility === opt.value;
+              const Icon = opt.icon;
+              return (
+                <TouchableOpacity
+                  key={opt.value}
+                  onPress={() => void handleChangePrivacy(opt.value)}
+                  disabled={savingPrivacy}
+                  className={`flex-row items-center p-3 rounded-xl mb-2 ${active ? 'bg-rose-500/20 border border-rose-500/40' : 'bg-background border border-border'}`}
+                >
+                  <Icon size={18} color={active ? '#f43f5e' : '#a1a1aa'} />
+                  <View className="flex-1 ml-3">
+                    <Text className={`text-sm font-bold ${active ? 'text-rose-400' : 'text-foreground'}`}>{opt.label}</Text>
+                    <Text className="text-xs text-muted-foreground">{opt.desc}</Text>
+                  </View>
+                  {active && <LucideIcons.Check size={16} color="#f43f5e" />}
+                </TouchableOpacity>
+              );
+            })}
           </Pressable>
         </Pressable>
       </Modal>

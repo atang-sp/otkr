@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@otkr/types';
-import { BusinessError } from './rules';
+import { ASK_PERMISSIONS, BusinessError, type AskPermission, validateAskPermission, validateAskPrompt } from './rules';
 
 // Public operations only: do not couple consumers to SDK private class members
 // (SSR and native clients can resolve through different package instances).
@@ -102,6 +102,42 @@ export async function getProfileWithInviter(client: Client, userId: string) {
   if (error) throw new BusinessError('database', 'Could not load profile.');
   const row = data as unknown as typeof data & { invited_by_profile: { username: string; avatar_url: string | null } | Array<{ username: string; avatar_url: string | null }> | null };
   return { ...row, invited_by_profile: Array.isArray(row.invited_by_profile) ? row.invited_by_profile[0] ?? null : row.invited_by_profile };
+}
+
+export interface ProfileAskSettings {
+  allowAnonymousAsks: boolean;
+  askPermission: AskPermission;
+  askPrompt: string | null;
+}
+
+export async function getProfileAskSettings(client: Client, userId: string): Promise<ProfileAskSettings> {
+  const { data, error } = await client
+    .from('profiles')
+    .select('allow_anonymous_asks, ask_permission, ask_prompt')
+    .eq('id', userId)
+    .single();
+  if (error) throw new BusinessError('database', 'Could not load ask settings.');
+  const perm = ASK_PERMISSIONS.includes(data.ask_permission as AskPermission)
+    ? (data.ask_permission as AskPermission)
+    : 'everyone';
+  return {
+    allowAnonymousAsks: data.allow_anonymous_asks,
+    askPermission: perm,
+    askPrompt: data.ask_prompt ?? null,
+  };
+}
+
+export async function updateProfileAskSettings(
+  client: Client,
+  userId: string,
+  settings: Partial<ProfileAskSettings>,
+): Promise<void> {
+  const patch: Database['public']['Tables']['profiles']['Update'] = {};
+  if (settings.allowAnonymousAsks !== undefined) patch.allow_anonymous_asks = settings.allowAnonymousAsks;
+  if (settings.askPermission !== undefined) patch.ask_permission = validateAskPermission(settings.askPermission);
+  if (settings.askPrompt !== undefined) patch.ask_prompt = validateAskPrompt(settings.askPrompt);
+  const { error } = await client.from('profiles').update(patch).eq('id', userId).select('id').single();
+  if (error) throw new BusinessError('database', 'Setting was not saved. Please retry.');
 }
 
 export async function getAnonymousAsksAllowed(client: Client, userId: string): Promise<boolean> {

@@ -17,17 +17,20 @@ import { bottleText } from '../utils/preference-bottles';
 interface DiscoverCardProps {
   profile: DiscoverProfile;
   onDismiss: () => void;
+  onSkip?: (profile: DiscoverProfile) => void;
   onFollow: (profileId: string) => void;
+  onMessage?: (profileId: string) => void;
   onInvite?: (profileId: string) => void;
   forumBaseUrl?: string;
+  isBackCard?: boolean;
 }
 
-export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, forumBaseUrl }: DiscoverCardProps) {
+export default function DiscoverCard({ profile, onDismiss, onSkip, onFollow, onMessage, onInvite, forumBaseUrl, isBackCard = false }: DiscoverCardProps) {
   const { t } = useLanguage();
   const router = useRouter();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const swipeThreshold = Math.max(80, screenWidth * 0.28);
-  const maxCardHeight = Math.max(360, screenHeight * 0.72);
+  const maxCardHeight = Math.max(360, screenHeight * 0.70);
   const isShowcase = !!profile.is_showcase;
   const sourceUsername = profile.source_username;
 
@@ -37,6 +40,7 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
   const opacity = useSharedValue(1);
 
   const dismiss = (direction: 'left' | 'right') => {
+    if (isBackCard) return;
     const target = direction === 'left' ? -screenWidth * 1.5 : screenWidth * 1.5;
     translateX.value = withTiming(target, { duration: 300 });
     opacity.value = withTiming(0, { duration: 300 }, () => {
@@ -44,10 +48,13 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
     });
     if (direction === 'right') {
       runOnJS(isShowcase && onInvite ? onInvite : onFollow)(profile.id);
+    } else if (onSkip) {
+      runOnJS(onSkip)(profile);
     }
   };
 
   const panGesture = Gesture.Pan()
+    .enabled(!isBackCard)
     .activeOffsetX([-18, 18])
     .onUpdate((event) => {
       translateX.value = event.translationX;
@@ -64,14 +71,22 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
       }
     });
 
-  const cardStyle = useAnimatedStyle(() => ({
-    transform: [
-      { translateX: translateX.value },
-      { translateY: translateY.value },
-      { rotate: `${rotation.value}deg` },
-    ],
-    opacity: opacity.value,
-  }));
+  const cardStyle = useAnimatedStyle(() => {
+    if (isBackCard) {
+      return {
+        transform: [{ scale: 0.95 }, { translateY: 14 }],
+        opacity: 0.72,
+      };
+    }
+    return {
+      transform: [
+        { translateX: translateX.value },
+        { translateY: translateY.value },
+        { rotate: `${rotation.value}deg` },
+      ],
+      opacity: opacity.value,
+    };
+  });
 
   const leftIndicatorStyle = useAnimatedStyle(() => ({
     opacity: Math.max(0, -translateX.value / swipeThreshold) * 0.8,
@@ -88,7 +103,8 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
   return (
     <GestureDetector gesture={panGesture}>
       <Animated.View
-        style={[cardStyle, { position: 'absolute', width: '100%', maxHeight: maxCardHeight }]}
+        pointerEvents={isBackCard ? 'none' : 'auto'}
+        style={[cardStyle, { position: 'absolute', width: '100%', maxHeight: maxCardHeight, zIndex: isBackCard ? 0 : 1 }]}
         className="bg-card border border-border rounded-3xl overflow-hidden"
       >
         {/* Swipe indicators */}
@@ -114,18 +130,23 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
             </View>
           )}
 
-          {/* Avatar */}
-          <View className={`items-center ${isShowcase ? 'pt-3' : 'pt-6'} pb-3`}>
-            <Image
-              source={avatarSource}
-              style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: '#18181b' }}
-            />
-          </View>
-
-          {/* Username */}
-          <View className="items-center px-6 pb-2">
-            <Text className="text-2xl font-bold text-foreground text-center">{profile.username}</Text>
-          </View>
+          {/* Avatar & Username */}
+          <TouchableOpacity
+            disabled={isShowcase}
+            activeOpacity={isShowcase ? 1 : 0.8}
+            onPress={() => router.push(`/profile/${profile.username}`)}
+            className={`items-center ${isShowcase ? 'pt-3' : 'pt-6'}`}
+          >
+            <View className="pb-3">
+              <Image
+                source={avatarSource}
+                style={{ width: 104, height: 104, borderRadius: 52, backgroundColor: '#18181b' }}
+              />
+            </View>
+            <View className="items-center px-6 pb-2">
+              <Text className="text-2xl font-bold text-foreground text-center">{profile.username}</Text>
+            </View>
+          </TouchableOpacity>
 
           {/* Compatibility badge */}
           {profile.compatibility && profile.compatibility.percentage !== null && (
@@ -151,15 +172,28 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
             {(() => {
               const label = formatDistanceLabel(profile.distance_km);
               if (!label) return null;
+              const display = label === 'sameCity'
+                ? t('同城')
+                : label === '< 1 km'
+                  ? t('Discover.distanceLt1')
+                  : label === '1-5 km'
+                    ? t('Discover.distance1to5')
+                    : t('Discover.distance5to20');
               return (
                 <View className="px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 flex-row items-center">
                   <LucideIcons.Navigation size={12} color="#22c55e" />
-                  <Text className="text-green-500 text-sm font-medium ml-1">
-                    {label === 'sameCity' ? t('同城') : label}
-                  </Text>
+                  <Text className="text-green-500 text-sm font-medium ml-1">{display}</Text>
                 </View>
               );
             })()}
+            {profile.activity_band && (
+              <View className="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex-row items-center">
+                <LucideIcons.Sparkles size={12} color="#10b981" />
+                <Text className="text-emerald-400 text-sm font-medium ml-1">
+                  {profile.activity_band === 'today' ? t('Discover.activeToday') : t('Discover.activeThisWeek')}
+                </Text>
+              </View>
+            )}
             {!!profile.location_region && (
               <View className="px-3 py-1.5 rounded-full bg-muted flex-row items-center">
                 <LucideIcons.MapPin size={12} color="#a1a1aa" />
@@ -251,13 +285,33 @@ export default function DiscoverCard({ profile, onDismiss, onFollow, onInvite, f
               </TouchableOpacity>
 
               <TouchableOpacity
-                onPress={() => router.push(`/profile/${profile.username}/ask`)}
+                onPress={() => {
+                  const overlap = profile.compatibility?.overlap?.slice(0, 3)
+                    .map(label => (profile.compatibility?.localizeLabels ? bottleText(t, label) : label))
+                    .join(' · ');
+                  router.push(
+                    overlap
+                      ? { pathname: '/profile/[username]/ask', params: { username: profile.username, context: overlap } }
+                      : `/profile/${profile.username}/ask`,
+                  );
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={t("提问")}
                 className="w-14 h-14 rounded-full bg-muted items-center justify-center"
               >
                 <LucideIcons.MessageSquare size={24} color="#8b5cf6" />
               </TouchableOpacity>
+
+              {onMessage && (
+                <TouchableOpacity
+                  onPress={() => onMessage(profile.id)}
+                  accessibilityRole="button"
+                  accessibilityLabel={t("Message")}
+                  className="w-14 h-14 rounded-full bg-muted items-center justify-center"
+                >
+                  <LucideIcons.Send size={22} color="#38bdf8" />
+                </TouchableOpacity>
+              )}
 
               <TouchableOpacity
                 onPress={() => dismiss('right')}

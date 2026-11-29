@@ -345,3 +345,127 @@ DO $$ BEGIN
  BEGIN PERFORM get_following_post_ids(); RAISE EXCEPTION 'anonymous following accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
 END $$;
 RESET ROLE;
+
+-- Phase 1 assertions: admin isolation, bottle pinning/bottle-only posts,
+-- non-anonymous asker identity, answer post deletion revert, and welcome ask notifications
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+UPDATE profiles SET role='admin' WHERE id=auth.uid();
+SELECT assert_true(NOT is_admin(), 'setting profile role to admin does not grant admin access');
+
+INSERT INTO bottle_templates(id,creator_id,title,schema)
+VALUES ('40000000-0000-4000-8000-000000000011', auth.uid(), 'pin-tpl', '[{"section_name":"S","labels":["A"]}]');
+INSERT INTO user_bottles(id,user_id,template_id,answers,color_hex)
+VALUES ('41000000-0000-4000-8000-000000000011', auth.uid(), '40000000-0000-4000-8000-000000000011', '{"A":80}', '#9370DB');
+SELECT pin_user_bottle('41000000-0000-4000-8000-000000000011');
+SELECT assert_true((SELECT is_pinned FROM user_bottles WHERE id='41000000-0000-4000-8000-000000000011'), 'pin_user_bottle marks target bottle pinned');
+INSERT INTO posts(author_id, user_bottle_id, caption) VALUES (auth.uid(), '41000000-0000-4000-8000-000000000011', NULL);
+SELECT assert_true((SELECT count(*)=1 FROM posts WHERE user_bottle_id='41000000-0000-4000-8000-000000000011' AND caption IS NULL), 'bottle-only post without caption succeeds');
+
+-- Named vs anonymous ask exposure + deletion revert + welcome self-ask notification suppression
+INSERT INTO asks(id, recipient_id, asker_id, content, is_anonymous)
+VALUES
+  ('10000000-0000-4000-8000-000000000091', '00000000-0000-4000-8000-000000000002', auth.uid(), 'named question', false),
+  ('10000000-0000-4000-8000-000000000092', '00000000-0000-4000-8000-000000000002', auth.uid(), 'secret question', true);
+RESET ROLE;
+INSERT INTO asks(id, recipient_id, asker_id, content, is_anonymous)
+VALUES ('10000000-0000-4000-8000-000000000093', '00000000-0000-4000-8000-000000000001', '00000000-0000-4000-8000-000000000001', 'self welcome ask', true);
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+SELECT assert_true((SELECT count(*)=0 FROM notifications WHERE ask_id='10000000-0000-4000-8000-000000000093'), 'self-ask icebreaker creates no ASK_RECEIVED notification');
+
+DO $$ DECLARE v_ans_id uuid;
+BEGIN
+  v_ans_id := publish_post(jsonb_build_object('caption','self reply','tags','[]'::jsonb,'visibility','public'), ARRAY['10000000-0000-4000-8000-000000000093']::uuid[]);
+  PERFORM assert_true((SELECT count(*)=0 FROM notifications WHERE ask_id='10000000-0000-4000-8000-000000000093' AND type='ASK_ANSWERED'), 'answering self-ask creates no ASK_ANSWERED notification');
+END $$;
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+DO $$ DECLARE v_post_id uuid;
+BEGIN
+  v_post_id := publish_post(jsonb_build_object('caption','public qa answer','tags','[]'::jsonb,'visibility','public'), ARRAY['10000000-0000-4000-8000-000000000091','10000000-0000-4000-8000-000000000092']::uuid[]);
+  PERFORM assert_true((SELECT asker_username='test_1' FROM answered_asks WHERE id='10000000-0000-4000-8000-000000000091'), 'named answered ask exposes asker_username');
+  PERFORM assert_true((SELECT asker_username IS NULL AND asker_id IS NULL FROM answered_asks WHERE id='10000000-0000-4000-8000-000000000092'), 'anonymous answered ask hides asker identity');
+  PERFORM delete_own_post(v_post_id);
+  PERFORM assert_true((SELECT status='PENDING' AND post_id IS NULL FROM asks WHERE id='10000000-0000-4000-8000-000000000091'), 'deleting answer post reverts ask back to PENDING');
+  PERFORM assert_true((SELECT count(*)=0 FROM notifications WHERE ask_id='10000000-0000-4000-8000-000000000091' AND type='ASK_ANSWERED'), 'deleting answer post removes dead ASK_ANSWERED notification');
+END $$;
+RESET ROLE;
+
+-- Phase 2 assertions: new official bottle templates & respondents,
+-- 4-level ask_permission, anonymous-preserving ask_sender_blocks, history/restore/retract/Q&A RPCs, and ask rate limits
+SELECT assert_true((SELECT count(*)=2 FROM bottle_templates WHERE creator_id IS NULL AND title IN ('tpl_advanced_title', 'tpl_limits_title')), 'phase 2 seeds 2 additional official templates');
+
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((SELECT count(*)=1 FROM get_template_respondents('40000000-0000-4000-8000-000000000011') WHERE user_id='00000000-0000-4000-8000-000000000001'), 'get_template_respondents returns non-blocked respondents with their answers');
+
+-- 4-level ask_permission + ask_prompt
+UPDATE profiles SET ask_permission='mutuals', ask_prompt='Follow each other first' WHERE id=auth.uid();
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+SELECT assert_true((SELECT NOT can_ask AND ask_permission='mutuals' AND ask_prompt='Follow each other first' FROM get_ask_profile('test_2')), 'get_ask_profile enforces mutuals permission accurately');
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO asks(recipient_id, asker_id, content) VALUES('00000000-0000-4000-8000-000000000002', auth.uid(), 'blocked by mutuals policy');
+    RAISE EXCEPTION 'mutuals ask_permission bypassed';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+END $$;
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+UPDATE profiles SET ask_permission='followers' WHERE id=auth.uid();
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+INSERT INTO follows(follower_id, following_id) VALUES(auth.uid(), '00000000-0000-4000-8000-000000000002');
+SELECT assert_true((SELECT can_ask FROM get_ask_profile('test_2')), 'follower passes followers-only ask_permission');
+
+INSERT INTO asks(id, recipient_id, asker_id, content, is_anonymous)
+VALUES ('10000000-0000-4000-8000-000000000095', '00000000-0000-4000-8000-000000000002', auth.uid(), 'retractable ask', true);
+SELECT assert_true((SELECT status='PENDING' FROM get_sent_asks() WHERE id='10000000-0000-4000-8000-000000000095'), 'get_sent_asks shows pending outgoing question');
+SELECT retract_ask('10000000-0000-4000-8000-000000000095');
+SELECT assert_true((SELECT count(*)=0 FROM get_sent_asks() WHERE id='10000000-0000-4000-8000-000000000095'), 'retract_ask deletes pending outgoing question');
+
+-- Anonymous block & report preserves sender anonymity while shielding recipient
+INSERT INTO asks(id, recipient_id, asker_id, content, is_anonymous)
+VALUES ('10000000-0000-4000-8000-000000000096', '00000000-0000-4000-8000-000000000002', auth.uid(), 'harassing anon msg', true);
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true((block_anonymous_asker('10000000-0000-4000-8000-000000000096', 'harassment', 'repeated spam'))->>'blocked'='true'
+  AND (block_anonymous_asker('10000000-0000-4000-8000-000000000096', NULL, NULL))->>'reported'='false', 'block_anonymous_asker blocks and files one report');
+SELECT assert_true((SELECT count(*)=0 FROM get_own_blocks()), 'anonymous ask block does not leak sender into public blocks table');
+SELECT assert_true((SELECT source_preview='harassing anon msg' FROM get_ask_blocks() WHERE source_ask_id='10000000-0000-4000-8000-000000000096'), 'get_ask_blocks exposes only preview snippet');
+SELECT assert_true((SELECT count(*)=0 FROM get_inbox_asks() WHERE id='10000000-0000-4000-8000-000000000096'), 'blocked ask disappears from pending inbox');
+
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+SELECT assert_true(NOT users_can_interact('00000000-0000-4000-8000-000000000002'), 'ask_sender_blocks stops blocked anonymous sender from interacting with recipient');
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
+SELECT assert_true(users_can_interact('00000000-0000-4000-8000-000000000003'), 'recipient experiences zero side-channel reveal when checking harasser profile');
+
+SELECT unblock_anonymous_asker((SELECT id FROM get_ask_blocks() LIMIT 1));
+SELECT assert_true((SELECT count(*)=0 FROM get_ask_blocks()), 'unblock_anonymous_asker removes block entry');
+
+-- History, restore, answered Q&A tab, and rate-limit trigger
+SELECT reject_ask('10000000-0000-4000-8000-000000000091');
+SELECT assert_true((SELECT status='REJECTED' FROM get_inbox_history('REJECTED') WHERE id='10000000-0000-4000-8000-000000000091'), 'get_inbox_history lists rejected asks');
+SELECT restore_ask('10000000-0000-4000-8000-000000000091');
+SELECT assert_true((SELECT count(*)=1 FROM get_inbox_asks() WHERE id='10000000-0000-4000-8000-000000000091'), 'restore_ask moves rejected ask back to PENDING');
+
+DO $$ DECLARE v_qa_post uuid;
+BEGIN
+  v_qa_post := publish_post(jsonb_build_object('caption','qa tab post','tags','[]'::jsonb,'visibility','public'), ARRAY['10000000-0000-4000-8000-000000000091']::uuid[]);
+  PERFORM assert_true((SELECT status='ANSWERED' AND post_id=v_qa_post FROM get_inbox_history('ANSWERED') WHERE id='10000000-0000-4000-8000-000000000091'), 'get_inbox_history shows answered ask and answer post');
+  PERFORM assert_true((SELECT count(*)=1 FROM get_profile_qa_post_ids('00000000-0000-4000-8000-000000000002') WHERE id=v_qa_post), 'get_profile_qa_post_ids returns profile Q&A post');
+END $$;
+
+-- Rate limit: 6th recent question from same asker to same recipient fails
+SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000003',false);
+INSERT INTO asks(recipient_id, asker_id, content) VALUES ('00000000-0000-4000-8000-000000000002', auth.uid(), 'q2');
+INSERT INTO asks(recipient_id, asker_id, content) VALUES ('00000000-0000-4000-8000-000000000002', auth.uid(), 'q3');
+INSERT INTO asks(recipient_id, asker_id, content) VALUES ('00000000-0000-4000-8000-000000000002', auth.uid(), 'q4');
+DO $$ BEGIN
+  BEGIN
+    INSERT INTO asks(recipient_id, asker_id, content) VALUES ('00000000-0000-4000-8000-000000000002', auth.uid(), 'q5 burst');
+    RAISE EXCEPTION 'ask per-pair rate limit bypassed';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
+  END;
+END $$;
+RESET ROLE;

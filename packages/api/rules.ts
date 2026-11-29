@@ -2,6 +2,8 @@ import type { Database } from '@otkr/types';
 
 export type Visibility = Database['public']['Enums']['post_visibility'];
 export const VISIBILITIES: readonly Visibility[] = ['public', 'followers_only', 'mutuals_only', 'private'];
+export type AskPermission = 'everyone' | 'followers' | 'mutuals' | 'off';
+export const ASK_PERMISSIONS: readonly AskPermission[] = ['everyone', 'followers', 'mutuals', 'off'];
 export const SENSITIVE_TAGS = ['blood', 'hardcore', 'gore', 'violence', 'nsfw'];
 
 export class BusinessError extends Error {
@@ -35,6 +37,21 @@ export function validateQuestionInput(value: string) {
   const content = value.trim();
   if (!content || content.length > 500) throw new BusinessError('validation', 'Question must contain 1-500 characters.');
   return content;
+}
+
+export function validateAskPermission(value: unknown): AskPermission {
+  if (!ASK_PERMISSIONS.includes(value as AskPermission)) {
+    throw new BusinessError('validation', 'Invalid question permission.');
+  }
+  return value as AskPermission;
+}
+
+export function validateAskPrompt(value: unknown): string | null {
+  const prompt = String(value ?? '').trim() || null;
+  if (prompt && prompt.length > 200) {
+    throw new BusinessError('validation', 'Ask prompt cannot exceed 200 characters.');
+  }
+  return prompt;
 }
 
 export function normalizeVisibility(value: unknown): Visibility {
