@@ -555,4 +555,5 @@ SELECT assert_true((SELECT status='REJECTED' FROM asks WHERE id='90000000-0000-4
 SELECT assert_true((SELECT count(*)=1 FROM ask_sender_blocks WHERE recipient_id='00000000-0000-4000-8000-000000000002' AND blocked_sender_id='00000000-0000-4000-8000-000000000098'), 'anonymous ask sender is blocked in ask_sender_blocks');
 SELECT assert_true((SELECT is_banned FROM profiles WHERE id='00000000-0000-4000-8000-000000000098')
   AND (SELECT is_banned FROM profiles WHERE id='00000000-0000-4000-8000-000000000099'), 'ban_user cascades to downstream invited accounts');
+SELECT assert_true((SELECT count(*)=2 FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('push_on_notification_insert', 'push_on_message_insert')), 'push webhook triggers exist on notifications and messages');
 DELETE FROM admin_users WHERE user_id='00000000-0000-4000-8000-000000000001';
