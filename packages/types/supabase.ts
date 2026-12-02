@@ -6,6 +6,13 @@ export type Json =
   | { [key: string]: Json | undefined }
   | Json[]
 
+export type PostMediaItem = {
+  image_url: string
+  compressed_image_url?: string | null
+  width?: number | null
+  height?: number | null
+}
+
 export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
@@ -568,6 +575,7 @@ export type Database = {
           height: number | null
           id: string
           image_url: string | null
+          media: PostMediaItem[]
           is_nsfw: boolean
           likes_count: number
           reposts_count: number
@@ -589,6 +597,7 @@ export type Database = {
           height?: number | null
           id?: string
           image_url?: string | null
+          media?: PostMediaItem[]
           is_nsfw?: boolean
           likes_count?: number
           reposts_count?: number
@@ -609,6 +618,7 @@ export type Database = {
           height?: number | null
           id?: string
           image_url?: string | null
+          media?: PostMediaItem[]
           is_nsfw?: boolean
           likes_count?: number
           reposts_count?: number

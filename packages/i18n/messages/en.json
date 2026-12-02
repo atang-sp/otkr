@@ -130,7 +130,17 @@
     "toolQuote": "Quote",
     "toolList": "Bullet List",
     "toolNumList": "Numbered List",
-    "toolDivider": "Divider"
+    "toolDivider": "Divider",
+    "addImages": "Add Images",
+    "addMoreImages": "Add More ({count}/{max})",
+    "imagesSelected": "{count}/{max} images selected",
+    "maxImagesHint": "Up to {max} images per post. First image is the cover.",
+    "uploadingImages": "Uploading image {current}/{total}…",
+    "imageUploadFailed": "Some images failed to upload. Retry or remove them before publishing.",
+    "coverBadge": "Cover",
+    "moveLeft": "Move earlier",
+    "moveRight": "Move later",
+    "retryImage": "Retry"
   },
   "Profile": {
     "editProfile": "Edit Profile",
@@ -166,7 +176,22 @@
     "settings": "Settings",
     "likesTab": "Likes",
     "fillBottlesCta": "Fill preference bottles →",
-    "qaTab": "Q&A"
+    "qaTab": "Q&A",
+    "role_dom": "Dom",
+    "role_sub": "Sub",
+    "role_switch": "Switch",
+    "role_top": "Top",
+    "role_bottom": "Bottom",
+    "role_brat": "Brat",
+    "role_side": "Side",
+    "role_spanker": "Spanker",
+    "role_spankee": "Spankee",
+    "pronouns_she_her": "She/Her",
+    "pronouns_he_him": "He/Him",
+    "pronouns_they_them": "They/Them",
+    "pronouns_she_they": "She/They",
+    "pronouns_he_they": "He/They",
+    "pronouns_any": "Any pronouns"
   },
   "Settings": {
     "settings": "Settings",
@@ -269,7 +294,10 @@
     "removeBookmark": "Remove bookmark",
     "operationFailed": "Operation failed. Please retry.",
     "sensitiveContent": "Sensitive Content",
-    "revealContent": "Tap to reveal"
+    "revealContent": "Tap to reveal",
+    "switchToCarousel": "Carousel view",
+    "switchToGrid": "Grid view",
+    "closeGallery": "Close"
   },
   "Bottle": {
     "page_title": "Attribute Test (Demo)",
@@ -421,7 +449,7 @@
     "lim_std_check": "Recent health / hygiene check",
     "lim_safeword_traffic": "Red / Yellow / Green safewords",
     "lim_emotional_support": "Emotional reassurance & hydration",
-    "dragHint": "Tip: Drag a bottle up or down vertically to fine-tune the fill level.",
+    "dragHint": "Tip: Press and hold a bottle briefly, then drag up or down to fine-tune (swiping right away scrolls the page).",
     "you": "You",
     "matchLabel": "Preference match",
     "bidirectionalLabel": "Two-way harmony",
@@ -701,7 +729,8 @@
     "askRatePair": "Too many questions sent to this user recently. Please wait a bit.",
     "askRateHourly": "Hourly question limit reached. Please try again later.",
     "askPermission": "Choose a valid ask box permission level.",
-    "askPromptLength": "Ask prompt cannot exceed 200 characters."
+    "askPromptLength": "Ask prompt cannot exceed 200 characters.",
+    "tooManyImages": "You can attach at most 9 images per post."
   },
   "Search": {
     "title": "Search",

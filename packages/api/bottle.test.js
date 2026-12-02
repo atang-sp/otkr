@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { bottleSections, bottleAnswers, bottleCompatibility, bottleMatchDetails, preserveHistoricalAnswers } from './preference-bottles';
 import { validateTemplate, normalizeBottleInput } from './bottle-validation';
-import { getBottleShareStatus, getBottleTemplateCatalog, getTemplateRespondents, pinUserBottle, shareBottleToFeed } from './bottle';
+import { getBottleShareStatus, getBottleTemplateCatalog, getTemplateRespondents, pinUserBottle, saveUserBottle, shareBottleToFeed } from './bottle';
 test('SP grouped templates and historical tag options retain label identity', () => {
   expect(bottleSections([{ section_name: 'Tools', labels: ['Hand', 'Paddle'] }])).toEqual([{ section_name: 'Tools', labels: ['Hand', 'Paddle'] }]);
   expect(bottleSections([{ type: 'tags', label: 'Old tools', options: ['Hand'] }])).toEqual([{ section_name: 'Old tools', labels: ['Hand'] }]);
@@ -180,4 +180,99 @@ test('getBottleTemplateCatalog normalizes creator relations and getTemplateRespo
   const resp = await getTemplateRespondents(client, 't1', { limit: 15, offset: 5 });
   expect(resp).toEqual([{ user_id: 'u-2', username: 'alice' }]);
   expect(rpcCalls).toEqual([['get_template_respondents', { p_template_id: 't1', p_limit: 15, p_offset: 5 }]]);
+});
+
+test('saveUserBottle inserts new bottles and updates only granted mutable columns for existing bottles', async () => {
+  const ops = [];
+  let existingRow = null;
+  const client = {
+    from(table) {
+      if (table === 'bottle_templates') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  async single() {
+                    return {
+                      data: {
+                        id: 'tpl-1',
+                        schema: [{ section_name: 'Tools', labels: ['Hand', 'Paddle'] }],
+                      },
+                      error: null,
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      if (table === 'user_bottles') {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  eq() {
+                    return {
+                      async maybeSingle() {
+                        return { data: existingRow, error: null };
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+          insert(payload) {
+            ops.push({ type: 'insert', payload });
+            return {
+              select() {
+                return {
+                  async single() {
+                    return { data: { id: 'ub-1', ...payload }, error: null };
+                  },
+                };
+              },
+            };
+          },
+          update(payload) {
+            ops.push({ type: 'update', payload });
+            return {
+              eq() {
+                return {
+                  eq() {
+                    return {
+                      select() {
+                        return {
+                          async single() {
+                            return { data: { id: 'ub-1', ...payload }, error: null };
+                          },
+                        };
+                      },
+                    };
+                  },
+                };
+              },
+            };
+          },
+        };
+      }
+      throw new Error(`Unexpected table ${table}`);
+    },
+  };
+
+  await saveUserBottle(client, 'u-1', 'tpl-1', { Hand: 50 }, '#9370DB');
+  expect(ops[0].type).toBe('insert');
+  expect(ops[0].payload.user_id).toBe('u-1');
+  expect(ops[0].payload.template_id).toBe('tpl-1');
+
+  existingRow = { id: 'ub-1', answers: { Hand: 50, Paddle: 0, legacy_note: 'keep' } };
+  await saveUserBottle(client, 'u-1', 'tpl-1', { Hand: 75, Paddle: 25 }, '#ef4444');
+  expect(ops[1].type).toBe('update');
+  expect(ops[1].payload.user_id).toBeUndefined();
+  expect(ops[1].payload.template_id).toBeUndefined();
+  expect(ops[1].payload.answers).toEqual({ Hand: 75, Paddle: 25, legacy_note: 'keep' });
+  expect(ops[1].payload.color_hex).toBe('#ef4444');
 });

@@ -6,6 +6,7 @@ import { useState, useCallback, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import { supabase } from '../../../../utils/supabase';
 import { loadFollowingPage, getProfileByUsername } from '@otkr/api';
+import { localizeRole } from '../../../../utils/profile-labels';
 
 type FollowUser = { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null; followed_at: string };
 
@@ -53,7 +54,7 @@ export default function FollowingScreen() {
                 <Image source={item.avatar_url ? { uri: item.avatar_url } : require('../../../../assets/icon.png')} className="w-12 h-12 rounded-full bg-muted mr-3" />
                 <View className="flex-1 min-w-0">
                   <Text numberOfLines={1} className="text-base font-bold text-foreground">{item.username}</Text>
-                  {!!item.role && <Text numberOfLines={1} className="text-xs text-rose-400">{item.role}</Text>}
+                  {!!item.role && <Text numberOfLines={1} className="text-xs text-rose-400">{localizeRole(t, item.role)}</Text>}
                   {!!item.bio && <Text numberOfLines={2} className="text-sm text-muted-foreground mt-0.5">{item.bio}</Text>}
                 </View>
               </TouchableOpacity>

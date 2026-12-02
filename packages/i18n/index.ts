@@ -37,6 +37,7 @@ const errorAliases: Record<string, string> = {
   'Use at most 400 preferences, each no longer than 30 characters.': 'Validation.preferences',
   'Invalid post visibility.': 'Validation.visibility',
   'Please provide either an image or text content.': 'Validation.needsContent',
+  'You can attach at most 9 images per post.': 'Validation.tooManyImages',
   'Only JPG, PNG, and WebP images are allowed.': 'Validation.imageFormat',
   'Please select a valid JPG, PNG, or WebP image.': 'Validation.imageFormat',
   'Invalid login credentials': 'Validation.credentials',

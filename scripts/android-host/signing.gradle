@@ -1,0 +1,21 @@
+// External init script: generated Android sources are never patched.
+import groovy.json.JsonSlurper
+allprojects { project ->
+    project.plugins.withId('com.android.application') {
+        def credentials = new JsonSlurper().parse(new File(System.getenv('OTKR_HOST_SIGNING_FILE')))
+        def signing = project.android.signingConfigs.create('otkrHostLocal') {
+            storeFile = new File(credentials.keystorePath)
+            storePassword = credentials.keystorePassword
+            keyAlias = credentials.keyAlias
+            keyPassword = credentials.keyPassword
+        }
+        project.android.buildTypes.release.signingConfig = signing
+        project.afterEvaluate {
+            def tools = [gradle: gradle.gradleVersion, compileSdk: project.android.compileSdk,
+                         buildTools: project.android.buildToolsVersion, ndk: project.android.ndkVersion,
+                         minSdk: project.android.defaultConfig.minSdkVersion.apiLevel,
+                         targetSdk: project.android.defaultConfig.targetSdkVersion.apiLevel]
+            new File(System.getenv('OTKR_HOST_TOOL_INFO')).text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(tools))
+        }
+    }
+}

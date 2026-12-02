@@ -8,6 +8,7 @@ import { Send } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
 import { markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, getConversationParticipants, type Message } from '@otkr/api';
 import { observeForeground } from '../../../utils/foreground';
+import { formatTime } from '../../../utils/time';
 import { useColorScheme } from 'nativewind';
 
 export default function ChatScreen() {
@@ -16,7 +17,7 @@ export default function ChatScreen() {
 }
 
 function ChatConversation({ id }: { id: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { colorScheme } = useColorScheme();
   const headerHeight = useHeaderHeight();
   const [messages, setMessages] = useState<Message[]>([]);
@@ -139,7 +140,7 @@ function ChatConversation({ id }: { id: string }) {
         return <View className={'px-4 py-2 flex-row ' + (isMe ? 'justify-end' : 'justify-start')}>
           <View className={'max-w-[80%] rounded-2xl px-4 py-3 ' + (isMe ? 'bg-rose-600 rounded-tr-none' : 'bg-muted rounded-tl-none')}>
             <Text className="text-foreground text-base">{item.content}</Text>
-            <Text className={'text-[10px] mt-1 ' + (isMe ? 'text-rose-200 text-right' : 'text-muted-foreground')}>{isMe && item.is_read ? t('Chat.read') + ' · ' : ''}{new Date(item.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</Text>
+            <Text className={'text-[10px] mt-1 ' + (isMe ? 'text-rose-200 text-right' : 'text-muted-foreground')}>{isMe && item.is_read ? t('Chat.read') + ' · ' : ''}{formatTime(item.created_at, locale)}</Text>
           </View>
         </View>;
       }} />}

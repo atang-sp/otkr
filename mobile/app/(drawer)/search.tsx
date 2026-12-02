@@ -9,6 +9,7 @@ import { searchPosts, searchProfiles, getTrendingTags, loadPostPage, normalizeTa
 import type { PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
 import { useFocusEffect } from 'expo-router';
+import { localizeRole } from '../../utils/profile-labels';
 
 type ProfileResult = { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null };
 type SearchTab = 'posts' | 'people' | 'tags';
@@ -196,7 +197,7 @@ export default function SearchScreen() {
                 <Image source={item.avatar_url ? { uri: item.avatar_url } : require('../../assets/icon.png')} className="w-12 h-12 rounded-full bg-muted mr-3" />
                 <View className="flex-1 min-w-0">
                   <Text numberOfLines={1} className="text-base font-bold text-foreground">{item.username}</Text>
-                  {!!item.role && <Text numberOfLines={1} className="text-xs text-rose-400">{item.role}</Text>}
+                  {!!item.role && <Text numberOfLines={1} className="text-xs text-rose-400">{localizeRole(t, item.role)}</Text>}
                   {!!item.bio && <Text numberOfLines={2} className="text-sm text-muted-foreground mt-0.5">{item.bio}</Text>}
                 </View>
               </TouchableOpacity>

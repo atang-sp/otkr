@@ -8,6 +8,7 @@ import { getProfile, validateProfileInput } from '@otkr/api';
 import * as ImagePicker from 'expo-image-picker';
 import { serverOperation } from '../../../utils/server';
 import { appendPickedImage } from '../../../utils/image-upload';
+import { localizePronouns, localizeRole } from '../../../utils/profile-labels';
 
 const fields = [
   ['username', 'Username', 30], ['bio', 'Bio', 160], ['role', 'Role', 50],
@@ -96,7 +97,9 @@ export default function EditProfileScreen() {
                         onPress={() => setForm(current => ({ ...current, [key]: active ? '' : preset }))}
                         className={`px-3 py-1 rounded-full border ${active ? 'bg-purple-600 border-purple-500' : 'bg-card border-border'}`}
                       >
-                        <Text className={`text-xs ${active ? 'text-white font-semibold' : 'text-muted-foreground'}`}>{preset}</Text>
+                        <Text className={`text-xs ${active ? 'text-white font-semibold' : 'text-muted-foreground'}`}>
+                          {key === 'role' ? localizeRole(t, preset) : key === 'pronouns' ? localizePronouns(t, preset) : preset}
+                        </Text>
                       </TouchableOpacity>
                     );
                   })}

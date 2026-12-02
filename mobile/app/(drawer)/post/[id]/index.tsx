@@ -4,6 +4,7 @@ import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, K
 import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../../utils/supabase';
+import { formatDate } from '../../../../utils/time';
 import PostItem from '../../../../components/PostItem';
 import { ContentGate } from '../../../../components/ContentPreferences';
 import { addComment, removeComment, presentPosts, getPostWithAuthor, loadCommentPage, mergeComments, toggleCommentLike as apiToggleCommentLike, loadQuoteReposts, type TimelineCursor } from '@otkr/api';
@@ -15,7 +16,7 @@ export default function PostScreen() {
   return <PostDetail key={id} id={id} />;
 }
 function PostDetail({ id }: { id: string }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const headerHeight = useHeaderHeight();
   const [post, setPost] = useState<PostWithAuthor | null>(null);
   const [comments, setComments] = useState<CommentWithAuthor[]>([]);
@@ -141,7 +142,7 @@ function PostDetail({ id }: { id: string }) {
         {quoteReposts.length > 0 && <View className="px-4 mt-4 mb-2"><Text className="text-foreground font-bold text-lg mb-2">{t('Post.quoteReposts', { count: quoteReposts.length })}</Text>{quoteReposts.slice(0, 3).map(qr => <View key={qr.id} className="border border-border rounded-lg mb-2 p-3"><Text className="text-sm font-bold text-foreground">{qr.profiles?.username ?? 'Anonymous'}</Text><Text className="text-sm text-muted-foreground mt-1" numberOfLines={2}>{qr.caption}</Text></View>)}{quoteReposts.length > 3 && <Text className="text-rose-400 text-xs">{t('Post.moreQuoteReposts', { count: quoteReposts.length - 3 })}</Text>}</View>}
         <Text className="text-foreground font-bold text-lg px-4 mt-4 mb-2">{t('Comments')}</Text></View>}
       renderItem={({ item }) => <View className="px-4 py-3 border-b border-border">
-        <View className="flex-row items-center mb-1"><Text className="text-sm font-bold text-foreground mr-2">{item.profiles?.username ?? t('Anonymous')}</Text><Text className="text-xs text-muted-foreground">{new Date(item.created_at).toLocaleDateString()}</Text></View>
+        <View className="flex-row items-center mb-1"><Text className="text-sm font-bold text-foreground mr-2">{item.profiles?.username ?? t('Anonymous')}</Text><Text className="text-xs text-muted-foreground">{formatDate(item.created_at, locale)}</Text></View>
         <Text className="text-base text-muted-foreground">{item.content}</Text>
         <View className="flex-row items-center mt-1.5 gap-4">
           {userId && <TouchableOpacity onPress={() => setReplyTarget({ id: item.id, username: item.profiles?.username ?? 'Anonymous' })} className="flex-row items-center"><LucideIcons.Reply size={14} color="#9ca3af" /><Text className="text-xs text-muted-foreground ml-1">{t('Post.reply')}</Text></TouchableOpacity>}
@@ -152,7 +153,7 @@ function PostDetail({ id }: { id: string }) {
           <View className="ml-4 mt-2 border-l-2 border-border pl-3">
             {expandedReplies[item.id] ? expandedReplies[item.id].map(reply => (
               <View key={reply.id} className="py-2">
-                <View className="flex-row items-center mb-0.5"><Text className="text-xs font-bold text-foreground mr-2">{reply.profiles?.username ?? t('Anonymous')}</Text><Text className="text-[10px] text-muted-foreground">{new Date(reply.created_at).toLocaleDateString()}</Text></View>
+                <View className="flex-row items-center mb-0.5"><Text className="text-xs font-bold text-foreground mr-2">{reply.profiles?.username ?? t('Anonymous')}</Text><Text className="text-[10px] text-muted-foreground">{formatDate(reply.created_at, locale)}</Text></View>
                 <Text className="text-sm text-muted-foreground">{reply.content}</Text>
                 {reply.author_id === userId && <TouchableOpacity accessibilityRole="button" onPress={() => deleteComment(reply.id)}><Text className="text-red-400 text-xs mt-1">{t('Delete comment')}</Text></TouchableOpacity>}
               </View>

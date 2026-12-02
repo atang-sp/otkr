@@ -8,6 +8,7 @@ import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from './BottlePoster';
 import BottleComparisonModal from './BottleComparisonModal';
 import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
+import { localizePronouns, localizeRole } from '../utils/profile-labels';
 import * as LucideIcons from 'lucide-react-native';
 import { PostList } from './PostList';
 import { useRouter, Link, useFocusEffect } from 'expo-router';
@@ -251,12 +252,12 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
             <View className="flex-row flex-wrap gap-2 mb-3">
               {!!profile.role && (
                 <View className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/20">
-                  <Text className="text-rose-500 text-xs font-medium">{profile.role}</Text>
+                  <Text className="text-rose-500 text-xs font-medium">{localizeRole(t, profile.role)}</Text>
                 </View>
               )}
               {!!profile.pronouns && (
                 <View className="px-2 py-0.5 rounded-md bg-muted">
-                  <Text className="text-muted-foreground text-xs font-medium">{profile.pronouns}</Text>
+                  <Text className="text-muted-foreground text-xs font-medium">{localizePronouns(t, profile.pronouns)}</Text>
                 </View>
               )}
               {!!profile.location_region && (

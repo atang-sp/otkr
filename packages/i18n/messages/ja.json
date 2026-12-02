@@ -130,7 +130,17 @@
     "toolQuote": "引用",
     "toolList": "リスト",
     "toolNumList": "番号付きリスト",
-    "toolDivider": "区切り線"
+    "toolDivider": "区切り線",
+    "addImages": "画像を追加",
+    "addMoreImages": "さらに追加 ({count}/{max})",
+    "imagesSelected": "{count}/{max}枚選択中",
+    "maxImagesHint": "1投稿につき最大{max}枚まで。1枚目が表紙になります。",
+    "uploadingImages": "画像をアップロード中 ({current}/{total})…",
+    "imageUploadFailed": "一部の画像のアップロードに失敗しました。再試行または削除してください。",
+    "coverBadge": "表紙",
+    "moveLeft": "前へ移動",
+    "moveRight": "後ろへ移動",
+    "retryImage": "再試行"
   },
   "Profile": {
     "editProfile": "プロフィールを編集",
@@ -166,7 +176,22 @@
     "settings": "設定",
     "likesTab": "いいね",
     "fillBottlesCta": "好みボトルを入力 →",
-    "qaTab": "Q＆A"
+    "qaTab": "Q＆A",
+    "role_dom": "Dom（ドム）",
+    "role_sub": "Sub（サブ）",
+    "role_switch": "スイッチ",
+    "role_top": "トップ",
+    "role_bottom": "ボトム",
+    "role_brat": "ブラット",
+    "role_side": "サイド",
+    "role_spanker": "叩き手",
+    "role_spankee": "受け手",
+    "pronouns_she_her": "彼女 (She/Her)",
+    "pronouns_he_him": "彼 (He/Him)",
+    "pronouns_they_them": "They/Them（中立）",
+    "pronouns_she_they": "She/They（彼女・中立）",
+    "pronouns_he_they": "He/They（彼・中立）",
+    "pronouns_any": "代名詞を問わない"
   },
   "Settings": {
     "settings": "設定",
@@ -269,7 +294,10 @@
     "removeBookmark": "ブックマーク解除",
     "operationFailed": "操作に失敗しました。再試行してください。",
     "sensitiveContent": "センシティブな内容",
-    "revealContent": "タップして表示"
+    "revealContent": "タップして表示",
+    "switchToCarousel": "カルーセル表示",
+    "switchToGrid": "グリッド表示",
+    "closeGallery": "閉じる"
   },
   "Mobile": {
     "p0": "エラー",
@@ -628,7 +656,7 @@
     "lim_std_check": "健康チェック・衛生配慮",
     "lim_safeword_traffic": "信号式セーフワード運用",
     "lim_emotional_support": "水分補給と心のケア",
-    "dragHint": "ヒント：ボトルを上下にドラッグしても液面を微調整できます。",
+    "dragHint": "ヒント：ボトルを軽く長押ししてから上下にドラッグすると微調整できます（そのままスワイプするとスクロールします）。",
     "you": "あなた",
     "matchLabel": "一致率",
     "bidirectionalLabel": "相互調和度",
@@ -701,7 +729,8 @@
     "askRatePair": "このユーザーへの連続質問が多すぎます。少し待ってから再度お試しください。",
     "askRateHourly": "1時間あたりの質問上限に達しました。しばらくしてからお試しください。",
     "askPermission": "有効な質問箱の公開範囲を選択してください。",
-    "askPromptLength": "質問プロンプトは 200 文字以内で入力してください。"
+    "askPromptLength": "質問プロンプトは 200 文字以内で入力してください。",
+    "tooManyImages": "1投稿に添付できる画像は最大9枚までです。"
   },
   "Search": {
     "title": "検索",

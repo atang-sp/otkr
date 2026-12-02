@@ -130,7 +130,17 @@
     "toolQuote": "引用块",
     "toolList": "无序列表",
     "toolNumList": "有序列表",
-    "toolDivider": "分割线"
+    "toolDivider": "分割线",
+    "addImages": "添加图片",
+    "addMoreImages": "继续添加 ({count}/{max})",
+    "imagesSelected": "已选 {count}/{max} 张图片",
+    "maxImagesHint": "每帖最多 {max} 张图片，第一张将作为封面。",
+    "uploadingImages": "正在上传第 {current}/{total} 张图片…",
+    "imageUploadFailed": "部分图片上传失败，请先重试或移除失败的图片。",
+    "coverBadge": "封面",
+    "moveLeft": "前移",
+    "moveRight": "后移",
+    "retryImage": "重试"
   },
   "Profile": {
     "editProfile": "编辑资料",
@@ -166,7 +176,22 @@
     "settings": "设置",
     "likesTab": "喜欢",
     "fillBottlesCta": "去填写喜好瓶子 →",
-    "qaTab": "问答"
+    "qaTab": "问答",
+    "role_dom": "Dom（主）",
+    "role_sub": "Sub（贝）",
+    "role_switch": "Switch（双）",
+    "role_top": "Top（主动）",
+    "role_bottom": "Bottom（被动）",
+    "role_brat": "Brat（皮/讨打）",
+    "role_side": "Side（纯互动）",
+    "role_spanker": "Spanker（叩击方）",
+    "role_spankee": "Spankee（受罚方）",
+    "pronouns_she_her": "她 (She/Her)",
+    "pronouns_he_him": "他 (He/Him)",
+    "pronouns_they_them": "TA (They/Them)",
+    "pronouns_she_they": "她 / TA (She/They)",
+    "pronouns_he_they": "他 / TA (He/They)",
+    "pronouns_any": "任意代词"
   },
   "Settings": {
     "settings": "设置中心",
@@ -269,7 +294,10 @@
     "removeBookmark": "取消收藏",
     "operationFailed": "操作失败，请重试。",
     "sensitiveContent": "敏感内容",
-    "revealContent": "点击查看"
+    "revealContent": "点击查看",
+    "switchToCarousel": "横滑浏览",
+    "switchToGrid": "宫格浏览",
+    "closeGallery": "关闭"
   },
   "Bottle": {
     "page_title": "属性测试 (Demo)",
@@ -421,7 +449,7 @@
     "lim_std_check": "提前交换健康检查说明",
     "lim_safeword_traffic": "红黄绿三色安全词机制",
     "lim_emotional_support": "饮水休息与情绪托底",
-    "dragHint": "提示：上下拖动瓶身也可以顺滑调节液面高度。",
+    "dragHint": "提示：轻按瓶身约 0.2 秒后再上下拖动可连续调档；直接滑动可顺畅翻页。",
     "you": "我",
     "matchLabel": "单向契合度",
     "bidirectionalLabel": "双向契合指数",
@@ -701,7 +729,8 @@
     "askRatePair": "短时间内向该用户提问过于频繁，请稍后再试。",
     "askRateHourly": "本小时提问次数已达上限，请稍后再试。",
     "askPermission": "请选择有效的问答箱权限设置。",
-    "askPromptLength": "提问引导语不能超过 200 个字符。"
+    "askPromptLength": "提问引导语不能超过 200 个字符。",
+    "tooManyImages": "每条帖子最多只能上传 9 张图片。"
   },
   "Search": {
     "title": "搜索",

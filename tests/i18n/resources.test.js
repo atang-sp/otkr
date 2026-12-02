@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { locales, languages, messages, translate, translateError, resolveTranslationKey } from '../../packages/i18n';
 import { officialBottleAliases } from '../../packages/i18n/official-bottle-aliases';
-import { formatRelativeTime } from '../../mobile/utils/time';
+import { formatDate, formatRelativeTime, formatTime } from '../../mobile/utils/time';
+import { localizePronouns, localizeRole } from '../../mobile/utils/profile-labels';
 
 function findDuplicateJsonKeys(text) {
   let i = 0;
@@ -105,6 +106,7 @@ test('errors localize validation limits and hide arbitrary backend details in ev
     expect(translateError(locale, new Error('Comment must contain 1-500 characters.'))).toBe(messages[locale].Validation.comment);
     expect(translateError(locale, new Error('Content cannot exceed 10000 characters.'))).toContain('10000');
     expect(translateError(locale, 'Role cannot exceed 50 characters.')).toContain('50');
+    expect(translateError(locale, 'You can attach at most 9 images per post.')).toBe(messages[locale].Validation.tooManyImages);
     expect(translateError(locale, 'backend-token=test-secret postgres-private-detail')).toBe(messages[locale].Mobile.p31);
   }
 });
@@ -299,4 +301,22 @@ test('formatRelativeTime uses localized Time keys when t is provided and falls b
 
   expect(formatRelativeTime(isoAgo(10 * 1000), jaT)).toBe(messages.ja.Time.justNow);
   expect(formatRelativeTime(isoAgo(5 * 60 * 1000), jaT)).toBe('5分前');
+  expect(formatRelativeTime('2025-01-15T12:00:00Z', zhT, 'zh')).toBe(formatDate('2025-01-15T12:00:00Z', 'zh'));
+  expect(formatDate('2025-01-15T12:00:00Z', 'ja')).toBe(new Date('2025-01-15T12:00:00Z').toLocaleDateString('ja'));
+  expect(formatTime('2025-01-15T12:34:00Z', 'en')).toBe(new Date('2025-01-15T12:34:00Z').toLocaleTimeString('en', { hour: '2-digit', minute: '2-digit' }));
+});
+
+test('localizeRole and localizePronouns translate known values across all 7 locales and preserve custom text', () => {
+  for (const locale of locales) {
+    const t = (key, values) => translate(locale, key, values);
+    expect(localizeRole(t, 'Switch')).toBe(messages[locale].Profile.role_switch);
+    expect(localizeRole(t, ' dom ')).toBe(messages[locale].Profile.role_dom);
+    expect(localizeRole(t, 'Sub')).toBe(messages[locale].Profile.role_sub);
+    expect(localizeRole(t, 'Custom Role')).toBe('Custom Role');
+    expect(localizeRole(t, '')).toBe('');
+    expect(localizePronouns(t, 'She/Her')).toBe(messages[locale].Profile.pronouns_she_her);
+    expect(localizePronouns(t, 'they / them')).toBe(messages[locale].Profile.pronouns_they_them);
+    expect(localizePronouns(t, 'Ze/Zir')).toBe('Ze/Zir');
+    expect(localizePronouns(t, null)).toBe('');
+  }
 });

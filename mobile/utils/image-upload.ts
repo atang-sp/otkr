@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import type { ImagePickerAsset } from 'expo-image-picker';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { BusinessError } from '@otkr/api';
+import { createNativeImagePart } from './multipart-image';
 
 /** Transport compression only; the server generates all canonical WebP variants. */
 export async function appendPickedImage(form: FormData, field: 'image' | 'avatar', asset: ImagePickerAsset) {
@@ -18,8 +19,7 @@ export async function appendPickedImage(form: FormData, field: 'image' | 'avatar
       if (Platform.OS === 'web') {
         form.append(field, await (await fetch(image.uri)).blob(), `${field}.jpg`);
       } else {
-        // React Native multipart uses file URIs rather than browser File objects.
-        form.append(field, { uri: image.uri, name: `${field}.jpg`, type: 'image/jpeg' } as unknown as Blob);
+        form.append(field, createNativeImagePart({ uri: image.uri, base64: image.base64 }, field) as unknown as Blob);
       }
       return;
     }

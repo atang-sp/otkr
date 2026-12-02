@@ -13,6 +13,7 @@ import Animated, {
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { formatDistanceLabel, type DiscoverProfile } from '@otkr/api';
 import { bottleText } from '../utils/preference-bottles';
+import { localizePronouns, localizeRole } from '../utils/profile-labels';
 
 interface DiscoverCardProps {
   profile: DiscoverProfile;
@@ -202,12 +203,12 @@ export default function DiscoverCard({ profile, onDismiss, onSkip, onFollow, onM
             )}
             {!!profile.role && (
               <View className="px-3 py-1.5 rounded-full bg-rose-500/10 border border-rose-500/20">
-                <Text className="text-rose-500 text-sm font-medium">{profile.role}</Text>
+                <Text className="text-rose-500 text-sm font-medium">{localizeRole(t, profile.role)}</Text>
               </View>
             )}
             {!!profile.pronouns && (
               <View className="px-3 py-1.5 rounded-full bg-muted">
-                <Text className="text-muted-foreground text-sm">{profile.pronouns}</Text>
+                <Text className="text-muted-foreground text-sm">{localizePronouns(t, profile.pronouns)}</Text>
               </View>
             )}
           </View>

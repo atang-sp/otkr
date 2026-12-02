@@ -5,6 +5,8 @@ describe('shared publishing rules', () => {
   test('title alone is not a post; image-only and text-only are valid', () => {
     expect(() => validatePostInput({ title: 'A title' }, { hasImage: false, isPremium: false })).toThrow('image or text');
     expect(validatePostInput({}, { hasImage: true, isPremium: false }).caption).toBeNull();
+    expect(validatePostInput({}, { hasImage: true, imageCount: 9, isPremium: false }).caption).toBeNull();
+    expect(() => validatePostInput({}, { hasImage: true, imageCount: 10, isPremium: false })).toThrow('at most 9 images');
     expect(validatePostInput({ caption: '  text  ' }, { hasImage: false, isPremium: false }).caption).toBe('text');
   });
   test('premium limit comes from trusted profile, and title boundary is shared', () => {

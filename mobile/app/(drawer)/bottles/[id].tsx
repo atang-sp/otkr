@@ -1,5 +1,6 @@
 import { useLanguage } from '../../../components/Language';
-import { View, Text, ScrollView, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
+import { ScrollView } from 'react-native-gesture-handler';
 import { useEffect, useState } from 'react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { Database } from '@otkr/types';

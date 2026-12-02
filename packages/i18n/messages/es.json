@@ -130,7 +130,17 @@
     "toolQuote": "Cita",
     "toolList": "Lista",
     "toolNumList": "Lista numerada",
-    "toolDivider": "Separador"
+    "toolDivider": "Separador",
+    "addImages": "Añadir imágenes",
+    "addMoreImages": "Añadir más ({count}/{max})",
+    "imagesSelected": "{count}/{max} imágenes seleccionadas",
+    "maxImagesHint": "Hasta {max} imágenes por publicación. La primera será la portada.",
+    "uploadingImages": "Subiendo imagen {current}/{total}…",
+    "imageUploadFailed": "Algunas imágenes fallaron al subir. Reintenta o quítalas antes de publicar.",
+    "coverBadge": "Portada",
+    "moveLeft": "Mover antes",
+    "moveRight": "Mover después",
+    "retryImage": "Reintentar"
   },
   "Profile": {
     "editProfile": "Editar perfil",
@@ -166,7 +176,22 @@
     "settings": "Configuración",
     "likesTab": "Me gusta",
     "fillBottlesCta": "Rellenar botellas de preferencias →",
-    "qaTab": "Preguntas"
+    "qaTab": "Preguntas",
+    "role_dom": "Dom (Dominante)",
+    "role_sub": "Sub (Sumiso/a)",
+    "role_switch": "Switch (Versátil)",
+    "role_top": "Activo (Top)",
+    "role_bottom": "Pasivo (Bottom)",
+    "role_brat": "Brat (Rebelde)",
+    "role_side": "Side (Sin penetración)",
+    "role_spanker": "Azotador/a",
+    "role_spankee": "Azotado/a",
+    "pronouns_she_her": "Ella",
+    "pronouns_he_him": "Él",
+    "pronouns_they_them": "Elle",
+    "pronouns_she_they": "Ella / Elle",
+    "pronouns_he_they": "Él / Elle",
+    "pronouns_any": "Cualquier pronombre"
   },
   "Settings": {
     "settings": "Ajustes",
@@ -269,7 +294,10 @@
     "removeBookmark": "Quitar marcador",
     "operationFailed": "La operación falló. Inténtalo de nuevo.",
     "sensitiveContent": "Contenido sensible",
-    "revealContent": "Toca para mostrar"
+    "revealContent": "Toca para mostrar",
+    "switchToCarousel": "Vista carrusel",
+    "switchToGrid": "Vista cuadrícula",
+    "closeGallery": "Cerrar"
   },
   "Mobile": {
     "p0": "Fallo",
@@ -628,7 +656,7 @@
     "lim_std_check": "Comprobación reciente de salud",
     "lim_safeword_traffic": "Palabras de seguridad semáforo",
     "lim_emotional_support": "Hidratación y apoyo emocional",
-    "dragHint": "Consejo: desliza una botella verticalmente para ajustar el nivel.",
+    "dragHint": "Consejo: mantén pulsada una botella brevemente y desliza arriba o abajo para ajustar (deslizar directo desplaza la página).",
     "you": "Tú",
     "matchLabel": "Coincidencia",
     "bidirectionalLabel": "Armonía mutua",
@@ -701,7 +729,8 @@
     "askRatePair": "Demasiadas preguntas seguidas a esta persona. Espera un momento.",
     "askRateHourly": "Se alcanzó el límite por hora de preguntas. Inténtalo más tarde.",
     "askPermission": "Elige un nivel de permiso válido para el buzón.",
-    "askPromptLength": "El mensaje guía no puede superar los 200 caracteres."
+    "askPromptLength": "El mensaje guía no puede superar los 200 caracteres.",
+    "tooManyImages": "Puedes adjuntar como máximo 9 imágenes por publicación."
   },
   "Search": {
     "title": "Buscar",

@@ -27,11 +27,25 @@ if (process.env.EXPO_PUBLIC_ACCEPTANCE_DIAGNOSTICS === '1') {
   });
   if (xhr?.__setInterceptor_DO_NOT_USE) console.warn('OTKR_ACCEPTANCE_NATIVE', 'interceptor-ready');
 }
-export async function serverOperation<T>(path: string, options: { method?: 'POST' | 'DELETE'; body?: FormData; trackOutcome?: boolean } = {}) {
-  try { return await callServer<T>(supabase, baseUrl, path, options); }
-  catch (error) {
+export async function serverOperation<T>(path: string, options: { method?: 'POST' | 'DELETE'; body?: FormData; trackOutcome?: boolean; timeoutMs?: number } = {}) {
+  const diagnostics = process.env.EXPO_PUBLIC_ACCEPTANCE_DIAGNOSTICS === '1';
+  const fetcher: typeof fetch | undefined = diagnostics
+    ? async (input, init) => {
+        console.warn('OTKR_ACCEPTANCE_FETCH', 'request-started');
+        const response = await fetch(input, init);
+        console.warn('OTKR_ACCEPTANCE_FETCH_HTTP', response.status);
+        return response;
+      }
+    : undefined;
+  try {
+    return await callServer<T>(supabase, baseUrl, path, {
+      ...options,
+      timeoutMs: options.timeoutMs ?? (options.body ? 60000 : undefined),
+      ...(fetcher ? { fetcher } : {}),
+    });
+  } catch (error) {
     // Only explicitly configured internal builds emit a fixed category and HTTP status.
-    if (process.env.EXPO_PUBLIC_ACCEPTANCE_DIAGNOSTICS === '1' && error instanceof RequestOutcomeUnknownError) {
+    if (diagnostics && error instanceof RequestOutcomeUnknownError) {
       console.warn('OTKR_ACCEPTANCE_OUTCOME', error.stage, error.status ?? 0);
       if (error.cause instanceof Error) console.warn('OTKR_ACCEPTANCE_CAUSE_CATEGORY', classifyNativeNetworkError(error.cause.message));
     }

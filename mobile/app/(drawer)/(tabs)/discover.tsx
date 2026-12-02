@@ -25,6 +25,7 @@ import {
 } from '@otkr/api';
 import type { DiscoverProfile, LocationVisibility } from '@otkr/api';
 import DiscoverCard from '../../../components/DiscoverCard';
+import { localizeRole } from '../../../utils/profile-labels';
 import { useLocation, type Coords, type LocationStatus } from '../../../hooks/useLocation';
 import * as LucideIcons from 'lucide-react-native';
 
@@ -589,7 +590,7 @@ export default function DiscoverScreen() {
           )}
           {selectedRole && (
             <TouchableOpacity onPress={() => { setSelectedRole(null); }} className="flex-row items-center bg-rose-500/20 rounded-full px-3 py-1.5">
-              <Text className="text-rose-400 text-sm">{selectedRole}</Text>
+              <Text className="text-rose-400 text-sm">{localizeRole(t, selectedRole)}</Text>
               <LucideIcons.X size={12} color="#f43f5e" style={{ marginLeft: 4 }} />
             </TouchableOpacity>
           )}
@@ -699,7 +700,7 @@ export default function DiscoverScreen() {
                   </Text>
                   <View className="flex-row flex-wrap justify-center gap-1 mt-1">
                     {!!item.role && (
-                      <Text className="text-purple-300 text-[11px]" numberOfLines={1}>{item.role}</Text>
+                      <Text className="text-purple-300 text-[11px]" numberOfLines={1}>{localizeRole(t, item.role)}</Text>
                     )}
                     {item.activity_band === 'today' && (
                       <Text className="text-emerald-400 text-[10px]">· {t('Discover.activeToday')}</Text>
@@ -811,6 +812,7 @@ export default function DiscoverScreen() {
                 options={roles}
                 selected={draftRole}
                 onSelect={setDraftRole}
+                formatOption={(option) => localizeRole(t, option)}
               />
 
               {kinkOptions.length > 0 && (
@@ -996,11 +998,12 @@ export default function DiscoverScreen() {
   );
 }
 
-function FilterSection({ title, options, selected, onSelect }: {
+function FilterSection({ title, options, selected, onSelect, formatOption }: {
   title: string;
   options: string[];
   selected: string | null;
   onSelect: (value: string | null) => void;
+  formatOption?: (value: string) => string;
 }) {
   if (!options.length) return null;
   return (
@@ -1015,7 +1018,7 @@ function FilterSection({ title, options, selected, onSelect }: {
               className={`px-4 py-2 rounded-full ${selected === option ? 'bg-rose-500' : 'bg-card border border-border'}`}
             >
               <Text className={selected === option ? 'text-white font-bold' : 'text-foreground'}>
-                {option}
+                {formatOption ? formatOption(option) : option}
               </Text>
             </TouchableOpacity>
           ))}

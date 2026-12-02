@@ -130,7 +130,17 @@
     "toolQuote": "Zitat",
     "toolList": "Aufzählung",
     "toolNumList": "Nummerierte Liste",
-    "toolDivider": "Trennlinie"
+    "toolDivider": "Trennlinie",
+    "addImages": "Bilder hinzufügen",
+    "addMoreImages": "Weitere hinzufügen ({count}/{max})",
+    "imagesSelected": "{count}/{max} Bilder ausgewählt",
+    "maxImagesHint": "Bis zu {max} Bilder pro Beitrag. Das erste Bild ist das Titelbild.",
+    "uploadingImages": "Bild {current}/{total} wird hochgeladen…",
+    "imageUploadFailed": "Einige Bilder konnten nicht hochgeladen werden. Bitte erneut versuchen oder entfernen.",
+    "coverBadge": "Titel",
+    "moveLeft": "Nach vorne",
+    "moveRight": "Nach hinten",
+    "retryImage": "Wiederholen"
   },
   "Profile": {
     "editProfile": "Profil bearbeiten",
@@ -166,7 +176,22 @@
     "settings": "Einstellungen",
     "likesTab": "Gefällt mir",
     "fillBottlesCta": "Vorlieben-Flaschen ausfüllen →",
-    "qaTab": "Fragen"
+    "qaTab": "Fragen",
+    "role_dom": "Dom (Dominant)",
+    "role_sub": "Sub (Submissiv)",
+    "role_switch": "Switch (Wechselnd)",
+    "role_top": "Top (Aktiv)",
+    "role_bottom": "Bottom (Passiv)",
+    "role_brat": "Brat (Frech/Trotzig)",
+    "role_side": "Side (Ohne Penetration)",
+    "role_spanker": "Spanker (Aktiver Part)",
+    "role_spankee": "Spankee (Passiver Part)",
+    "pronouns_she_her": "Sie/Ihr",
+    "pronouns_he_him": "Er/Ihm",
+    "pronouns_they_them": "They/Them (Neutral)",
+    "pronouns_she_they": "Sie/They",
+    "pronouns_he_they": "Er/They",
+    "pronouns_any": "Beliebige Pronomen"
   },
   "Settings": {
     "settings": "Einstellungen",
@@ -269,7 +294,10 @@
     "removeBookmark": "Lesezeichen entfernen",
     "operationFailed": "Aktion fehlgeschlagen. Bitte erneut versuchen.",
     "sensitiveContent": "Sensible Inhalte",
-    "revealContent": "Zum Anzeigen tippen"
+    "revealContent": "Zum Anzeigen tippen",
+    "switchToCarousel": "Karussell-Ansicht",
+    "switchToGrid": "Raster-Ansicht",
+    "closeGallery": "Schließen"
   },
   "Mobile": {
     "p0": "Fehler",
@@ -628,7 +656,7 @@
     "lim_std_check": "Aktueller Gesundheitscheck",
     "lim_safeword_traffic": "Ampel-Safewords (Rot/Gelb/Grün)",
     "lim_emotional_support": "Wasser, Pause & emotionaler Halt",
-    "dragHint": "Tipp: Zieh eine Flasche vertikal hoch oder runter, um den Stand anzupassen.",
+    "dragHint": "Tipp: Halte eine Flasche kurz gedrückt und ziehe dann hoch oder runter (normales Wischen scrollt die Seite).",
     "you": "Du",
     "matchLabel": "Übereinstimmung",
     "bidirectionalLabel": "Beidseitige Harmonie",
@@ -701,7 +729,8 @@
     "askRatePair": "Zu viele Fragen an diese Person in kurzer Zeit. Bitte warte kurz.",
     "askRateHourly": "Stündliches Fragenlimit erreicht. Bitte versuche es später erneut.",
     "askPermission": "Bitte wähle eine gültige Berechtigung für die Fragenbox.",
-    "askPromptLength": "Der Fragetext darf maximal 200 Zeichen lang sein."
+    "askPromptLength": "Der Fragetext darf maximal 200 Zeichen lang sein.",
+    "tooManyImages": "Du kannst maximal 9 Bilder pro Beitrag anhängen."
   },
   "Search": {
     "title": "Suche",

@@ -280,7 +280,12 @@ SELECT assert_true((SELECT count(*)=1 FROM storage.objects WHERE bucket_id='post
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000002',false);
 SELECT assert_true((SELECT count(*)=0 FROM storage.objects WHERE bucket_id='post-media'), 'private post known object name is hidden from other user');
 -- A fabricated public post cannot reopen another author's private upload.
-SELECT publish_post(jsonb_build_object('caption','forged media reference','tags','[]'::jsonb,'image_url','otkr-media://post-media/00000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-hd.webp'));
+DO $$ BEGIN
+  BEGIN
+    PERFORM publish_post(jsonb_build_object('caption','forged media reference','tags','[]'::jsonb,'image_url','otkr-media://post-media/00000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-hd.webp'));
+    RAISE EXCEPTION 'forged media reference accepted';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
 SELECT assert_true((SELECT count(*)=0 FROM storage.objects WHERE bucket_id='post-media'), 'forged image reference does not grant access');
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 INSERT INTO storage.objects(bucket_id,name) VALUES('post-media',auth.uid()::text||'/posts/22222222-2222-4222-8222-222222222222-sd.webp');
@@ -617,4 +622,96 @@ BEGIN
       'fe000000-0000-4000-8000-000000000010', 'feed_test')),
     'a missing cursor post still allows older recommendations');
 END $$;
+ROLLBACK;
+
+-- Multi-image posts (1..9 media), reblog inheritance, storage RLS on media[1..8], and multi-file delete cleanup.
+BEGIN;
+SET LOCAL session_replication_role = replica;
+INSERT INTO auth.users(id) VALUES
+  ('aa000000-0000-4000-8000-000000000001'),
+  ('aa000000-0000-4000-8000-000000000002');
+INSERT INTO public.profiles(id, username, is_premium) VALUES
+  ('aa000000-0000-4000-8000-000000000001', 'gallery_author', false),
+  ('aa000000-0000-4000-8000-000000000002', 'gallery_viewer', false);
+INSERT INTO storage.objects(bucket_id, name) VALUES
+  ('post-media', 'aa000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-hd.webp'),
+  ('post-media', 'aa000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-sd.webp'),
+  ('post-media', 'aa000000-0000-4000-8000-000000000001/posts/22222222-2222-4222-8222-222222222222-hd.webp'),
+  ('post-media', 'aa000000-0000-4000-8000-000000000001/posts/22222222-2222-4222-8222-222222222222-sd.webp'),
+  ('post-media', 'aa000000-0000-4000-8000-000000000001/posts/33333333-3333-4333-8333-333333333333-hd.webp'),
+  ('post-media', 'aa000000-0000-4000-8000-000000000001/posts/33333333-3333-4333-8333-333333333333-sd.webp');
+SET LOCAL session_replication_role = origin;
+
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000001', true);
+SELECT set_config('gallery.post_id', public.publish_post(jsonb_build_object(
+  'caption', 'three image gallery',
+  'tags', '["gallery"]'::jsonb,
+  'visibility', 'public',
+  'media', jsonb_build_array(
+    jsonb_build_object('image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-hd.webp', 'compressed_image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-sd.webp', 'width', 1200, 'height', 900),
+    jsonb_build_object('image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/22222222-2222-4222-8222-222222222222-hd.webp', 'compressed_image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/22222222-2222-4222-8222-222222222222-sd.webp', 'width', 800, 'height', 1000),
+    jsonb_build_object('image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/33333333-3333-4333-8333-333333333333-hd.webp', 'compressed_image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/33333333-3333-4333-8333-333333333333-sd.webp', 'width', 640, 'height', 640)
+  )
+))::text, true);
+
+SELECT assert_true((
+  SELECT jsonb_array_length(media) = 3
+    AND image_url = 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-hd.webp'
+    AND width = 1200 AND height = 900
+  FROM public.posts WHERE id = current_setting('gallery.post_id')::uuid
+), 'publish_post stores full media array and syncs lead columns');
+
+-- Reject >9 media items and foreign ownership
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.publish_post(jsonb_build_object(
+      'tags', '[]'::jsonb,
+      'media', (SELECT jsonb_agg(jsonb_build_object('image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000001/posts/' || n || '-hd.webp')) FROM generate_series(1,10) n)
+    ));
+    RAISE EXCEPTION 'accepted >9 images';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+  BEGIN
+    PERFORM public.publish_post(jsonb_build_object(
+      'tags', '[]'::jsonb,
+      'media', jsonb_build_array(jsonb_build_object('image_url', 'otkr-media://post-media/aa000000-0000-4000-8000-000000000002/posts/11111111-1111-4111-8111-111111111111-hd.webp'))
+    ));
+    RAISE EXCEPTION 'accepted foreign media ownership';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+
+-- Viewer checks Storage RLS across all 3 images (SD allowed, HD blocked for non-premium, HD allowed for premium)
+SELECT set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000002', true);
+SELECT assert_true((
+  SELECT count(*) = 3 FROM storage.objects
+  WHERE bucket_id = 'post-media' AND name LIKE 'aa000000-0000-4000-8000-000000000001/posts/%'
+), 'non-premium viewer can read all 3 SD variants in storage.objects');
+
+-- Reblog inherits full 3-image media array and delete_own_post on reblog returns empty media
+SELECT set_config('gallery.reblog_id', public.publish_post(jsonb_build_object(
+  'caption', 'reblogged gallery',
+  'tags', '[]'::jsonb,
+  'parent_post_id', current_setting('gallery.post_id')
+))::text, true);
+SELECT assert_true((
+  SELECT jsonb_array_length(media) = 3 FROM public.posts WHERE id = current_setting('gallery.reblog_id')::uuid
+), 'reblog inherits full media array');
+SELECT assert_true((
+  SELECT jsonb_array_length((public.delete_own_post(current_setting('gallery.reblog_id')::uuid))->'media') = 0
+), 'deleting reblog returns empty media cleanup list');
+
+RESET ROLE;
+UPDATE public.profiles SET is_premium = true WHERE id = 'aa000000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000002', true);
+SELECT assert_true((
+  SELECT count(*) = 6 FROM storage.objects
+  WHERE bucket_id = 'post-media' AND name LIKE 'aa000000-0000-4000-8000-000000000001/posts/%'
+), 'premium viewer can read all 6 HD+SD variants across media[0..2]');
+
+-- Author deletes original gallery post and receives all 3 media entries for storage cleanup
+SELECT set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000001', true);
+SELECT assert_true((
+  SELECT jsonb_array_length((public.delete_own_post(current_setting('gallery.post_id')::uuid))->'media') = 3
+), 'delete_own_post on original returns all 3 media items');
 ROLLBACK;

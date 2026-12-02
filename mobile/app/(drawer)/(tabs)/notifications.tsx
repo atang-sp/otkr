@@ -10,7 +10,7 @@ import { observeForeground } from '../../../utils/foreground';
 import { formatRelativeTime } from '../../../utils/time';
 
 export default function NotificationsScreen() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { colorScheme } = useColorScheme();
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -73,7 +73,7 @@ export default function NotificationsScreen() {
               <Text className={item.is_read ? "font-medium" : "font-bold"}>{actor?.username || t('Notifications.someone')} </Text>
               <Text className="text-muted-foreground">{message}</Text>
             </Text>
-            <Text className="text-xs text-muted-foreground mt-1">{formatRelativeTime(item.created_at, t)}</Text>
+            <Text className="text-xs text-muted-foreground mt-1">{formatRelativeTime(item.created_at, t, locale)}</Text>
           </View>
         </TouchableOpacity>
       </Link>

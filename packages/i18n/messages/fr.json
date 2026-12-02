@@ -130,7 +130,17 @@
     "toolQuote": "Citation",
     "toolList": "Liste à puces",
     "toolNumList": "Liste numérotée",
-    "toolDivider": "Séparateur"
+    "toolDivider": "Séparateur",
+    "addImages": "Ajouter des images",
+    "addMoreImages": "Ajouter ({count}/{max})",
+    "imagesSelected": "{count}/{max} images sélectionnées",
+    "maxImagesHint": "Jusqu’à {max} images par publication. La première sert de couverture.",
+    "uploadingImages": "Téléversement de l’image {current}/{total}…",
+    "imageUploadFailed": "Certaines images ont échoué. Réessayez ou supprimez-les avant de publier.",
+    "coverBadge": "Couv.",
+    "moveLeft": "Avancer",
+    "moveRight": "Reculer",
+    "retryImage": "Réessayer"
   },
   "Profile": {
     "editProfile": "Modifier le profil",
@@ -166,7 +176,22 @@
     "settings": "Paramètres",
     "likesTab": "J’aime",
     "fillBottlesCta": "Remplir les flacons →",
-    "qaTab": "Questions"
+    "qaTab": "Questions",
+    "role_dom": "Dom (Dominant·e)",
+    "role_sub": "Sub (Soumis·e)",
+    "role_switch": "Switch (Polyvalent)",
+    "role_top": "Actif (Top)",
+    "role_bottom": "Passif (Bottom)",
+    "role_brat": "Brat (Effronté·e)",
+    "role_side": "Side (Tendresse)",
+    "role_spanker": "Fesseur / Fesseuse",
+    "role_spankee": "Fessé / Fessée",
+    "pronouns_she_her": "Elle",
+    "pronouns_he_him": "Il",
+    "pronouns_they_them": "Iel",
+    "pronouns_she_they": "Elle / Iel",
+    "pronouns_he_they": "Il / Iel",
+    "pronouns_any": "Tous pronoms"
   },
   "Settings": {
     "settings": "Paramètres",
@@ -269,7 +294,10 @@
     "removeBookmark": "Retirer le signet",
     "operationFailed": "L’opération a échoué. Réessayez.",
     "sensitiveContent": "Contenu sensible",
-    "revealContent": "Toucher pour afficher"
+    "revealContent": "Toucher pour afficher",
+    "switchToCarousel": "Vue carrousel",
+    "switchToGrid": "Vue grille",
+    "closeGallery": "Fermer"
   },
   "Mobile": {
     "p0": "Erreur",
@@ -628,7 +656,7 @@
     "lim_std_check": "Bilan de santé récent",
     "lim_safeword_traffic": "Mots de sécurité feu tricolore",
     "lim_emotional_support": "Hydratation et soutien émotionnel",
-    "dragHint": "Astuce : glissez une bouteille vers le haut ou le bas pour ajuster le niveau.",
+    "dragHint": "Astuce : maintenez un flacon brièvement puis glissez vers le haut ou le bas pour ajuster (glisser directement fait défiler la page).",
     "you": "Vous",
     "matchLabel": "Compatibilité",
     "bidirectionalLabel": "Harmonie mutuelle",
@@ -701,7 +729,8 @@
     "askRatePair": "Trop de questions envoyées à cette personne récemment. Veuillez patienter.",
     "askRateHourly": "Limite horaire de questions atteinte. Réessayez plus tard.",
     "askPermission": "Choisissez un niveau d’autorisation valide pour la boîte à questions.",
-    "askPromptLength": "Le message d’accueil ne peut pas dépasser 200 caractères."
+    "askPromptLength": "Le message d’accueil ne peut pas dépasser 200 caractères.",
+    "tooManyImages": "Vous pouvez joindre au maximum 9 images par publication."
   },
   "Search": {
     "title": "Recherche",

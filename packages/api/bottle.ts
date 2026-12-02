@@ -11,10 +11,41 @@ export async function getBottleTemplate(client: Client, id: string) {
 export async function saveUserBottle(client: Client, userId: string, templateId: string, answers: unknown, color: string) {
   const template = await getBottleTemplate(client, templateId);
   const input = normalizeBottleInput(template.schema, answers, color);
-  const { data: previous, error: readError } = await client.from('user_bottles').select('answers').eq('user_id', userId).eq('template_id', templateId).maybeSingle();
+  const { data: previous, error: readError } = await client.from('user_bottles').select('id, answers').eq('user_id', userId).eq('template_id', templateId).maybeSingle();
   if (readError) throw new BusinessError('database', 'Existing preferences could not be loaded. Please retry.');
   const preserved = preserveHistoricalAnswers(template.schema, previous?.answers, input.answers);
-  const { data, error } = await client.from('user_bottles').upsert({ user_id: userId, template_id: templateId, ...input, answers: preserved, updated_at: new Date().toISOString() }, { onConflict: 'user_id,template_id' }).select('*').single();
+  const mutableFields = { ...input, answers: preserved, updated_at: new Date().toISOString() };
+
+  // user_bottles grants column-level UPDATE on (answers, color_hex, updated_at, is_pinned) only,
+  // so PostgREST UPSERT (which sets user_id and template_id on conflict) fails with 42501.
+  if (previous) {
+    const { data, error } = await client
+      .from('user_bottles')
+      .update(mutableFields)
+      .eq('id', previous.id)
+      .eq('user_id', userId)
+      .select('*')
+      .single();
+    if (error || !data) throw new BusinessError('database', 'Preferences were not saved. Please retry.');
+    return data;
+  }
+
+  const { data, error } = await client
+    .from('user_bottles')
+    .insert({ user_id: userId, template_id: templateId, ...mutableFields })
+    .select('*')
+    .single();
+  if (error?.code === '23505') {
+    const { data: raced, error: retryError } = await client
+      .from('user_bottles')
+      .update(mutableFields)
+      .eq('user_id', userId)
+      .eq('template_id', templateId)
+      .select('*')
+      .single();
+    if (retryError || !raced) throw new BusinessError('database', 'Preferences were not saved. Please retry.');
+    return raced;
+  }
   if (error || !data) throw new BusinessError('database', 'Preferences were not saved. Please retry.');
   return data;
 }

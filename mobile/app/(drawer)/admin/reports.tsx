@@ -67,7 +67,7 @@ function availableActionsForReport(item: AdminReportItem): ModerationAction[] {
 }
 
 export default function AdminReportsScreen() {
-  const { t, errorText } = useLanguage();
+  const { t, locale, errorText } = useLanguage();
   const { isAdmin } = useAccountNavigation();
   const router = useRouter();
 
@@ -356,7 +356,7 @@ export default function AdminReportsScreen() {
                     </View>
                   </View>
                   <Text className="text-muted-foreground text-xs">
-                    {formatRelativeTime(item.created_at, t)}
+                    {formatRelativeTime(item.created_at, t, locale)}
                   </Text>
                 </View>
 

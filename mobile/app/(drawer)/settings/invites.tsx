@@ -2,13 +2,14 @@ import { useLanguage } from '../../../components/Language';
 import { View,Text,FlatList,TouchableOpacity,ActivityIndicator,Alert } from 'react-native';
 import { useCallback,useState,useRef } from 'react';
 import { supabase } from '../../../utils/supabase';
+import { formatDate } from '../../../utils/time';
 import { Stack,useFocusEffect,Link } from 'expo-router';
 import { Copy } from 'lucide-react-native';
 import * as Clipboard from 'expo-clipboard';
 import { getInvites,createInviteCode,MAX_UNUSED_INVITES,getProfileWithInviter } from '@otkr/api';
 
 export default function InvitesScreen() {
-  const {t}=useLanguage();
+  const {t,locale}=useLanguage();
   const [invites,setInvites]=useState<Awaited<ReturnType<typeof getInvites>>>([]);
   const [inviter,setInviter]=useState<{username:string;avatar_url:string|null}|null>(null);
   const [loading,setLoading]=useState(true);
@@ -47,7 +48,7 @@ export default function InvitesScreen() {
       renderItem={({item})=><View className="p-4 border-b border-border">
         <TouchableOpacity onPress={()=>void copy(item.code)} className="flex-row justify-between items-center"><Text className={'font-mono text-lg font-bold '+(item.used_by?'text-muted-foreground line-through':'text-foreground')}>{item.code}</Text>{item.used_by?<Text className="text-muted-foreground">{t('Used')}</Text>:<Copy size={20} color="#9ca3af"/>}</TouchableOpacity>
         {item.used_by_profile&&<Link href={'/profile/'+item.used_by_profile.username} className="text-rose-400 mt-2">{t('Invites.invitedUser')} @{item.used_by_profile.username}</Link>}
-        <Text className="text-muted-foreground text-xs mt-1">{new Date(item.created_at).toLocaleDateString()}</Text>
+        <Text className="text-muted-foreground text-xs mt-1">{formatDate(item.created_at, locale)}</Text>
       </View>}
       ListEmptyComponent={<Text className="text-muted-foreground p-8 text-center">{t('Invites.empty')}</Text>}/>
   </View>;

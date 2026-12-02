@@ -16,6 +16,7 @@ import {
 import { supabase } from '../../../../utils/supabase';
 import { useLanguage } from '../../../../components/Language';
 import { bottleText, shouldLocalizeBottleTemplate } from '../../../../utils/preference-bottles';
+import { localizeRole } from '../../../../utils/profile-labels';
 import BottleComparisonModal from '../../../../components/BottleComparisonModal';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
@@ -185,7 +186,7 @@ export default function BottleTemplateDetailScreen() {
                     )}
                   </View>
                   <Text className="text-muted-foreground text-xs" numberOfLines={1}>
-                    {[item.role, item.location_region].filter(Boolean).join(' · ') || t('Bottle.filledTemplate')}
+                    {[localizeRole(t, item.role), item.location_region].filter(Boolean).join(' · ') || t('Bottle.filledTemplate')}
                   </Text>
                 </View>
               </TouchableOpacity>

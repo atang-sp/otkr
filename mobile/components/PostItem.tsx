@@ -1,7 +1,7 @@
 import { useLanguage } from './Language';
 import { View, Text, TouchableOpacity, Pressable, Alert } from 'react-native';
 import { Image } from 'expo-image';
-import { PostImage } from './PostImage';
+import { PostGallery } from './PostGallery';
 import { useRef, useState } from 'react';
 import * as LucideIcons from 'lucide-react-native';
 import { Link, usePathname, useRouter } from 'expo-router';
@@ -12,7 +12,7 @@ import { serverOperation } from '../utils/server';
 import { formatRelativeTime } from '../utils/time';
 import MarkdownContent from './MarkdownContent';
 import { useAccountNavigation } from './AccountNavigation';
-import { RequestOutcomeUnknownError, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport } from '@otkr/api';
+import { RequestOutcomeUnknownError, getPostMediaItems, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport } from '@otkr/api';
 import type { PostWithAuthor, TrailPost } from '@otkr/types';
 import PreferenceBottleGrid from './PreferenceBottleGrid';
 import { bottleAnswers, bottleCompatibility, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
@@ -28,7 +28,7 @@ interface PostItemProps {
 }
 
 function PostItemContent({ item, currentUserId, initialLiked, initialReposted, compact = false, onDeleted, warningRevealed = false }: PostItemProps) {
-  const { t, errorText } = useLanguage();
+  const { t, locale, errorText } = useLanguage();
   const { profile: viewer } = useAccountNavigation();
   const router = useRouter();
   const pathname = usePathname();
@@ -49,7 +49,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const profile = item.profiles;
   const username = profile?.username || 'Anonymous';
   const avatarSource = profile?.avatar_url ? { uri: profile.avatar_url } : require('../assets/icon.png');
-  const date = formatRelativeTime(item.created_at, t);
+  const date = formatRelativeTime(item.created_at, t, locale);
   const isEdited = !!item.edited_at;
 
   const toggleInteraction = async (table: 'likes' | 'reposts') => {
@@ -113,10 +113,12 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
 
   const isRepost = !compact && item.feed_type === 'repost' && !!item.reposter;
   const isComment = !compact && item.feed_type === 'comment' && !!item.feed_comment;
+  const mediaItems = getPostMediaItems(item);
   if (!loaded || decision === 'hide') return null;
 
   if (isComment) {
     const fc = item.feed_comment!;
+    const leadMedia = mediaItems[0];
     return (
       <View className="border-b border-border bg-background">
         <View className="flex-row items-center px-4 pt-2 pb-0.5">
@@ -141,8 +143,15 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
                 <Text numberOfLines={1} className="text-sm font-bold text-foreground">{username}</Text>
                 {!!item.caption && <Text numberOfLines={2} className="text-sm text-muted-foreground mt-0.5">{item.caption}</Text>}
               </View>
-              {item.image_url && (
-                <Image source={{ uri: item.compressed_image_url || item.image_url }} className="w-14 h-14 rounded-lg bg-muted" contentFit="cover" />
+              {leadMedia && (
+                <View className="relative">
+                  <Image source={{ uri: leadMedia.compressed_image_url || leadMedia.image_url }} className="w-14 h-14 rounded-lg bg-muted" contentFit="cover" />
+                  {mediaItems.length > 1 && (
+                    <View className="absolute bottom-1 right-1 bg-black/75 px-1 rounded">
+                      <Text className="text-[10px] font-bold text-white">{mediaItems.length}</Text>
+                    </View>
+                  )}
+                </View>
               )}
             </View>
           </View>
@@ -302,15 +311,13 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       )}
 
 
-      {!item.source_unavailable && item.image_url && (
-        <View style={isDetail && item.width && item.height ? { aspectRatio: item.width / item.height } : undefined} className={`relative w-full ${isDetail && item.width && item.height ? "" : compact ? "h-48" : "h-64"} mt-2 mb-3 rounded-lg overflow-hidden bg-card`}>
-          <PostImage
-            uri={isDetail && viewer?.is_premium ? item.image_url : item.compressed_image_url || item.image_url}
-            className="w-full h-full"
-            contentFit={isDetail ? "contain" : "cover"}
-            blurRadius={0}
-          />
-        </View>
+      {!item.source_unavailable && mediaItems.length > 0 && (
+        <PostGallery
+          media={mediaItems}
+          preferHd={isDetail && (!!viewer?.is_premium || currentUserId === item.author_id)}
+          isDetail={isDetail}
+          compact={compact}
+        />
       )}
 
       {item.embedded_bottle?.bottle_templates && (() => {

@@ -130,7 +130,17 @@
     "toolQuote": "Цитата",
     "toolList": "Список",
     "toolNumList": "Нумерованный список",
-    "toolDivider": "Разделитель"
+    "toolDivider": "Разделитель",
+    "addImages": "Добавить фото",
+    "addMoreImages": "Добавить ещё ({count}/{max})",
+    "imagesSelected": "Выбрано {count}/{max} фото",
+    "maxImagesHint": "До {max} фото в посте. Первое фото станет обложкой.",
+    "uploadingImages": "Загрузка фото {current}/{total}…",
+    "imageUploadFailed": "Некоторые фото не загрузились. Повторите попытку или удалите их.",
+    "coverBadge": "Обложка",
+    "moveLeft": "Влево",
+    "moveRight": "Вправо",
+    "retryImage": "Повтор"
   },
   "Profile": {
     "editProfile": "Редактировать профиль",
@@ -166,7 +176,22 @@
     "settings": "Настройки",
     "likesTab": "Нравится",
     "fillBottlesCta": "Заполнить бутылочки →",
-    "qaTab": "Вопросы"
+    "qaTab": "Вопросы",
+    "role_dom": "Доминант (Dom)",
+    "role_sub": "Сабмиссив (Sub)",
+    "role_switch": "Свитч",
+    "role_top": "Верхний (Top)",
+    "role_bottom": "Нижний (Bottom)",
+    "role_brat": "Брэт (Brat)",
+    "role_side": "Сайд",
+    "role_spanker": "Спанкер (Верхний)",
+    "role_spankee": "Спанки (Нижний)",
+    "pronouns_she_her": "Она/Её",
+    "pronouns_he_him": "Он/Его",
+    "pronouns_they_them": "Они/Их",
+    "pronouns_she_they": "Она/Они",
+    "pronouns_he_they": "Он/Они",
+    "pronouns_any": "Любые местоимения"
   },
   "Settings": {
     "settings": "Настройки",
@@ -269,7 +294,10 @@
     "removeBookmark": "Удалить закладку",
     "operationFailed": "Операция не выполнена. Повторите попытку.",
     "sensitiveContent": "Чувствительный контент",
-    "revealContent": "Нажмите для просмотра"
+    "revealContent": "Нажмите для просмотра",
+    "switchToCarousel": "Карусель",
+    "switchToGrid": "Сетка",
+    "closeGallery": "Закрыть"
   },
   "Mobile": {
     "p0": "Ошибка",
@@ -628,7 +656,7 @@
     "lim_std_check": "Справка о здоровье при очной встрече",
     "lim_safeword_traffic": "Стоп-слова по системе светофора",
     "lim_emotional_support": "Вода, отдых и эмоциональная поддержка",
-    "dragHint": "Подсказка: потяните бутылочку вверх или вниз для плавной настройки.",
+    "dragHint": "Подсказка: слегка удерживайте бутылочку и потяните вверх или вниз для настройки (обычный свайп прокручивает страницу).",
     "you": "Вы",
     "matchLabel": "Совпадение",
     "bidirectionalLabel": "Взаимная гармония",
@@ -701,7 +729,8 @@
     "askRatePair": "Слишком много вопросов этому пользователю за короткое время. Подождите.",
     "askRateHourly": "Достигнут часовой лимит вопросов. Попробуйте позже.",
     "askPermission": "Выберите допустимый уровень доступа к ящику вопросов.",
-    "askPromptLength": "Приветствие для вопросов не может превышать 200 символов."
+    "askPromptLength": "Приветствие для вопросов не может превышать 200 символов.",
+    "tooManyImages": "Можно прикрепить не более 9 изображений к одному посту."
   },
   "Search": {
     "title": "Поиск",

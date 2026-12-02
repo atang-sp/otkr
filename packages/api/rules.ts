@@ -5,6 +5,7 @@ export const VISIBILITIES: readonly Visibility[] = ['public', 'followers_only', 
 export type AskPermission = 'everyone' | 'followers' | 'mutuals' | 'off';
 export const ASK_PERMISSIONS: readonly AskPermission[] = ['everyone', 'followers', 'mutuals', 'off'];
 export const SENSITIVE_TAGS = ['blood', 'hardcore', 'gore', 'violence', 'nsfw'];
+export const MAX_POST_IMAGES = 9;
 
 export class BusinessError extends Error {
   constructor(public code: 'validation' | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'network' | 'storage' | 'database', message: string) {
@@ -60,10 +61,12 @@ export function normalizeVisibility(value: unknown): Visibility {
   return value as Visibility;
 }
 
-export function validatePostInput(input: { title?: unknown; caption?: unknown; tags?: string | readonly string[]; visibility?: unknown; is_nsfw?: unknown }, options: { hasImage: boolean; isPremium: boolean }) {
+export function validatePostInput(input: { title?: unknown; caption?: unknown; tags?: string | readonly string[]; visibility?: unknown; is_nsfw?: unknown }, options: { hasImage: boolean; imageCount?: number; isPremium: boolean }) {
   const title = String(input.title ?? '').trim() || null;
   const caption = String(input.caption ?? '').trim() || null;
-  if (!options.hasImage && !caption) throw new BusinessError('validation', 'Please provide either an image or text content.');
+  const imageCount = options.imageCount ?? (options.hasImage ? 1 : 0);
+  if (imageCount > MAX_POST_IMAGES) throw new BusinessError('validation', `You can attach at most ${MAX_POST_IMAGES} images per post.`);
+  if (!options.hasImage && imageCount <= 0 && !caption) throw new BusinessError('validation', 'Please provide either an image or text content.');
   if (title && title.length > 200) throw new BusinessError('validation', 'Title cannot exceed 200 characters.');
   const limit = options.isPremium ? 50000 : 10000;
   if (caption && caption.length > limit) throw new BusinessError('validation', `Content cannot exceed ${limit} characters.`);
