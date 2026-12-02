@@ -557,3 +557,64 @@ SELECT assert_true((SELECT is_banned FROM profiles WHERE id='00000000-0000-4000-
   AND (SELECT is_banned FROM profiles WHERE id='00000000-0000-4000-8000-000000000099'), 'ban_user cascades to downstream invited accounts');
 SELECT assert_true((SELECT count(*)=2 FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('push_on_notification_insert', 'push_on_message_insert')), 'push webhook triggers exist on notifications and messages');
 DELETE FROM admin_users WHERE user_id='00000000-0000-4000-8000-000000000001';
+
+-- Exercise the recommendation RPC as the signed-in home feed calls it.
+BEGIN;
+SET LOCAL session_replication_role = replica;
+WITH users AS (
+  INSERT INTO auth.users(id)
+  SELECT ('fa000000-0000-4000-8000-00000000000' || n)::uuid FROM generate_series(1,4) n
+  RETURNING id
+)
+INSERT INTO profiles(id,username) SELECT id,'feed_test_' || right(id::text,1) FROM users;
+INSERT INTO follows(follower_id,following_id) VALUES
+  ('fa000000-0000-4000-8000-000000000001','fa000000-0000-4000-8000-000000000003');
+INSERT INTO blocks(blocker_id,blocked_id) VALUES
+  ('fa000000-0000-4000-8000-000000000004','fa000000-0000-4000-8000-000000000001');
+INSERT INTO posts(id,author_id,caption,visibility,tags,created_at,likes_count)
+SELECT ('fe000000-0000-4000-8000-00000000000' || n)::uuid,
+  ('fa000000-0000-4000-8000-00000000000' || author)::uuid,
+  'feed test ' || n, visibility::post_visibility, ARRAY[tag], now() - age, likes
+FROM (VALUES
+  (1,2,'public','feed_test',interval '2 days',20),
+  (2,2,'public','feed_test',interval '1 day',0),
+  (3,2,'public','feed_test',interval '1 day',0),
+  (4,2,'public','other_tag',interval '1 day',0),
+  (5,2,'private','feed_test',interval '1 day',0),
+  (6,2,'public','feed_test',interval '8 days',0),
+  (7,1,'public','feed_test',interval '1 day',0),
+  (8,3,'public','feed_test',interval '1 day',0),
+  (9,4,'public','feed_test',interval '1 day',0)
+) AS fixture(n,author,visibility,tag,age,likes);
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','fa000000-0000-4000-8000-000000000001',true);
+DO $$
+DECLARE
+  first_post uuid := 'fe000000-0000-4000-8000-000000000001';
+  second_post uuid := 'fe000000-0000-4000-8000-000000000003';
+  third_post uuid := 'fe000000-0000-4000-8000-000000000002';
+  cursor_time timestamptz;
+BEGIN
+  PERFORM assert_true(EXISTS (SELECT 1 FROM get_for_you_feed_ids(p_limit => 31)
+    WHERE post_id = first_post), 'home feed loads without a tag or cursor');
+  PERFORM assert_true((SELECT array_agg(post_id ORDER BY ordinality)
+    FROM get_for_you_feed_ids(p_limit => 31, p_tag => 'FEED_TEST') WITH ORDINALITY)
+    = ARRAY[first_post,second_post,third_post], 'recommendations retain score order and visibility filters');
+  SELECT created_at INTO STRICT cursor_time FROM get_for_you_feed_ids(p_limit => 1, p_tag => 'feed_test');
+  PERFORM assert_true((SELECT post_id = second_post
+    FROM get_for_you_feed_ids(1, cursor_time, first_post, 'feed_test')),
+    'a newer lower-scoring post remains eligible on the next page');
+  SELECT created_at INTO STRICT cursor_time
+    FROM get_for_you_feed_ids(1, cursor_time, first_post, 'feed_test');
+  PERFORM assert_true((SELECT post_id = third_post
+    FROM get_for_you_feed_ids(1, cursor_time, second_post, 'feed_test')),
+    'the ID breaks ties at the same recommendation score and timestamp');
+  PERFORM assert_true(NOT EXISTS (SELECT 1 FROM get_for_you_feed_ids(1, cursor_time, third_post, 'feed_test')),
+    'the last recommendation ends pagination without repeating posts');
+  PERFORM assert_true((SELECT post_id = first_post
+    FROM get_for_you_feed_ids(1, cursor_time - interval '12 hours',
+      'fe000000-0000-4000-8000-000000000010', 'feed_test')),
+    'a missing cursor post still allows older recommendations');
+END $$;
+ROLLBACK;
