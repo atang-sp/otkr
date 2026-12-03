@@ -37,7 +37,7 @@ function clampAspect(width?: number | null, height?: number | null): number {
   return Math.max(0.72, Math.min(1.85, width / height));
 }
 
-function GalleryLightbox({
+export function GalleryLightbox({
   items,
   initialIndex,
   preferHd,
@@ -214,7 +214,13 @@ function GalleryLightboxContent({
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: Platform.OS === 'ios' ? 32 : 18, gap: 8 }}
+          style={{ flexGrow: 0, flexShrink: 0 }}
+          contentContainerStyle={{
+            paddingHorizontal: 16,
+            paddingTop: 8,
+            paddingBottom: Platform.OS === 'ios' ? 32 : 20,
+            gap: 8,
+          }}
         >
           {items.map((item, idx) => {
             const active = activeIndex === idx;
