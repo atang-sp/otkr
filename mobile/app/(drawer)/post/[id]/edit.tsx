@@ -66,8 +66,8 @@ export default function EditPostScreen() {
           className="bg-card text-foreground rounded-lg p-3 mb-4"
           value={tags}
           onChangeText={setTags}
-          placeholder="#SP #DD"
-          placeholderTextColor="#666"
+          placeholder={t('Tags: #sp, otk')}
+          placeholderTextColor="#71717a"
         />
         <Text className="text-xs text-muted-foreground mb-6">{t('Post.editWindowNote')}</Text>
         <TouchableOpacity
@@ -75,7 +75,7 @@ export default function EditPostScreen() {
           disabled={saving}
           className="bg-rose-500 rounded-lg py-3 items-center"
         >
-          <Text className="text-foreground font-bold">{saving ? t('Auth.checking') : t('Post.saveEdit')}</Text>
+          <Text className="text-white font-bold">{saving ? t('Auth.checking') : t('Post.saveEdit')}</Text>
         </TouchableOpacity>
       </ScrollView>
     </View>

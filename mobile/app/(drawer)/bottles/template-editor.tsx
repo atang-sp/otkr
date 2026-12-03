@@ -71,7 +71,7 @@ function TemplateForm({ id, forkId }: { id?: string; forkId?: string }) {
     <Text className="text-foreground text-xl font-bold mb-4">{id ? t("编辑模板") : t("创建 SP 喜好模板")}</Text>
     {error && <TouchableOpacity accessibilityRole="button" onPress={() => { setError(''); setBusy(true); setAttempt(value => value + 1); }}><Text className="text-red-400 p-3">{t(error)} {t('Mobile.retry')}</Text></TouchableOpacity>}
     <Text className="text-muted-foreground">{t("模板标题")}</Text><TextInput testID="template-title" editable={!busy} value={title} onChangeText={setTitle} maxLength={100} className="text-foreground bg-card p-3 rounded-xl mb-4" />
-    <Text className="text-muted-foreground">{t("简介")}</Text><TextInput editable={!busy} value={description} onChangeText={setDescription} maxLength={1000} multiline className="text-foreground bg-card p-3 rounded-xl mb-4" />
+    <Text className="text-muted-foreground">{t("Bottles.description")}</Text><TextInput editable={!busy} value={description} onChangeText={setDescription} maxLength={1000} multiline className="text-foreground bg-card p-3 rounded-xl mb-4" />
     <View className="flex-row items-center mb-4"><Text className="text-foreground flex-1">{t("公开模板")}</Text><Switch disabled={busy} value={isPublic} onValueChange={setPublic} /></View>
     {used && <Text className="text-muted-foreground mb-4">{t("已有历史填写，分类和喜好项目不可更改。可编辑标题、简介和公开状态。")}</Text>}
     {sections.map((section, index) => <View key={section.id} className="bg-card p-4 rounded-xl mb-4">

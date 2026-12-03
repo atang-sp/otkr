@@ -138,9 +138,9 @@ export default function BottleComparisonModal({
               <TouchableOpacity
                 onPress={onAskAboutBottle}
                 accessibilityRole="button"
-                className="flex-1 py-3 rounded-xl bg-rose-500/20 border border-rose-500/40 items-center"
+                className="flex-1 py-3 rounded-xl bg-rose-600 items-center"
               >
-                <Text className="text-rose-300 font-bold text-sm">{t('Bottle.askAboutBottle')}</Text>
+                <Text className="text-white font-bold text-sm">{t('Bottle.askAboutBottle')}</Text>
               </TouchableOpacity>
             )}
           </View>

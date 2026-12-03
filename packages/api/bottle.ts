@@ -155,17 +155,35 @@ export async function shareBottleToFeed(
   const tags = opts.tags ? validateTags(opts.tags) : [];
   const visibility = normalizeVisibility(opts.visibility);
 
-  const { data: post, error: postError } = await client.from('posts').insert({
+  const { data: postId, error: postError } = await client.rpc('publish_post', {
+    p_post: {
+      title: null,
+      caption,
+      tags,
+      visibility,
+      is_nsfw: opts.isNsfw === true,
+      user_bottle_id: userBottleId,
+      media: [],
+    },
+    p_ask_ids: [],
+  });
+  if (postError?.code === '23505' || postError?.message?.includes('already been shared')) {
+    throw new BusinessError('conflict', 'This bottle has already been shared.');
+  }
+  if (postError || !postId) {
+    throw new BusinessError('database', 'Could not share bottle. Please retry.');
+  }
+
+  const { data: post } = await client.from('posts').select('*').eq('id', postId).maybeSingle();
+  return post ?? {
+    id: postId,
     author_id: userId,
     caption,
     visibility,
     is_nsfw: opts.isNsfw === true,
     tags,
     user_bottle_id: userBottleId,
-  }).select('*').single();
-  if (postError?.code === '23505') throw new BusinessError('conflict', 'This bottle has already been shared.');
-  if (postError || !post) throw new BusinessError('database', 'Could not share bottle. Please retry.');
-  return post;
+  };
 }
 
 export async function getBottleShareStatus(client: Client, userBottleIds: string[]): Promise<Map<string, string>> {

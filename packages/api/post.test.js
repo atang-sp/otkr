@@ -1,5 +1,5 @@
 import { expect,test } from 'bun:test';
-import { getPostWithAuthor,loadPostPage,loadProfileActivityPage } from './post';
+import { editPost,getPostWithAuthor,loadPostPage,loadProfileActivityPage } from './post';
 import { presentPosts } from './presentation';
 const row={id:'00000000-0000-4000-8000-000000000001',created_at:'2026-10-03T00:00:00.123456+00:00',trail_ids:[]};
 test('detail selects the author relationship explicitly and propagates read errors', async () => {
@@ -53,4 +53,13 @@ test('following pages filter in the database and keep a cursor when a post disap
  expect(rpcCalls).toEqual([['get_following_feed_ids',{p_limit:2,p_before_time:row.created_at,p_before_id:row.id,p_tag:'sp'}]]);
  expect(calls).toContainEqual(['posts','in','id',[row.id]]);
  expect(calls.some(call=>call[1]==='in'&&call[2]==='author_id')).toBe(false);
+});
+test('editPost invokes edit_post RPC with normalized tags and maps domain errors',async()=>{
+ const rpcCalls=[];
+ const okClient={rpc:async(name,args)=>{rpcCalls.push([name,args]);return {error:null};}};
+ await editPost(okClient,row.id,' Updated ',['#SP','OTK','sp']);
+ expect(rpcCalls).toEqual([['edit_post',{p_post_id:row.id,p_caption:' Updated ',p_tags:['sp','otk']}]]);
+ await expect(editPost({rpc:async()=>({error:{message:'Edit window expired (30 min)'}})},row.id,'x',[])).rejects.toThrow('30 min');
+ await expect(editPost({rpc:async()=>({error:{message:'Invalid post content'}})},row.id,'',[])).rejects.toThrow('valid post content');
+ await expect(editPost({rpc:async()=>({error:{message:'Not authorized'}})},row.id,'x',[])).rejects.toThrow('Not authorized');
 });

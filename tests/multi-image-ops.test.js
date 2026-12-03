@@ -52,7 +52,8 @@ function createMockClient(options = {}) {
         neq() { return query; },
         or(expr) { filterOr = expr; return query; },
         contains(_col, val) {
-          filterContains = Array.isArray(val) && val[0] ? val[0] : null;
+          const parsed = typeof val === 'string' ? JSON.parse(val) : val;
+          filterContains = Array.isArray(parsed) && parsed[0] ? parsed[0] : null;
           return query;
         },
         limit() { return query; },

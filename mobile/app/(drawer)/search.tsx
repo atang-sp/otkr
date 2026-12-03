@@ -1,5 +1,5 @@
 import { useLanguage } from '../../components/Language';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList, Keyboard } from 'react-native';
 import { Image } from 'expo-image';
 import { Stack, Link, useRouter } from 'expo-router';
 import { useState, useCallback, useRef } from 'react';
@@ -128,12 +128,13 @@ export default function SearchScreen() {
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ title: t('Search.title') }} />
       <View className="px-4 pt-3 pb-2">
-        <View className="flex-row items-center bg-card rounded-full px-4 py-2">
+        <View className="flex-row items-center bg-card border border-border rounded-full pl-4 pr-1.5 py-1.5">
           <LucideIcons.Search size={18} color="#9ca3af" />
           <TextInput
+            testID="search-input"
             className="flex-1 text-foreground ml-2 text-base"
             placeholder={t('Search.placeholder')}
-            placeholderTextColor="#666"
+            placeholderTextColor="#71717a"
             value={query}
             onChangeText={handleQueryChange}
             onSubmitEditing={() => void doSearch()}
@@ -141,10 +142,22 @@ export default function SearchScreen() {
             autoCapitalize="none"
           />
           {!!query && (
-            <TouchableOpacity accessibilityRole="button" onPress={() => { setQuery(''); resetResults(); }}>
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('Post.cancel')} onPress={() => { setQuery(''); resetResults(); }} className="p-1.5">
               <LucideIcons.X size={16} color="#9ca3af" />
             </TouchableOpacity>
           )}
+          <TouchableOpacity
+            testID="search-submit"
+            accessibilityRole="button"
+            accessibilityLabel={t('Search.title')}
+            disabled={!query.trim() || loading}
+            onPress={() => { Keyboard.dismiss(); void doSearch(); }}
+            className={`ml-1 px-3.5 py-1.5 rounded-full ${query.trim() ? 'bg-rose-500' : 'bg-muted'}`}
+          >
+            <Text className={`text-xs font-bold ${query.trim() ? 'text-white' : 'text-muted-foreground'}`}>
+              {t('Search.title')}
+            </Text>
+          </TouchableOpacity>
         </View>
       </View>
 
@@ -173,7 +186,7 @@ export default function SearchScreen() {
       </View>
 
       {loading ? (
-        <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#ffffff" /></View>
+        <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#f43f5e" /></View>
       ) : !searched ? (
         <View className="p-4">
           {trending.length > 0 && <>

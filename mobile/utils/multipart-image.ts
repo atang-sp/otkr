@@ -49,18 +49,24 @@ export function isExpoFetch(fetcher: unknown = globalThis.fetch): boolean {
   );
 }
 
+export interface NativeUriImagePart {
+  uri: string;
+  name: string;
+  type: string;
+}
+
 /**
- * Build a FormData file part compatible with Expo SDK 57+ expo/fetch (bytes-backed)
- * while preserving the legacy RN `{ uri, name, type }` fallback when RN fetch is enabled.
+ * Build a React Native streaming file part `{ uri, name, type }` for `XMLHttpRequest` /
+ * `RCTNetworking`, or a byte-backed part only when an explicit base64 fallback is supplied.
  */
 export function createNativeImagePart(
-  image: { uri: string; base64: string },
+  image: { uri: string; base64?: string },
   field: 'image' | 'avatar',
-  useExpoFetch = isExpoFetch(),
+  useExpoFetch = false,
 ) {
   const filename = `${field}.jpg`;
   const contentType = 'image/jpeg';
-  if (useExpoFetch) {
+  if (useExpoFetch && image.base64) {
     const bytes = base64ToUint8Array(image.base64);
     return {
       name: filename,
@@ -69,4 +75,85 @@ export function createNativeImagePart(
     };
   }
   return { uri: image.uri, name: filename, type: contentType };
+}
+
+/**
+ * Build a `fetch`-compatible adapter backed by React Native `XMLHttpRequest` so native
+ * `FormData` uploads stream `{ uri, name, type }` files directly from disk via OkHttp.
+ */
+export function createXhrFetcher(XhrClass: typeof XMLHttpRequest = globalThis.XMLHttpRequest): typeof fetch {
+  return (input: RequestInfo | URL, init?: RequestInit) =>
+    new Promise<Response>((resolve, reject) => {
+      if (init?.signal?.aborted) {
+        reject(new Error('Aborted'));
+        return;
+      }
+
+      const xhr = new XhrClass();
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const method = (init?.method ?? 'POST').toUpperCase();
+      xhr.open(method, url);
+      xhr.responseType = 'text';
+
+      const cleanup = () => {
+        init?.signal?.removeEventListener('abort', onAbort);
+      };
+      const onAbort = () => {
+        xhr.abort();
+      };
+
+      if (init?.headers) {
+        const entries: Array<[string, string]> = [];
+        if (init.headers instanceof Headers) {
+          init.headers.forEach((value, key) => {
+            entries.push([key, value]);
+          });
+        } else if (Array.isArray(init.headers)) {
+          for (const [key, value] of init.headers) {
+            if (value != null) entries.push([key, String(value)]);
+          }
+        } else {
+          for (const [key, value] of Object.entries(init.headers)) {
+            if (value != null) entries.push([key, String(value)]);
+          }
+        }
+        for (const [key, value] of entries) {
+          // Leave Content-Type unset so native networking emits the multipart boundary.
+          if (key.toLowerCase() !== 'content-type') {
+            xhr.setRequestHeader(key, value);
+          }
+        }
+      }
+
+      xhr.onload = () => {
+        cleanup();
+        const bodyText = typeof xhr.responseText === 'string' ? xhr.responseText : '';
+        const status = xhr.status || 0;
+        if (status === 0) {
+          reject(new Error('Network request failed'));
+          return;
+        }
+        resolve({
+          ok: status >= 200 && status < 300,
+          status,
+          text: async () => bodyText,
+          json: async () => JSON.parse(bodyText),
+        } as unknown as Response);
+      };
+      xhr.onerror = () => {
+        cleanup();
+        reject(new Error('Network request failed'));
+      };
+      xhr.ontimeout = () => {
+        cleanup();
+        reject(new Error('Network request timed out'));
+      };
+      xhr.onabort = () => {
+        cleanup();
+        reject(new Error('Aborted'));
+      };
+
+      init?.signal?.addEventListener('abort', onAbort, { once: true });
+      xhr.send((init?.body ?? null) as XMLHttpRequestBodyInit | null);
+    });
 }

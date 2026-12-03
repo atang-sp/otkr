@@ -1,6 +1,8 @@
+import { Platform } from 'react-native';
 import { callServer, RequestOutcomeUnknownError } from '@otkr/api';
 import { supabase } from './supabase';
 import { classifyNativeNetworkError } from './acceptance-diagnostics';
+import { createXhrFetcher } from './multipart-image';
 
 const baseUrl = process.env.EXPO_PUBLIC_API_URL || '';
 if (process.env.EXPO_PUBLIC_ACCEPTANCE_DIAGNOSTICS === '1') {
@@ -29,19 +31,21 @@ if (process.env.EXPO_PUBLIC_ACCEPTANCE_DIAGNOSTICS === '1') {
 }
 export async function serverOperation<T>(path: string, options: { method?: 'POST' | 'DELETE'; body?: FormData; trackOutcome?: boolean; timeoutMs?: number } = {}) {
   const diagnostics = process.env.EXPO_PUBLIC_ACCEPTANCE_DIAGNOSTICS === '1';
-  const fetcher: typeof fetch | undefined = diagnostics
+  // Native FormData carries streaming `{ uri, name, type }` file parts that require RN XMLHttpRequest/RCTNetworking.
+  const baseFetcher = Platform.OS !== 'web' && options.body ? createXhrFetcher() : fetch;
+  const fetcher: typeof fetch = diagnostics
     ? async (input, init) => {
         console.warn('OTKR_ACCEPTANCE_FETCH', 'request-started');
-        const response = await fetch(input, init);
+        const response = await baseFetcher(input, init);
         console.warn('OTKR_ACCEPTANCE_FETCH_HTTP', response.status);
         return response;
       }
-    : undefined;
+    : baseFetcher;
   try {
     return await callServer<T>(supabase, baseUrl, path, {
       ...options,
       timeoutMs: options.timeoutMs ?? (options.body ? 60000 : undefined),
-      ...(fetcher ? { fetcher } : {}),
+      fetcher,
     });
   } catch (error) {
     // Only explicitly configured internal builds emit a fixed category and HTTP status.

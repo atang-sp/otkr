@@ -49,11 +49,11 @@ function PostDetail({ id }: { id: string }) {
       const displayed = rawPost ? (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], user?.id ?? ''))[0] : null;
       if (epoch.current !== ticket) return;
       setUserId(user?.id ?? null); setPost(displayed);
-      if (!displayed) { setComments([]); setHasMore(false); return; }
+      if (!displayed) { setComments([]); setExpandedReplies({}); setHasMore(false); return; }
       try {
         const page = await loadCommentPage(supabase, id);
         if (epoch.current !== ticket) return;
-        setComments(page.comments); setCursor(page.cursor); setHasMore(page.hasMore);
+        setComments(page.comments); setExpandedReplies({}); setCursor(page.cursor); setHasMore(page.hasMore);
         const counts: Record<string, number> = {};
         for (const c of page.comments) counts[c.id] = c.like_count ?? 0;
         setCommentLikeCounts(counts);
@@ -124,11 +124,35 @@ function PostDetail({ id }: { id: string }) {
     } catch { /* ignore */ }
     finally { likeCommentBusy.current = false; }
   };
-  const deleteComment = (commentId: string) => Alert.alert(t('Delete comment'), t('Delete this comment?'), [
+  const deleteComment = (commentId: string, parentCommentId?: string) => Alert.alert(t('Delete comment'), t('Delete this comment?'), [
     { text: t('Cancel'), style: 'cancel' },
     { text: t('Delete'), style: 'destructive', onPress: async () => {
-      try { await removeComment(supabase, commentId); if (alive.current) setComments(previous => previous.filter(row => row.id !== commentId)); }
-      catch { if (alive.current) setActionError(true); }
+      try {
+        await removeComment(supabase, commentId);
+        if (!alive.current) return;
+        if (parentCommentId) {
+          setExpandedReplies(previous => {
+            const list = previous[parentCommentId];
+            if (!list) return previous;
+            const filtered = list.filter(reply => reply.id !== commentId);
+            if (filtered.length > 0) return { ...previous, [parentCommentId]: filtered };
+            const next = { ...previous };
+            delete next[parentCommentId];
+            return next;
+          });
+          setComments(previous => previous.map(row => row.id === parentCommentId
+            ? { ...row, reply_count: Math.max(0, (row.reply_count || 0) - 1) }
+            : row));
+        } else {
+          setComments(previous => previous.filter(row => row.id !== commentId));
+          setExpandedReplies(previous => {
+            if (!(commentId in previous)) return previous;
+            const next = { ...previous };
+            delete next[commentId];
+            return next;
+          });
+        }
+      } catch { if (alive.current) setActionError(true); }
     } },
   ]);
   const retry = <TouchableOpacity accessibilityRole="button" onPress={() => void reload()}><Text className="text-rose-400 p-4">{t('Retry')}</Text></TouchableOpacity>;
@@ -149,13 +173,13 @@ function PostDetail({ id }: { id: string }) {
           {userId && <TouchableOpacity onPress={() => void handleCommentLike(item.id)} className="flex-row items-center"><LucideIcons.Heart size={14} color={likedComments.has(item.id) ? "#ef4444" : "#9ca3af"} fill={likedComments.has(item.id) ? "#ef4444" : "none"} />{(commentLikeCounts[item.id] ?? item.like_count ?? 0) > 0 && <Text className={`text-xs ml-1 ${likedComments.has(item.id) ? "text-red-500" : "text-muted-foreground"}`}>{commentLikeCounts[item.id] ?? item.like_count ?? 0}</Text>}</TouchableOpacity>}
           {item.author_id === userId && <TouchableOpacity accessibilityRole="button" onPress={() => deleteComment(item.id)}><Text className="text-red-400 text-xs">{t('Delete comment')}</Text></TouchableOpacity>}
         </View>
-        {(item.reply_count > 0 || expandedReplies[item.id]) && (
+        {(item.reply_count > 0 || (expandedReplies[item.id]?.length ?? 0) > 0) && (
           <View className="ml-4 mt-2 border-l-2 border-border pl-3">
-            {expandedReplies[item.id] ? expandedReplies[item.id].map(reply => (
+            {expandedReplies[item.id]?.length ? expandedReplies[item.id].map(reply => (
               <View key={reply.id} className="py-2">
                 <View className="flex-row items-center mb-0.5"><Text className="text-xs font-bold text-foreground mr-2">{reply.profiles?.username ?? t('Anonymous')}</Text><Text className="text-[10px] text-muted-foreground">{formatDate(reply.created_at, locale)}</Text></View>
                 <Text className="text-sm text-muted-foreground">{reply.content}</Text>
-                {reply.author_id === userId && <TouchableOpacity accessibilityRole="button" onPress={() => deleteComment(reply.id)}><Text className="text-red-400 text-xs mt-1">{t('Delete comment')}</Text></TouchableOpacity>}
+                {reply.author_id === userId && <TouchableOpacity accessibilityRole="button" onPress={() => deleteComment(reply.id, item.id)}><Text className="text-red-400 text-xs mt-1">{t('Delete comment')}</Text></TouchableOpacity>}
               </View>
             )) : (
               <TouchableOpacity onPress={() => void loadReplies(item.id)}>
@@ -170,7 +194,7 @@ function PostDetail({ id }: { id: string }) {
     {actionError && <Text accessibilityRole="alert" className="text-rose-400 px-4">{t('Operation failed. Please retry.')}</Text>}
     {userId ? <View className="border-t border-border bg-background">
       {replyTarget && <View className="flex-row items-center px-3 pt-2"><Text className="text-xs text-muted-foreground flex-1">{t('Post.replyingTo', { username: replyTarget.username })}</Text><TouchableOpacity onPress={() => setReplyTarget(null)}><LucideIcons.X size={14} color="#9ca3af" /></TouchableOpacity></View>}
-      <View className="flex-row items-center p-3"><TextInput testID="comment-input" className="flex-1 bg-card text-foreground rounded-full px-4 py-2 mr-2" placeholder={replyTarget ? t('Post.replyPlaceholder') : t('Write a comment...')} placeholderTextColor="#666" value={commentText} onChangeText={setCommentText} multiline maxLength={500} /><TouchableOpacity accessibilityRole="button" onPress={() => void submitComment()} disabled={submitting || !commentText.trim()} className="px-4 py-2 rounded-full bg-rose-500"><Text className="font-bold text-foreground">{t('Post')}</Text></TouchableOpacity></View>
+      <View className="flex-row items-center p-3"><TextInput testID="comment-input" className="flex-1 bg-card border border-border text-foreground rounded-full px-4 py-2 mr-2" placeholder={replyTarget ? t('Post.replyPlaceholder') : t('Write a comment...')} placeholderTextColor="#71717a" value={commentText} onChangeText={setCommentText} multiline maxLength={500} /><TouchableOpacity accessibilityRole="button" onPress={() => void submitComment()} disabled={submitting || !commentText.trim()} className="px-4 py-2 rounded-full bg-rose-500"><Text className="font-bold text-white">{t('Post')}</Text></TouchableOpacity></View>
     </View> : <View className="p-4 border-t border-border"><Text className="text-muted-foreground">{t('Log in to comment')}</Text></View>}
   </KeyboardAvoidingView></ContentGate>;
 }

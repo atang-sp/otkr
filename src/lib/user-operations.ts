@@ -68,7 +68,7 @@ export async function deleteUnattachedPostMedia(client: Client, urls: Array<stri
     const field = key.endsWith('-sd.webp') ? 'compressed_image_url' : 'image_url';
     const [{ data: legacyRef, error: legacyErr }, { data: mediaRef, error: mediaErr }] = await Promise.all([
       client.from('posts').select('id').eq('author_id', user.id).or(`image_url.eq.${url},compressed_image_url.eq.${url}`).limit(1),
-      client.from('posts').select('id').eq('author_id', user.id).contains('media', [{ [field]: url }]).limit(1),
+      client.from('posts').select('id').eq('author_id', user.id).contains('media', JSON.stringify([{ [field]: url }])).limit(1),
     ]);
     if (legacyErr || mediaErr) {
       throw new BusinessError('database', 'Could not verify media attachment status.');

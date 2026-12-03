@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { base64ToUint8Array, createNativeImagePart, isExpoFetch } from '../mobile/utils/multipart-image';
+import { base64ToUint8Array, createNativeImagePart, createXhrFetcher, isExpoFetch } from '../mobile/utils/multipart-image';
 import { validateImage } from '../packages/api/rules';
 import { convertFormDataAsync } from '../node_modules/expo/src/winter/fetch/convertFormData';
 
@@ -54,15 +54,58 @@ test('createNativeImagePart builds expo/fetch-compatible multipart body accepted
   expect(() => validateImage(file, 'post')).not.toThrow();
 });
 
-test('createNativeImagePart preserves file URI part when RN fetch is selected', () => {
+test('createNativeImagePart defaults to RN streaming file URI part for FormData', () => {
   const part = createNativeImagePart(
     { uri: 'file:///cache/avatar.jpg', base64: 'AQID' },
     'avatar',
-    false,
   );
   expect(part).toEqual({
     uri: 'file:///cache/avatar.jpg',
     name: 'avatar.jpg',
     type: 'image/jpeg',
   });
+});
+
+test('createXhrFetcher sends headers without overriding multipart Content-Type and supports AbortSignal', async () => {
+  const sentRequests = [];
+  class MockXhr {
+    open(method, url) {
+      this.method = method;
+      this.url = url;
+      this.headers = {};
+    }
+    setRequestHeader(key, value) {
+      this.headers[key] = value;
+    }
+    send(body) {
+      this.body = body;
+      sentRequests.push(this);
+      this.status = 200;
+      this.responseText = JSON.stringify({ data: { ok: true } });
+      this.onload?.();
+    }
+    abort() {
+      this.aborted = true;
+      this.onabort?.();
+    }
+  }
+
+  const xhrFetch = createXhrFetcher(MockXhr);
+  const body = new FormData();
+  body.append('caption', 'test');
+  const res = await xhrFetch('https://app.example/api/posts/media', {
+    method: 'POST',
+    headers: { Authorization: 'Bearer token-123', 'Content-Type': 'should-be-skipped' },
+    body,
+  });
+
+  expect(res.ok).toBe(true);
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({ data: { ok: true } });
+  expect(sentRequests[0].method).toBe('POST');
+  expect(sentRequests[0].headers).toEqual({ Authorization: 'Bearer token-123' });
+
+  const abortedController = new AbortController();
+  abortedController.abort();
+  await expect(xhrFetch('https://app.example/api/posts/media', { signal: abortedController.signal })).rejects.toThrow('Aborted');
 });

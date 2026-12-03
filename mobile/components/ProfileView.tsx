@@ -278,15 +278,15 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
               <TouchableOpacity
                 onPress={() => router.push('/asks/inbox')}
                 accessibilityRole="button"
-                className="mb-4 px-4 py-3 rounded-xl bg-rose-500/15 border border-rose-500/30 flex-row items-center justify-between"
+                className="mb-4 px-4 py-3 rounded-xl bg-rose-500/20 border border-rose-500/50 flex-row items-center justify-between"
               >
                 <View className="flex-row items-center flex-1 mr-2">
-                  <LucideIcons.Mail size={16} color="#fb7185" />
-                  <Text className="text-rose-300 text-sm font-medium ml-2">
+                  <LucideIcons.Mail size={16} color="#fda4af" />
+                  <Text className="text-rose-200 text-sm font-semibold ml-2">
                     {t('Asks.pendingBanner', { count: unread.pendingAsks })}
                   </Text>
                 </View>
-                <LucideIcons.ChevronRight size={16} color="#fb7185" />
+                <LucideIcons.ChevronRight size={16} color="#fda4af" />
               </TouchableOpacity>
             )}
 

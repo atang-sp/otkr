@@ -75,7 +75,7 @@ export default function MessagesScreen() {
     ListFooterComponent={hasMore ? <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void loadMore()} className="p-4"><Text className="text-rose-400">{t('Chat.loadOlder')}</Text></TouchableOpacity> : null}
     ListEmptyComponent={<Text className="text-muted-foreground text-center p-8">{t('Chat.noMessagesYet')}</Text>}
     renderItem={({ item }) => <Link href={'/messages/'+item.id} asChild><TouchableOpacity className="flex-row items-center p-4 border-b border-border">
-      {item.avatar_url ? <Image source={{ uri: item.avatar_url }} className="w-12 h-12 rounded-full mr-3" /> : <View className="w-12 h-12 rounded-full mr-3 bg-card items-center justify-center"><Text className="text-foreground">{item.username.charAt(0).toUpperCase()}</Text></View>}
+      {item.avatar_url ? <Image source={{ uri: item.avatar_url }} className="w-12 h-12 rounded-full mr-3" /> : <View className="w-12 h-12 rounded-full mr-3 bg-zinc-800 border border-zinc-700 items-center justify-center"><Text className="text-white font-bold">{item.username.charAt(0).toUpperCase()}</Text></View>}
       <View className="flex-1"><Text className="text-foreground font-bold">{item.username}</Text><Text className="text-muted-foreground" numberOfLines={1}>{item.last_message_content}</Text></View>
       {item.unread_count > 0 && <Text accessibilityLabel={t('Chat.unreadCount', { count: item.unread_count })} className="text-white bg-rose-500 rounded-full px-2 py-1">{item.unread_count}</Text>}
     </TouchableOpacity></Link>} /></View>;

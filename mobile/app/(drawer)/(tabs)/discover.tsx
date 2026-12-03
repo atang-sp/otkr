@@ -773,24 +773,22 @@ export default function DiscoverScreen() {
               {hasCoords && (
                 <View className="mb-6">
                   <Text className="text-foreground font-bold mb-3">{t("距离")}</Text>
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-                    <View className="flex-row gap-2">
-                      {RADIUS_OPTIONS.map(opt => {
-                        const active = draftRadius === opt;
-                        return (
-                          <TouchableOpacity
-                            key={String(opt)}
-                            onPress={() => setDraftRadius(active ? null : opt)}
-                            className={`px-4 py-2 rounded-full ${active ? 'bg-rose-500' : 'bg-card border border-border'}`}
-                          >
-                            <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
-                              {opt === null ? t("不限") : t('Discover.radiusKm', { count: opt })}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
-                  </ScrollView>
+                  <View className="flex-row flex-wrap gap-2">
+                    {RADIUS_OPTIONS.map(opt => {
+                      const active = draftRadius === opt;
+                      return (
+                        <TouchableOpacity
+                          key={String(opt)}
+                          onPress={() => setDraftRadius(active ? null : opt)}
+                          className={`px-4 py-2 rounded-full ${active ? 'bg-rose-500' : 'bg-card border border-border'}`}
+                        >
+                          <Text className={active ? 'text-white font-bold' : 'text-foreground'}>
+                            {opt === null ? t("不限") : t('Discover.radiusKm', { count: opt })}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
                   {draftRadius !== null && !draftRegion && (
                     <View className="flex-row items-center justify-between mt-4 bg-card border border-border rounded-xl px-3.5 py-2.5">
                       <Text className="text-foreground text-sm flex-1 mr-2">{t("Discover.includeCityOnly")}</Text>

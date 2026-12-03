@@ -49,6 +49,19 @@ export function ContentGate({ post, children }: { post: Parameters<typeof useCon
   const [revealed, setRevealed] = useState<string | null>(null);
   if (!loaded) return <View className="p-6"><Text className="text-muted-foreground">{t("Loading content preferences…")}</Text></View>;
   if (decision === 'hide') return <View className="p-6"><Text className="text-muted-foreground">{t("Hidden by your content preferences.")}</Text></View>;
-  if (decision === 'blur' && revealed !== token) return <TouchableOpacity accessibilityRole="button" onPress={() => setRevealed(token)} className="p-8"><Text className="text-foreground">{t("Sensitive content · Tap to reveal")}</Text></TouchableOpacity>;
+  if (decision === 'blur' && revealed !== token) return (
+    <View className="p-4">
+      <TouchableOpacity
+        accessibilityRole="button"
+        onPress={() => setRevealed(token)}
+        className="p-6 bg-card border border-rose-500/35 rounded-2xl items-center"
+      >
+        <Text className="text-foreground font-semibold text-base text-center">{t("Sensitive content · Tap to reveal")}</Text>
+        <View className="mt-3 px-4 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40">
+          <Text className="text-rose-300 text-sm font-semibold">{t("Tap to reveal")}</Text>
+        </View>
+      </TouchableOpacity>
+    </View>
+  );
   return children;
 }

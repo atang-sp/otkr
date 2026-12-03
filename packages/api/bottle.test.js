@@ -32,12 +32,12 @@ test('historical typed answers become readable without erasing opaque fields', (
   expect(old).toEqual({tools:['Hand'],note:'historical text'});
 });
 
-test('shareBottleToFeed supports caption/visibility/tags, getBottleShareStatus returns Map, and pinUserBottle invokes RPC', async () => {
-  const inserts = [];
+test('shareBottleToFeed publishes via publish_post RPC, getBottleShareStatus returns Map, and pinUserBottle invokes RPC', async () => {
   const rpcCalls = [];
   const client = {
     async rpc(name, args) {
       rpcCalls.push([name, args]);
+      if (name === 'publish_post') return { data: 'post-1', error: null };
       return { data: null, error: null };
     },
     from(table) {
@@ -75,9 +75,25 @@ test('shareBottleToFeed supports caption/visibility/tags, getBottleShareStatus r
         return {
           select() {
             return {
-              eq() {
+              eq(_col, val) {
                 return {
-                  async maybeSingle() { return { data: null, error: null }; },
+                  async maybeSingle() {
+                    if (val === 'post-1') {
+                      return {
+                        data: {
+                          id: 'post-1',
+                          author_id: 'u-1',
+                          caption: 'My bottle',
+                          visibility: 'mutuals_only',
+                          is_nsfw: true,
+                          tags: ['sp', 'otk'],
+                          user_bottle_id: 'ub-1',
+                        },
+                        error: null,
+                      };
+                    }
+                    return { data: null, error: null };
+                  },
                 };
               },
               in() {
@@ -89,15 +105,8 @@ test('shareBottleToFeed supports caption/visibility/tags, getBottleShareStatus r
               },
             };
           },
-          insert(payload) {
-            inserts.push(payload);
-            return {
-              select() {
-                return {
-                  async single() { return { data: { id: 'post-1', ...payload }, error: null }; },
-                };
-              },
-            };
+          insert() {
+            throw new Error('shareBottleToFeed must use publish_post RPC instead of direct posts.insert');
           },
         };
       }
@@ -112,20 +121,27 @@ test('shareBottleToFeed supports caption/visibility/tags, getBottleShareStatus r
     tags: '#sp, otk',
   });
   expect(shared.id).toBe('post-1');
-  expect(inserts[0]).toEqual({
-    author_id: 'u-1',
-    caption: 'My bottle',
-    visibility: 'mutuals_only',
-    is_nsfw: true,
-    tags: ['sp', 'otk'],
-    user_bottle_id: 'ub-1',
-  });
+  expect(rpcCalls[0]).toEqual([
+    'publish_post',
+    {
+      p_post: {
+        title: null,
+        caption: 'My bottle',
+        tags: ['sp', 'otk'],
+        visibility: 'mutuals_only',
+        is_nsfw: true,
+        user_bottle_id: 'ub-1',
+        media: [],
+      },
+      p_ask_ids: [],
+    },
+  ]);
 
   const shareMap = await getBottleShareStatus(client, ['ub-1']);
   expect(shareMap.get('ub-1')).toBe('post-1');
 
   await pinUserBottle(client, 'ub-1');
-  expect(rpcCalls).toEqual([['pin_user_bottle', { p_bottle_id: 'ub-1' }]]);
+  expect(rpcCalls[1]).toEqual(['pin_user_bottle', { p_bottle_id: 'ub-1' }]);
 });
 
 test('bottleMatchDetails detects hard limit conflicts and computes bidirectional affinity', () => {

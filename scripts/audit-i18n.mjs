@@ -1,11 +1,11 @@
 import ts from 'typescript';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolveTranslationKey } from '../packages/i18n/index.ts';
 
 // Static UI text only. Runtime user content is deliberately outside this audit.
 const issues = [];
-const technical = new Set(['OTKr','OTK','otkr','r','O','B','I','H','U','XXXXXX','email@address.com','px','Digest:']);
+const technical = new Set(['OTKr','OTK','otkr','r','O','B','I','H','U','XXXXXX','email@address.com','px','Digest:','GPS','vs']);
 const meaningful = value => /\p{L}/u.test(value) && !technical.has(value.trim());
 function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -41,7 +41,9 @@ function walk(dir) {
     visit(source);
   }
 }
-walk('mobile/app'); walk('mobile/components'); walk('src/app'); walk('src/components');
+for (const dir of ['mobile/app', 'mobile/components', 'src/app', 'src/components']) {
+  if (existsSync(dir)) walk(dir);
+}
 if (process.env.OTKR_I18N_AUDIT_OUTPUT) writeFileSync(process.env.OTKR_I18N_AUDIT_OUTPUT, JSON.stringify(issues, null, 2) + '\n');
 console.log(JSON.stringify(issues, null, 2));
 if (process.argv.includes('--check') && issues.length) process.exitCode = 1;

@@ -82,7 +82,9 @@ function GalleryLightboxContent({
   const { t } = useLanguage();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const [activeIndex, setActiveIndex] = useState(initialIndex);
+  const [viewerHeight, setViewerHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
+  const slideHeight = viewerHeight > 0 ? viewerHeight : Math.max(240, screenHeight - 220);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -131,7 +133,13 @@ function GalleryLightboxContent({
         </TouchableOpacity>
       </View>
 
-      <View style={{ flex: 1, position: 'relative', justifyContent: 'center' }}>
+      <View
+        onLayout={event => {
+          const measured = Math.floor(event.nativeEvent.layout.height);
+          if (measured > 0 && measured !== viewerHeight) setViewerHeight(measured);
+        }}
+        style={{ flex: 1, position: 'relative', justifyContent: 'center', overflow: 'hidden' }}
+      >
         <ScrollView
           ref={scrollRef}
           horizontal
@@ -145,14 +153,14 @@ function GalleryLightboxContent({
               key={`lightbox-${item.image_url}-${idx}`}
               style={{
                 width: screenWidth,
-                height: Math.max(240, screenHeight - 160),
+                height: slideHeight,
                 justifyContent: 'center',
                 alignItems: 'center',
               }}
             >
               <PostImage
                 uri={itemUri(item, preferHd)}
-                style={{ width: screenWidth, height: '100%' }}
+                style={{ width: screenWidth, height: slideHeight }}
                 contentFit="contain"
                 blurRadius={0}
               />

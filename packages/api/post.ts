@@ -157,6 +157,7 @@ export async function editPost(client: Client, postId: string, caption: string |
   const { error } = await client.rpc('edit_post', { p_post_id: postId, p_caption: caption ?? undefined, p_tags: normalized });
   if (error) {
     if (error.message?.includes('Edit window expired')) throw new BusinessError('validation', 'Edit window expired (30 min).');
+    if (error.message?.includes('Invalid post')) throw new BusinessError('validation', 'Please provide valid post content and tags.');
     if (error.message?.includes('Not authorized')) throw new BusinessError('unauthorized', 'Not authorized to edit this post.');
     throw new BusinessError('database', 'Edit failed. Please retry.');
   }

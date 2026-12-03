@@ -714,4 +714,38 @@ SELECT set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000001
 SELECT assert_true((
   SELECT jsonb_array_length((public.delete_own_post(current_setting('gallery.post_id')::uuid))->'media') = 3
 ), 'delete_own_post on original returns all 3 media items');
+
+-- Post edit RPC updates caption/tags/search_vector cleanly without referencing nonexistent fts,
+-- writes post_edit_history under RLS, and restricts private post history from non-owners.
+SELECT set_config('edit.post_id', public.publish_post(jsonb_build_object(
+  'caption', 'initial draft text',
+  'tags', '["Initial"]'::jsonb,
+  'visibility', 'private'
+))::text, true);
+SELECT public.edit_post(current_setting('edit.post_id')::uuid, 'updated searchable body', ARRAY['OTK', 'Edited', 'otk']);
+SELECT assert_true((
+  SELECT caption = 'updated searchable body'
+    AND tags = ARRAY['otk', 'edited']
+    AND edited_at IS NOT NULL
+    AND search_vector @@ websearch_to_tsquery('simple', 'searchable')
+  FROM public.posts WHERE id = current_setting('edit.post_id')::uuid
+), 'edit_post updates caption, normalized tags, edited_at, and generated search_vector');
+SELECT assert_true((
+  SELECT count(*) = 1 FROM public.post_edit_history WHERE post_id = current_setting('edit.post_id')::uuid
+) AND EXISTS (
+  SELECT 1 FROM public.post_edit_history
+  WHERE post_id = current_setting('edit.post_id')::uuid
+    AND caption = 'initial draft text'
+    AND tags = ARRAY['initial']
+), 'edit_post records previous state in post_edit_history');
+SELECT set_config('request.jwt.claim.sub', 'aa000000-0000-4000-8000-000000000002', true);
+SELECT assert_true((
+  SELECT count(*) = 0 FROM public.post_edit_history WHERE post_id = current_setting('edit.post_id')::uuid
+), 'non-owner cannot view edit history of private post');
+DO $$ BEGIN
+  BEGIN
+    PERFORM public.edit_post(current_setting('edit.post_id')::uuid, 'hijacked', '{}');
+    RAISE EXCEPTION 'non-owner edited post';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
 ROLLBACK;

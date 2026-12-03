@@ -237,7 +237,19 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       </View>
 
       <Pressable disabled={isDetail} accessibilityRole={isDetail ? undefined : 'button'} accessibilityLabel={isDetail ? undefined : t("Parity.view")} onPress={() => router.push(`/post/${item.id}`)}>
-      {hiddenByWarning ? <TouchableOpacity accessibilityRole="button" onPress={event => { event.stopPropagation(); setRevealed(token); }} className="p-6 bg-card rounded-xl items-center mb-3"><LucideIcons.EyeOff size={28} color="#a1a1aa" /><Text className="text-foreground mt-2">{t("Sensitive Content")}</Text><Text className="text-muted-foreground">{t("Tap to reveal")}</Text></TouchableOpacity> : <>
+      {hiddenByWarning ? (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={event => { event.stopPropagation(); setRevealed(token); }}
+          className="p-6 bg-card border border-rose-500/35 rounded-xl items-center mb-3"
+        >
+          <LucideIcons.EyeOff size={28} color="#fb7185" />
+          <Text className="text-foreground font-semibold mt-2">{t("Sensitive Content")}</Text>
+          <View className="mt-2.5 px-4 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40">
+            <Text className="text-rose-300 text-xs font-semibold">{t("Tap to reveal")}</Text>
+          </View>
+        </TouchableOpacity>
+      ) : <>
       {!compact && item.trail_posts && item.trail_posts.length > 0 && (
         <View className="mb-3">
           {item.trail_posts.map((t: TrailPost, i: number) => (
