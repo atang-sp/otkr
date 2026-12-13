@@ -79,6 +79,6 @@ cd mobile && bunx eslint .         # 0 errors / 10 warnings (all pre-existing)
 
 - `post/[id]` comment thread still uses its existing manual epoch/cursor state; it needs a separate
   pass because comment likes and replies are updated per-row.
-- P4 comment-count RPC remains blocked on `SUPABASE_ACCESS_TOKEN`.
+- P4: migration applied and RPC branch verified after this batch; see `COMMENT_COUNTS_RPC_2026-12-13.md`.
 - Production `com.otkr.app` was not reinstalled during this acceptance; only the debug package and
   native debug build were used.
