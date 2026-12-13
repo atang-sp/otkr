@@ -2,52 +2,38 @@ import { useLanguage } from '../../../../components/Language';
 import { View, Text, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
 import { Image } from 'expo-image';
 import { useLocalSearchParams, Stack, Link } from 'expo-router';
-import { useState, useCallback, useRef } from 'react';
-import { useFocusEffect } from 'expo-router';
 import { supabase } from '../../../../utils/supabase';
 import { loadFollowerPage, getProfileByUsername } from '@otkr/api';
 import { localizeRole } from '../../../../utils/profile-labels';
+import { useInfiniteQuery } from '../../../../hooks/useInfiniteQuery';
 
 type FollowUser = { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null; followed_at: string };
+type FollowCursor = { id: string; created_at: string };
 
 export default function FollowersScreen() {
   const { username } = useLocalSearchParams();
   const { t } = useLanguage();
-  const [users, setUsers] = useState<FollowUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [hasMore, setHasMore] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const cursor = useRef<{ id: string; created_at: string } | null>(null);
-  const requestId = useRef(0);
-
-  const fetchPage = useCallback(async (older = false) => {
-    const request = older ? requestId.current : ++requestId.current;
-    if (older) setLoadingMore(true);
-    try {
+  const feed = useInfiniteQuery<FollowUser, FollowCursor>(
+    username ? `followers:${String(username)}` : null,
+    async (cursor) => {
       const profile = await getProfileByUsername(supabase, String(username));
-      if (request !== requestId.current) return;
-      const page = await loadFollowerPage(supabase, profile.id, { before: older ? cursor.current : undefined });
-      if (request !== requestId.current) return;
-      setUsers(prev => older ? [...prev, ...page.users.filter((u: FollowUser) => !prev.some(e => e.id === u.id))] : page.users);
-      cursor.current = page.cursor;
-      setHasMore(page.hasMore);
-    } catch { /* ignore */ }
-    finally {
-      if (request === requestId.current) { setLoading(false); setLoadingMore(false); }
-    }
-  }, [username]);
-
-  useFocusEffect(useCallback(() => { void fetchPage(); return () => { requestId.current++; }; }, [fetchPage]));
+      const page = await loadFollowerPage(supabase, profile.id, { before: cursor ?? undefined });
+      return { items: page.users as FollowUser[], cursor: page.cursor, hasMore: page.hasMore };
+    },
+    { staleTime: 30_000 },
+  );
 
   return (
     <View className="flex-1 bg-background">
       <Stack.Screen options={{ title: t('Profile.followers') }} />
-      {loading ? (
+      {feed.loading ? (
         <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#ffffff" /></View>
       ) : (
         <FlatList
-          data={users}
+          data={feed.items}
           keyExtractor={item => item.id}
+          refreshing={feed.refreshing}
+          onRefresh={() => void feed.refresh()}
           renderItem={({ item }) => (
             <Link href={`/profile/${item.username}`} asChild>
               <TouchableOpacity className="flex-row items-center px-4 py-3 border-b border-border">
@@ -60,9 +46,11 @@ export default function FollowersScreen() {
               </TouchableOpacity>
             </Link>
           )}
-          ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Profile.noFollowers')}</Text></View>}
-          ListFooterComponent={hasMore ? <TouchableOpacity disabled={loadingMore} onPress={() => void fetchPage(true)} className="p-4 items-center"><Text className="text-rose-400">{loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
-          onEndReached={() => { if (hasMore && !loadingMore) void fetchPage(true); }}
+          ListEmptyComponent={feed.error
+            ? <View className="py-10 items-center"><TouchableOpacity accessibilityRole="button" onPress={() => void feed.refresh()}><Text className="text-rose-400">{t('Loading failed. Please retry.')}</Text></TouchableOpacity></View>
+            : <View className="py-10 items-center"><Text className="text-muted-foreground">{t('Profile.noFollowers')}</Text></View>}
+          ListFooterComponent={feed.hasMore ? <TouchableOpacity disabled={feed.loadingMore} onPress={() => void feed.loadMore()} className="p-4 items-center"><Text className="text-rose-400">{feed.loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
+          onEndReached={() => { if (feed.hasMore && !feed.loadingMore) void feed.loadMore(); }}
           onEndReachedThreshold={0.5}
         />
       )}

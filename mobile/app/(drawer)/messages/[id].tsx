@@ -1,15 +1,20 @@
 import { useLanguage } from '../../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Keyboard } from 'react-native';
+import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Keyboard } from 'react-native';
 import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState, useRef, useEffect } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { Send } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
-import { markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, getConversationParticipants, type Message } from '@otkr/api';
+import { markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, getConversationParticipants, type Message, type MessageCursor } from '@otkr/api';
 import { observeForeground } from '../../../utils/foreground';
 import { formatTime } from '../../../utils/time';
 import { useColorScheme } from 'nativewind';
+import { useQuery } from '../../../hooks/useQuery';
+import { invalidateQueries, peekQuery, setQueryData } from '../../../utils/query-cache';
+import { useAccountNavigation } from '../../../components/AccountNavigation';
+
+type ChatState = { messages: Message[]; hasOlder: boolean };
 
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -20,100 +25,127 @@ function ChatConversation({ id }: { id: string }) {
   const { t, locale } = useLanguage();
   const { colorScheme } = useColorScheme();
   const headerHeight = useHeaderHeight();
-  const [messages, setMessages] = useState<Message[]>([]);
-  const messageRef = useRef<Message[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [hasOlder, setHasOlder] = useState(false);
-  const [loadingOlder, setLoadingOlder] = useState(false);
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState('');
-  const [userId, setUserId] = useState<string | null>(null);
-  const currentUser = useRef<string | null>(null);
-  const [otherUsername, setOtherUsername] = useState<string | null>(null);
   const active = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  const generation = useRef(0);
   const foreground = useRef<ReturnType<typeof observeForeground> | null>(null);
-  const refreshBusy = useRef<number | null>(null);
-  const olderBusy = useRef(false);
-  const sendBusy = useRef(false);
   const pending = useRef<{ id: string; content: string } | null>(null);
-  const valid = useCallback((epoch: number) => active.current && generation.current === epoch, []);
-  const accept = useCallback((data: Message[], epoch: number) => {
-    if (!valid(epoch)) return;
-    messageRef.current = mergeMessages(messageRef.current, data, true);
-    setMessages(messageRef.current);
-  }, [valid]);
-  const markRead = useCallback(async (data: Message[], epoch: number) => {
-    if (!valid(epoch) || !foreground.current?.visible() || !currentUser.current) return;
-    await markMessagesRead(supabase, currentUser.current, id, data.filter(item => !item.is_read && item.sender_id !== currentUser.current).map(item => item.id));
-  }, [id, valid]);
 
-  const refresh = useCallback(async (epoch: number) => {
-    if (refreshBusy.current === epoch || !valid(epoch)) return;
-    refreshBusy.current = epoch;
-    const newest = messageRef.current[0];
+  const chatKey = userId ? `chat:${id}:${userId}` : null;
+
+  const markRead = useCallback(async (messages: Message[]) => {
+    if (!userId || !foreground.current?.visible()) return;
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError || !auth.user) throw new Error('Authentication unavailable');
-      if (!valid(epoch)) return;
-      currentUser.current = auth.user.id;
-      setUserId(auth.user.id);
-      const conv = await getConversationParticipants(supabase, id);
-      if (!valid(epoch)) return;
-      setOtherUsername((conv.participant1_id === auth.user.id ? conv.participant2 : conv.participant1)?.username || null);
-      if (newest) await catchUpMessages(supabase, id, newest, data => accept(data, epoch), () => valid(epoch));
+      await markMessagesRead(
+        supabase,
+        userId,
+        id,
+        messages.filter(item => !item.is_read && item.sender_id !== userId).map(item => item.id),
+      );
+    } catch {
+      setError(t('Chat.readError'));
+    }
+  }, [id, t, userId]);
+
+  const chat = useQuery<ChatState>(chatKey, async () => {
+    const previous = peekQuery<ChatState>(chatKey as string);
+    const newest = previous?.messages[0];
+    let next: ChatState;
+    if (previous && newest) {
+      let messages = previous.messages;
+      await catchUpMessages(supabase, id, newest, incoming => {
+        messages = mergeMessages(messages, incoming, true);
+      });
+      next = { messages, hasOlder: previous.hasOlder };
+    } else {
       const page = await loadMessagePage(supabase, id);
-      if (!valid(epoch)) return;
-      accept(page.messages, epoch);
-      if (!newest) setHasOlder(page.hasMore);
-      setError('');
-      await markRead(messageRef.current, epoch);
-    } catch { if (valid(epoch)) setError(t('Chat.loadError')); }
-    finally { if (refreshBusy.current === epoch) refreshBusy.current = null; if (valid(epoch)) setLoading(false); }
-  }, [id, valid, accept, markRead, t]);
+      next = { messages: page.messages, hasOlder: page.hasMore };
+    }
+    if (userId && foreground.current?.visible()) {
+      await markMessagesRead(
+        supabase,
+        userId,
+        id,
+        next.messages.filter(item => !item.is_read && item.sender_id !== userId).map(item => item.id),
+      ).catch(() => { /* read receipts are best effort */ });
+    }
+    return next;
+  }, { staleTime: 30_000 });
+  const { revalidate } = chat;
+
+  const participants = useQuery(
+    chatKey ? `conversation:${id}:participants` : null,
+    () => getConversationParticipants(supabase, id),
+    { staleTime: 300_000 },
+  );
+  const otherUsername = participants.data
+    ? (participants.data.participant1_id === userId ? participants.data.participant2 : participants.data.participant1)?.username || null
+    : null;
+
+  const mergeIncoming = useCallback((incoming: Message[]) => {
+    if (!chatKey) return;
+    const current = peekQuery<ChatState>(chatKey);
+    if (!current) {
+      void revalidate();
+      return;
+    }
+    setQueryData(chatKey, {
+      messages: mergeMessages(current.messages, incoming, true),
+      hasOlder: current.hasOlder,
+    });
+  }, [chatKey, revalidate]);
 
   useFocusEffect(useCallback(() => {
     active.current = true;
-    const epoch = ++generation.current;
-    void refresh(epoch);
     const channel = supabase.channel('messages:' + id)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages', filter: 'conversation_id=eq.' + id }, payload => {
-        if (!valid(epoch) || !('id' in payload.new)) return;
+        if (!active.current || !('id' in payload.new)) return;
         const message = payload.new as Message;
-        accept([message], epoch);
-        void markRead([message], epoch).catch(() => { if (valid(epoch)) setError(t('Chat.readError')); });
+        mergeIncoming([message]);
+        void markRead([message]);
       }).subscribe(status => {
-        if (status === 'SUBSCRIBED') void refresh(epoch);
-        if (valid(epoch) && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) setError(t('Chat.loadError'));
+        if (status === 'SUBSCRIBED') void revalidate();
+        if (active.current && (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT')) setError(t('Chat.loadError'));
       });
-    foreground.current = observeForeground(() => { void refresh(epoch); });
-    return () => { active.current = false; generation.current++; foreground.current?.remove(); foreground.current = null; void supabase.removeChannel(channel); };
-  }, [id, refresh, valid, accept, markRead, t]));
+    foreground.current = observeForeground(() => { void revalidate(); });
+    return () => {
+      active.current = false;
+      foreground.current?.remove();
+      foreground.current = null;
+      void supabase.removeChannel(channel);
+    };
+  }, [id, markRead, mergeIncoming, revalidate, t]));
 
   const loadOlder = async () => {
-    if (olderBusy.current || !hasOlder) return;
-    const oldest = messageRef.current[messageRef.current.length - 1];
+    const state = chat.data;
+    if (loadingOlder || !state?.hasOlder || !chatKey) return;
+    const oldest: MessageCursor | undefined = state.messages[state.messages.length - 1];
     if (!oldest) return;
-    const epoch = generation.current;
-    olderBusy.current = true;
     setLoadingOlder(true);
     try {
       const page = await loadMessagePage(supabase, id, oldest);
-      if (!valid(epoch)) return;
-      accept(page.messages, epoch);
-      setHasOlder(page.hasMore);
+      const current = peekQuery<ChatState>(chatKey) ?? state;
+      setQueryData(chatKey, {
+        messages: mergeMessages(current.messages, page.messages, true),
+        hasOlder: page.hasMore,
+      });
       setError('');
-      await markRead(page.messages, epoch);
-    } catch { if (valid(epoch)) setError(t('Chat.loadError')); }
-    finally { olderBusy.current = false; setLoadingOlder(false); }
+      await markRead(page.messages);
+    } catch {
+      setError(t('Chat.loadError'));
+    } finally {
+      setLoadingOlder(false);
+    }
   };
 
   const sendMessage = async () => {
-    if (!text.trim() || !userId || sendBusy.current) return;
-    sendBusy.current = true;
+    if (!text.trim() || !userId || sending) return;
     setSending(true);
     const content = text.trim();
     setText('');
@@ -123,18 +155,25 @@ function ChatConversation({ id }: { id: string }) {
       const message = await sendTextMessage(supabase, id, content, pending.current.id);
       pending.current = null;
       if (!active.current) return;
-      accept([message], generation.current);
+      mergeIncoming([message]);
+      invalidateQueries('conversations:');
       setError('');
-    } catch { if (alive.current) { setText(content); setError(t('Chat.sendError')); } }
-    finally { sendBusy.current = false; setSending(false); }
+    } catch {
+      if (alive.current) { setText(content); setError(t('Chat.sendError')); }
+    } finally {
+      setSending(false);
+    }
   };
+
+  const messages = chat.data?.messages ?? [];
+  const errorMessage = chat.error ? t('Chat.loadError') : error;
 
   return <KeyboardAvoidingView className="flex-1 bg-background" behavior="padding" keyboardVerticalOffset={headerHeight}>
     <Stack.Screen options={{ title: otherUsername || t('Sidebar.messages'), headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
-    {!!error && <TouchableOpacity onPress={() => void refresh(generation.current)} accessibilityRole="button" className="p-3"><Text className="text-rose-400">{error} {t('Mobile.retry')}</Text></TouchableOpacity>}
-    {loading ? <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} /></View> : <FlatList
+    {!!errorMessage && <TouchableOpacity onPress={() => void revalidate()} accessibilityRole="button" className="p-3"><Text className="text-rose-400">{errorMessage} {t('Mobile.retry')}</Text></TouchableOpacity>}
+    {chat.loading ? <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} /></View> : <FlatList
       testID="chat-history" data={messages} keyExtractor={item => item.id} inverted keyboardShouldPersistTaps="handled"
-      ListFooterComponent={hasOlder ? <TouchableOpacity disabled={loadingOlder} onPress={() => void loadOlder()} accessibilityRole="button" className="p-4 items-center"><Text className="text-rose-400">{t(loadingOlder ? 'Chat.loadingHistory' : 'Chat.loadOlder')}</Text></TouchableOpacity> : null}
+      ListFooterComponent={chat.data?.hasOlder ? <TouchableOpacity disabled={loadingOlder} onPress={() => void loadOlder()} accessibilityRole="button" className="p-4 items-center"><Text className="text-rose-400">{t(loadingOlder ? 'Chat.loadingHistory' : 'Chat.loadOlder')}</Text></TouchableOpacity> : null}
       renderItem={({ item }) => {
         const isMe = item.sender_id === userId;
         return <View className={'px-4 py-2 flex-row ' + (isMe ? 'justify-end' : 'justify-start')}>

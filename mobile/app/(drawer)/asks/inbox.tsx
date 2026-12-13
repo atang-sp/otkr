@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Modal, ScrollView, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import * as LucideIcons from 'lucide-react-native';
 import {
@@ -19,7 +19,10 @@ import {
 } from '@otkr/api';
 import type { Database } from '@otkr/types';
 import { useLanguage } from '../../../components/Language';
+import { useAccountNavigation } from '../../../components/AccountNavigation';
 import { supabase } from '../../../utils/supabase';
+import { useQuery } from '../../../hooks/useQuery';
+import { invalidateQueries } from '../../../utils/query-cache';
 
 type PendingAsk = Database['public']['Functions']['get_inbox_asks']['Returns'][number];
 type InboxTab = 'pending' | 'answered' | 'rejected' | 'sent';
@@ -37,16 +40,26 @@ export default function AsksInboxScreen() {
   const { colorScheme } = useColorScheme();
   const router = useRouter();
 
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [tab, setTab] = useState<InboxTab>('pending');
-  const [pendingAsks, setPendingAsks] = useState<PendingAsk[]>([]);
-  const [answeredAsks, setAnsweredAsks] = useState<InboxHistoryAsk[]>([]);
-  const [rejectedAsks, setRejectedAsks] = useState<InboxHistoryAsk[]>([]);
-  const [sentAsks, setSentAsks] = useState<SentAsk[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState('');
+  const prefix = `asks:${userId ?? ''}:`;
+  const staleTime = 30_000;
+  const pending = useQuery<PendingAsk[]>(userId && tab === 'pending' ? `${prefix}pending` : null, () => getInboxAsks(supabase), { staleTime });
+  const answered = useQuery<InboxHistoryAsk[]>(userId && tab === 'answered' ? `${prefix}answered` : null, () => getInboxHistory(supabase, 'ANSWERED', { limit: 40, offset: 0 }), { staleTime });
+  const rejected = useQuery<InboxHistoryAsk[]>(userId && tab === 'rejected' ? `${prefix}rejected` : null, () => getInboxHistory(supabase, 'REJECTED', { limit: 40, offset: 0 }), { staleTime });
+  const sent = useQuery<SentAsk[]>(userId && tab === 'sent' ? `${prefix}sent` : null, () => getSentAsks(supabase, { limit: 40, offset: 0 }), { staleTime });
+  const active = tab === 'pending' ? pending : tab === 'answered' ? answered : tab === 'rejected' ? rejected : sent;
+  const loading = active.loading;
+  const refreshing = active.refreshing;
+  const error = active.error ? t('Mobile.p30') : '';
+  const refreshTab = active.refresh;
+  const effectiveSelected = useMemo(
+    () => new Set([...selected].filter(id => pending.data?.some(ask => ask.id === id))),
+    [pending.data, selected],
+  );
 
   // Anonymous block & report modal
   const [blockTarget, setBlockTarget] = useState<BlockModalTarget>(null);
@@ -59,38 +72,8 @@ export default function AsksInboxScreen() {
   const [askBlocks, setAskBlocks] = useState<AskBlockEntry[]>([]);
   const [loadingBlocks, setLoadingBlocks] = useState(false);
 
-  const loadTab = useCallback(async (targetTab: InboxTab) => {
-    setError('');
-    try {
-      if (targetTab === 'pending') {
-        const data = await getInboxAsks(supabase);
-        setPendingAsks(data || []);
-        setSelected(prev => new Set([...prev].filter(id => data?.some(ask => ask.id === id))));
-      } else if (targetTab === 'answered') {
-        const data = await getInboxHistory(supabase, 'ANSWERED', { limit: 40, offset: 0 });
-        setAnsweredAsks(data);
-      } else if (targetTab === 'rejected') {
-        const data = await getInboxHistory(supabase, 'REJECTED', { limit: 40, offset: 0 });
-        setRejectedAsks(data);
-      } else {
-        const data = await getSentAsks(supabase, { limit: 40, offset: 0 });
-        setSentAsks(data);
-      }
-    } catch {
-      setError('Mobile.p30');
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
-    }
-  }, []);
-
-  useFocusEffect(useCallback(() => {
-    void loadTab(tab);
-  }, [loadTab, tab]));
-
   const switchTab = (nextTab: InboxTab) => {
     if (nextTab === tab) return;
-    setLoading(true);
     setTab(nextTab);
   };
 
@@ -124,7 +107,8 @@ export default function AsksInboxScreen() {
       setBlockTarget(null);
       setReportReason('');
       setReportDetails('');
-      await loadTab('pending');
+      invalidateQueries(prefix);
+      await pending.refresh();
       Alert.alert(
         t('Asks.blockedTitle'),
         res.reported ? t('Asks.blockedAndReportedMsg') : t('Asks.blockedMsg'),
@@ -149,12 +133,12 @@ export default function AsksInboxScreen() {
     <View className="p-4 border-b border-border">
       <TouchableOpacity
         accessibilityRole="checkbox"
-        accessibilityState={{ checked: selected.has(item.id) }}
+        accessibilityState={{ checked: effectiveSelected.has(item.id) }}
         onPress={() => toggle(item.id)}
         className="mb-3"
       >
         <Text className="text-rose-400 mb-2">
-          {selected.has(item.id) ? '☑' : '☐'} {item.is_anonymous ? t('Anonymous') : item.asker_username || t('User')}
+          {effectiveSelected.has(item.id) ? '☑' : '☐'} {item.is_anonymous ? t('Anonymous') : item.asker_username || t('User')}
         </Text>
         <Text className="text-foreground text-base">{item.content}</Text>
       </TouchableOpacity>
@@ -168,7 +152,8 @@ export default function AsksInboxScreen() {
               onPress: async () => {
                 try {
                   await rejectAsk(supabase, item.id);
-                  await loadTab('pending');
+                  invalidateQueries(prefix);
+                  await pending.refresh();
                 } catch (err) {
                   Alert.alert(t('Error'), errorText(err));
                 }
@@ -209,7 +194,8 @@ export default function AsksInboxScreen() {
           onPress={async () => {
             try {
               await restoreAsk(supabase, item.id);
-              await loadTab('rejected');
+              invalidateQueries(prefix);
+              await rejected.refresh();
             } catch (err) {
               Alert.alert(t('Error'), errorText(err));
             }
@@ -263,7 +249,8 @@ export default function AsksInboxScreen() {
                   onPress: async () => {
                     try {
                       await retractAsk(supabase, item.id);
-                      await loadTab('sent');
+                      invalidateQueries(prefix);
+                      await sent.refresh();
                     } catch (err) {
                       Alert.alert(t('Error'), errorText(err));
                     }
@@ -309,20 +296,20 @@ export default function AsksInboxScreen() {
       </View>
 
       {!!error && (
-        <TouchableOpacity onPress={() => void loadTab(tab)} className="p-4">
-          <Text accessibilityRole="alert" className="text-red-400">{errorText(error)} {t('Tap to retry.')}</Text>
+        <TouchableOpacity onPress={() => void refreshTab()} className="p-4">
+          <Text accessibilityRole="alert" className="text-red-400">{error} {t('Tap to retry.')}</Text>
         </TouchableOpacity>
       )}
 
       {tab === 'pending' && (
         <View className="p-4 border-b border-border">
           <TouchableOpacity
-            disabled={!selected.size}
-            onPress={() => router.push({ pathname: '/create', params: { ask_ids: [...selected].join(',') } })}
-            className={`p-3 rounded-full items-center ${selected.size ? 'bg-rose-600' : 'bg-muted'}`}
+            disabled={!effectiveSelected.size}
+            onPress={() => router.push({ pathname: '/create', params: { ask_ids: [...effectiveSelected].join(',') } })}
+            className={`p-3 rounded-full items-center ${effectiveSelected.size ? 'bg-rose-600' : 'bg-muted'}`}
           >
-            <Text className={`font-bold ${selected.size ? 'text-white' : 'text-muted-foreground'}`}>
-              {t('Chat.answerSelected')} ({selected.size})
+            <Text className={`font-bold ${effectiveSelected.size ? 'text-white' : 'text-muted-foreground'}`}>
+              {t('Chat.answerSelected')} ({effectiveSelected.size})
             </Text>
           </TouchableOpacity>
         </View>
@@ -334,28 +321,28 @@ export default function AsksInboxScreen() {
         </View>
       ) : tab === 'pending' ? (
         <FlatList
-          data={pendingAsks}
+          data={pending.data ?? []}
           keyExtractor={item => item.id}
           refreshing={refreshing}
-          onRefresh={() => { setRefreshing(true); void loadTab('pending'); }}
+          onRefresh={() => void refreshTab()}
           renderItem={renderPendingItem}
           ListEmptyComponent={<Text className="text-muted-foreground p-8 text-center">{t('No pending questions.')}</Text>}
         />
       ) : tab === 'sent' ? (
         <FlatList
-          data={sentAsks}
+          data={sent.data ?? []}
           keyExtractor={item => item.id}
           refreshing={refreshing}
-          onRefresh={() => { setRefreshing(true); void loadTab('sent'); }}
+          onRefresh={() => void refreshTab()}
           renderItem={renderSentItem}
           ListEmptyComponent={<Text className="text-muted-foreground p-8 text-center">{t('Asks.emptyHistory')}</Text>}
         />
       ) : (
         <FlatList
-          data={tab === 'answered' ? answeredAsks : rejectedAsks}
+          data={(tab === 'answered' ? answered.data : rejected.data) ?? []}
           keyExtractor={item => item.id}
           refreshing={refreshing}
-          onRefresh={() => { setRefreshing(true); void loadTab(tab); }}
+          onRefresh={() => void refreshTab()}
           renderItem={renderHistoryItem}
           ListEmptyComponent={<Text className="text-muted-foreground p-8 text-center">{t('Asks.emptyHistory')}</Text>}
         />
