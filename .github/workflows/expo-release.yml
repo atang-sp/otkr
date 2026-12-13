@@ -63,7 +63,12 @@ jobs:
           const builds = JSON.parse(fs.readFileSync('/tmp/otkr-preview-builds.json', 'utf8'));
           const sourceCommit = execFileSync('git', ['log', '-1', '--format=%H', '--', 'mobile', 'packages', 'package.json', 'bun.lock'], { cwd: '..', encoding: 'utf8' }).trim();
           const build = builds.find(item => item.gitCommitHash === sourceCommit);
-          if (!build) throw new Error('No finished APK matches this mobile source commit');
+          if (!build) {
+            // The production bundle above is already built; a missing preview APK only
+            // means nobody dispatched "EAS Android Preview Build" for this commit yet.
+            console.log(`::warning::No finished preview APK matches ${sourceCommit}; skipping APK export. Run the "EAS Android Preview Build" workflow for this commit to publish one.`);
+            process.exit(0);
+          }
           const url = build.artifacts?.applicationArchiveUrl || build.artifacts?.buildUrl;
           if (!url) throw new Error('Matching build has no APK download URL');
           (async () => {
@@ -79,3 +84,4 @@ jobs:
         with:
           name: android-release-apk
           path: release-artifacts/
+          if-no-files-found: warn
