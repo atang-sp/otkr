@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useQuery, type UseQueryOptions } from './useQuery';
+import { getQuerySnapshot, setQueryData } from '../utils/query-cache';
 
 export interface QueryPage<T, Cursor> {
   items: T[];
@@ -60,6 +61,21 @@ export function useInfiniteQuery<T extends { id: string }, Cursor>(
     }
   }, [cursor, hasMore, key, load, loadingMore, older, query.data]);
 
+  const updateAllItems = useCallback((updater: (items: T[]) => T[]) => {
+    if (!key) return;
+    const current = getQuerySnapshot<QueryPage<T, Cursor>>(key).value;
+    const next = current ? { ...current, items: updater(current.items) } : undefined;
+    setAppended(previous => {
+      if (!previous) return previous;
+      return {
+        ...previous,
+        anchor: next && previous.anchor === current ? next : previous.anchor,
+        items: updater(previous.items),
+      };
+    });
+    if (next) setQueryData(key, next);
+  }, [key]);
+
   return {
     ...query,
     items,
@@ -67,5 +83,6 @@ export function useInfiniteQuery<T extends { id: string }, Cursor>(
     loadMore,
     loadingMore,
     moreError,
+    updateAllItems,
   };
 }

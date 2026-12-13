@@ -1,7 +1,7 @@
 import { useLanguage } from '../../../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform, Alert } from 'react-native';
-import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
+import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Alert } from 'react-native';
+import { useLocalSearchParams, Stack } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../../utils/supabase';
 import { formatDate } from '../../../../utils/time';
@@ -11,6 +11,13 @@ import { useAccountNavigation } from '../../../../components/AccountNavigation';
 import { addComment, removeComment, presentPosts, getPostWithAuthor, loadCommentPage, mergeComments, toggleCommentLike as apiToggleCommentLike, loadQuoteReposts, type TimelineCursor } from '@otkr/api';
 import type { CommentWithAuthor, PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
+import { useQuery } from '../../../../hooks/useQuery';
+import { useInfiniteQuery } from '../../../../hooks/useInfiniteQuery';
+import { peekQuery, setQueryData } from '../../../../utils/query-cache';
+
+type PostState = { post: PostWithAuthor | null; quoteReposts: PostWithAuthor[] };
+type CommentLikeState = { liked: boolean; count: number };
+const EMPTY_LIKED: Set<string> = new Set();
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,117 +26,114 @@ export default function PostScreen() {
 function PostDetail({ id }: { id: string }) {
   const { t, locale } = useLanguage();
   const headerHeight = useHeaderHeight();
-  const [post, setPost] = useState<PostWithAuthor | null>(null);
-  const [comments, setComments] = useState<CommentWithAuthor[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [commentsError, setCommentsError] = useState(false);
-  const [cursor, setCursor] = useState<TimelineCursor | null>(null);
-  const [hasMore, setHasMore] = useState(false);
-  const [historyLoading, setHistoryLoading] = useState(false);
   const [commentText, setCommentText] = useState('');
-  // The drawer provider already tracks the session; asking the auth server on
-  // every open would add a round trip per focus.
   const { session } = useAccountNavigation();
   const userId = session?.user.id ?? null;
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState(false);
   const [replyTarget, setReplyTarget] = useState<{ id: string; username: string } | null>(null);
   const [expandedReplies, setExpandedReplies] = useState<Record<string, CommentWithAuthor[]>>({});
-  const [quoteReposts, setQuoteReposts] = useState<PostWithAuthor[]>([]);
-  const [likedComments, setLikedComments] = useState<Set<string>>(new Set());
-  const [commentLikeCounts, setCommentLikeCounts] = useState<Record<string, number>>({});
-  const epoch = useRef(0), historyBusy = useRef(false), sendBusy = useRef(false), alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; epoch.current++; }; }, []);
+  const [likeState, setLikeState] = useState<Record<string, CommentLikeState>>({});
+  const likeCommentBusy = useRef(false);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const reload = useCallback(async () => {
-    const ticket = ++epoch.current;
-    setLoading(true); setLoadError(false); setCommentsError(false);
-    historyBusy.current = false; setHistoryLoading(false);
-    try {
-      const rawPost = await getPostWithAuthor(supabase, id);
-      const displayed = rawPost ? (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], userId ?? ''))[0] : null;
-      if (epoch.current !== ticket) return;
-      setPost(displayed);
-      if (!displayed) { setComments([]); setExpandedReplies({}); setHasMore(false); return; }
-      try {
-        const page = await loadCommentPage(supabase, id);
-        if (epoch.current !== ticket) return;
-        setComments(page.comments); setExpandedReplies({}); setCursor(page.cursor); setHasMore(page.hasMore);
-        const counts: Record<string, number> = {};
-        for (const c of page.comments) counts[c.id] = c.like_count ?? 0;
-        setCommentLikeCounts(counts);
-        if (userId) {
-          const cIds = page.comments.map(c => c.id);
-          if (cIds.length) {
-            const { data: myLikes } = await supabase.from('comment_likes').select('comment_id').eq('user_id', userId).in('comment_id', cIds);
-            if (epoch.current === ticket && myLikes) setLikedComments(new Set(myLikes.map(r => r.comment_id)));
-          }
-        }
-      } catch { if (epoch.current === ticket) { setCommentsError(true); setComments([]); setCursor(null); setHasMore(false); } }
-      try {
-        const qr = await loadQuoteReposts(supabase, id, userId ?? '');
-        if (epoch.current === ticket) setQuoteReposts(qr.posts);
-      } catch { /* ignore */ }
-    } catch { if (epoch.current === ticket) { setPost(null); setLoadError(true); } }
-    finally { if (epoch.current === ticket) setLoading(false); }
-  }, [id, userId]);
-  useFocusEffect(useCallback(() => { void reload(); return () => { epoch.current++; }; }, [reload]));
+  const postKey = `post:${id}:${userId ?? ''}`;
+  const postQuery = useQuery<PostState>(postKey, async () => {
+    const rawPost = await getPostWithAuthor(supabase, id);
+    if (!rawPost) return { post: null, quoteReposts: [] };
+    const displayed = (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], userId ?? ''))[0] ?? null;
+    if (!displayed) return { post: null, quoteReposts: [] };
+    const quoteReposts = await loadQuoteReposts(supabase, id, userId ?? '').then(result => result.posts).catch(() => []);
+    return { post: displayed, quoteReposts };
+  }, { staleTime: 30_000 });
 
-  const loadHistory = async (restart = false) => {
-    if (historyBusy.current) return;
-    historyBusy.current = true; setHistoryLoading(true); setCommentsError(false);
-    const ticket = epoch.current;
-    try {
-      const page = await loadCommentPage(supabase, id, { after: restart ? null : cursor });
-      if (ticket !== epoch.current) return;
-      setComments(previous => mergeComments(restart ? [] : previous, page.comments));
-      setCursor(page.cursor); setHasMore(page.hasMore);
-    } catch { if (ticket === epoch.current) setCommentsError(true); }
-    finally { if (ticket === epoch.current) { historyBusy.current = false; setHistoryLoading(false); } }
+  const loadComments = useCallback(async (cursor: TimelineCursor | null) => {
+    const page = await loadCommentPage(supabase, id, { after: cursor ?? undefined });
+    return { items: page.comments, cursor: page.cursor, hasMore: page.hasMore };
+  }, [id]);
+  const commentsKey = `post:${id}:${userId ?? ''}:comments`;
+  const comments = useInfiniteQuery<CommentWithAuthor, TimelineCursor>(commentsKey, loadComments, { staleTime: 30_000 });
+  const { updateAllItems } = comments;
+
+  const loadedIds = comments.items.map(comment => comment.id);
+  const likesKey = userId && loadedIds.length ? `post:${id}:${userId}:comment-likes:${loadedIds.join(',')}` : null;
+  const likedQuery = useQuery<Set<string>>(likesKey, async () => {
+    const { data, error } = await supabase.from('comment_likes').select('comment_id').eq('user_id', userId as string).in('comment_id', loadedIds);
+    if (error) throw error;
+    return new Set((data ?? []).map(row => row.comment_id));
+  }, { staleTime: 60_000 });
+  const baseLiked = likedQuery.data ?? EMPTY_LIKED;
+
+  const isLiked = (comment: CommentWithAuthor) => likeState[comment.id]?.liked ?? baseLiked.has(comment.id);
+  const likeCount = (comment: CommentWithAuthor) => likeState[comment.id]?.count ?? comment.like_count ?? 0;
+
+  const bumpPostCommentCount = (delta: number) => {
+    const current = peekQuery<PostState>(postKey);
+    if (!current?.post) return;
+    setQueryData(postKey, {
+      ...current,
+      post: { ...current.post, comments_count: Math.max(0, (current.post.comments_count ?? 0) + delta) },
+    });
   };
+
   const submitComment = async () => {
-    if (!commentText.trim() || !userId || sendBusy.current) return;
-    sendBusy.current = true; setSubmitting(true); setActionError(false);
+    if (!commentText.trim() || !userId || submitting) return;
+    setSubmitting(true); setActionError(false);
     const draft = commentText;
     const parentId = replyTarget?.id ?? null;
     try {
       const comment = await addComment(supabase, id, draft, parentId);
-      if (alive.current) {
-        if (parentId) {
-          setExpandedReplies(prev => ({ ...prev, [parentId]: [...(prev[parentId] || []), comment] }));
-          setComments(prev => prev.map(c => c.id === parentId ? { ...c, reply_count: (c.reply_count || 0) + 1 } : c));
-        } else {
-          setComments(previous => mergeComments(previous, [comment]));
-        }
-        setCommentText(previous => previous === draft ? '' : previous);
-        setReplyTarget(null);
+      if (!alive.current) return;
+      if (parentId) {
+        setExpandedReplies(previous => ({
+          ...previous,
+          [parentId]: mergeComments(previous[parentId] ?? [], [comment]),
+        }));
+        updateAllItems(items => items.map(row => row.id === parentId
+          ? { ...row, reply_count: (row.reply_count || 0) + 1 }
+          : row));
+      } else {
+        updateAllItems(items => mergeComments(items, [comment]));
       }
+      bumpPostCommentCount(1);
+      setCommentText(previous => previous === draft ? '' : previous);
+      setReplyTarget(null);
     } catch { if (alive.current) setActionError(true); }
-    finally { sendBusy.current = false; if (alive.current) setSubmitting(false); }
+    finally { if (alive.current) setSubmitting(false); }
   };
+
   const loadReplies = async (commentId: string) => {
     try {
       const page = await loadCommentPage(supabase, id, { parentId: commentId, size: 50 });
-      if (alive.current) setExpandedReplies(prev => ({ ...prev, [commentId]: page.comments }));
+      if (alive.current) setExpandedReplies(previous => ({ ...previous, [commentId]: page.comments }));
     } catch { /* ignore */ }
   };
-  const likeCommentBusy = useRef(false);
-  const handleCommentLike = async (commentId: string) => {
+
+  const handleCommentLike = async (comment: CommentWithAuthor) => {
     if (!userId || likeCommentBusy.current) return;
     likeCommentBusy.current = true;
     try {
-      const { liked } = await apiToggleCommentLike(supabase, commentId);
+      const { liked } = await apiToggleCommentLike(supabase, comment.id);
       if (!alive.current) return;
-      setLikedComments(prev => { const next = new Set(prev); liked ? next.add(commentId) : next.delete(commentId); return next; });
-      setCommentLikeCounts(prev => ({ ...prev, [commentId]: Math.max(0, (prev[commentId] ?? 0) + (liked ? 1 : -1)) }));
+      setLikeState(previous => {
+        const current = previous[comment.id];
+        const wasLiked = current?.liked ?? baseLiked.has(comment.id);
+        const count = current?.count ?? comment.like_count ?? 0;
+        return {
+          ...previous,
+          [comment.id]: { liked, count: Math.max(0, count + (liked === wasLiked ? 0 : liked ? 1 : -1)) },
+        };
+      });
     } catch { /* ignore */ }
     finally { likeCommentBusy.current = false; }
   };
+
   const deleteComment = (commentId: string, parentCommentId?: string) => Alert.alert(t('Delete comment'), t('Delete this comment?'), [
     { text: t('Cancel'), style: 'cancel' },
     { text: t('Delete'), style: 'destructive', onPress: async () => {
       try {
+        const removed = comments.items.find(row => row.id === commentId);
         await removeComment(supabase, commentId);
         if (!alive.current) return;
         if (parentCommentId) {
@@ -142,28 +146,40 @@ function PostDetail({ id }: { id: string }) {
             delete next[parentCommentId];
             return next;
           });
-          setComments(previous => previous.map(row => row.id === parentCommentId
+          updateAllItems(items => items.map(row => row.id === parentCommentId
             ? { ...row, reply_count: Math.max(0, (row.reply_count || 0) - 1) }
             : row));
+          bumpPostCommentCount(-1);
         } else {
-          setComments(previous => previous.filter(row => row.id !== commentId));
+          updateAllItems(items => items.filter(row => row.id !== commentId));
           setExpandedReplies(previous => {
             if (!(commentId in previous)) return previous;
             const next = { ...previous };
             delete next[commentId];
             return next;
           });
+          bumpPostCommentCount(-(1 + (removed?.reply_count || 0)));
         }
       } catch { if (alive.current) setActionError(true); }
     } },
   ]);
-  const retry = <TouchableOpacity accessibilityRole="button" onPress={() => void reload()}><Text className="text-rose-400 p-4">{t('Retry')}</Text></TouchableOpacity>;
-  if (loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator size="large" /></View>;
-  if (loadError) return <View className="flex-1 bg-background justify-center items-center"><Text className="text-foreground">{t('Loading failed. Please retry.')}</Text>{retry}</View>;
+
+  const reload = () => {
+    void postQuery.refresh();
+    void comments.refresh();
+  };
+  const retry = <TouchableOpacity accessibilityRole="button" onPress={reload}><Text className="text-rose-400 p-4">{t('Retry')}</Text></TouchableOpacity>;
+
+  if (postQuery.loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator size="large" /></View>;
+  if (postQuery.error) return <View className="flex-1 bg-background justify-center items-center"><Text className="text-foreground">{t('Loading failed. Please retry.')}</Text>{retry}</View>;
+  const post = postQuery.data?.post;
   if (!post) return <View className="flex-1 bg-background justify-center items-center"><Text className="text-foreground">{t('Post not found.')}</Text>{retry}</View>;
+  const quoteReposts = postQuery.data?.quoteReposts ?? [];
+  const commentsError = !!(comments.error || comments.moreError);
+
   return <ContentGate post={post}><KeyboardAvoidingView className="flex-1 bg-background" behavior="padding" keyboardVerticalOffset={headerHeight}>
     <Stack.Screen options={{ title: t('Post'), headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
-    <FlatList testID="comment-history" data={comments} keyExtractor={row => row.id}
+    <FlatList testID="comment-history" data={comments.items} keyExtractor={row => row.id}
       ListHeaderComponent={<View className="mb-4"><PostItem item={post} currentUserId={userId ?? ''} initialLiked={post.initial_liked ?? false} initialReposted={post.initial_reposted ?? false} warningRevealed />
         {quoteReposts.length > 0 && <View className="px-4 mt-4 mb-2"><Text className="text-foreground font-bold text-lg mb-2">{t('Post.quoteReposts', { count: quoteReposts.length })}</Text>{quoteReposts.slice(0, 3).map(qr => <View key={qr.id} className="border border-border rounded-lg mb-2 p-3"><Text className="text-sm font-bold text-foreground">{qr.profiles?.username ?? 'Anonymous'}</Text><Text className="text-sm text-muted-foreground mt-1" numberOfLines={2}>{qr.caption}</Text></View>)}{quoteReposts.length > 3 && <Text className="text-rose-400 text-xs">{t('Post.moreQuoteReposts', { count: quoteReposts.length - 3 })}</Text>}</View>}
         <Text className="text-foreground font-bold text-lg px-4 mt-4 mb-2">{t('Comments')}</Text></View>}
@@ -172,7 +188,7 @@ function PostDetail({ id }: { id: string }) {
         <Text className="text-base text-muted-foreground">{item.content}</Text>
         <View className="flex-row items-center mt-1.5 gap-4">
           {userId && <TouchableOpacity onPress={() => setReplyTarget({ id: item.id, username: item.profiles?.username ?? 'Anonymous' })} className="flex-row items-center"><LucideIcons.Reply size={14} color="#9ca3af" /><Text className="text-xs text-muted-foreground ml-1">{t('Post.reply')}</Text></TouchableOpacity>}
-          {userId && <TouchableOpacity onPress={() => void handleCommentLike(item.id)} className="flex-row items-center"><LucideIcons.Heart size={14} color={likedComments.has(item.id) ? "#ef4444" : "#9ca3af"} fill={likedComments.has(item.id) ? "#ef4444" : "none"} />{(commentLikeCounts[item.id] ?? item.like_count ?? 0) > 0 && <Text className={`text-xs ml-1 ${likedComments.has(item.id) ? "text-red-500" : "text-muted-foreground"}`}>{commentLikeCounts[item.id] ?? item.like_count ?? 0}</Text>}</TouchableOpacity>}
+          {userId && <TouchableOpacity onPress={() => void handleCommentLike(item)} className="flex-row items-center"><LucideIcons.Heart size={14} color={isLiked(item) ? "#ef4444" : "#9ca3af"} fill={isLiked(item) ? "#ef4444" : "none"} />{likeCount(item) > 0 && <Text className={`text-xs ml-1 ${isLiked(item) ? "text-red-500" : "text-muted-foreground"}`}>{likeCount(item)}</Text>}</TouchableOpacity>}
           {item.author_id === userId && <TouchableOpacity accessibilityRole="button" onPress={() => deleteComment(item.id)}><Text className="text-red-400 text-xs">{t('Delete comment')}</Text></TouchableOpacity>}
         </View>
         {(item.reply_count > 0 || (expandedReplies[item.id]?.length ?? 0) > 0) && (
@@ -191,8 +207,8 @@ function PostDetail({ id }: { id: string }) {
           </View>
         )}
       </View>}
-      ListEmptyComponent={!commentsError ? <View className="px-4 py-8 items-center"><Text className="text-muted-foreground">{t('No comments yet. Be the first to reply!')}</Text></View> : null}
-      ListFooterComponent={<View className="items-center p-4">{commentsError && <Text className="text-rose-400">{t('Loading failed. Please retry.')}</Text>}{(hasMore || commentsError) && <TouchableOpacity accessibilityRole="button" disabled={historyLoading} onPress={() => void loadHistory(!cursor)}><Text className="text-rose-400 p-4">{t(historyLoading ? 'Auth.checking' : commentsError ? 'Retry' : 'Feed.loadMore')}</Text></TouchableOpacity>}</View>} />
+      ListEmptyComponent={comments.loading ? <View className="py-8 items-center"><ActivityIndicator /></View> : !commentsError ? <View className="px-4 py-8 items-center"><Text className="text-muted-foreground">{t('No comments yet. Be the first to reply!')}</Text></View> : null}
+      ListFooterComponent={<View className="items-center p-4">{commentsError && <Text className="text-rose-400">{t('Loading failed. Please retry.')}</Text>}{(comments.hasMore || commentsError) && <TouchableOpacity accessibilityRole="button" disabled={comments.loadingMore} onPress={() => commentsError ? void comments.refresh() : void comments.loadMore()}><Text className="text-rose-400 p-4">{t(comments.loadingMore ? 'Auth.checking' : commentsError ? 'Retry' : 'Feed.loadMore')}</Text></TouchableOpacity>}</View>} />
     {actionError && <Text accessibilityRole="alert" className="text-rose-400 px-4">{t('Operation failed. Please retry.')}</Text>}
     {userId ? <View className="border-t border-border bg-background">
       {replyTarget && <View className="flex-row items-center px-3 pt-2"><Text className="text-xs text-muted-foreground flex-1">{t('Post.replyingTo', { username: replyTarget.username })}</Text><TouchableOpacity onPress={() => setReplyTarget(null)}><LucideIcons.X size={14} color="#9ca3af" /></TouchableOpacity></View>}

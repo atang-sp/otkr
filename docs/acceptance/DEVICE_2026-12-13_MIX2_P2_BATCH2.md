@@ -77,8 +77,8 @@ cd mobile && bunx eslint .         # 0 errors / 10 warnings (all pre-existing)
 
 ## Not covered
 
-- `post/[id]` comment thread still uses its existing manual epoch/cursor state; it needs a separate
-  pass because comment likes and replies are updated per-row.
+- `post/[id]` comment thread was migrated in the next batch; see
+  `DEVICE_2026-12-13_MIX2_POST_DETAIL_CACHE.md`.
 - P4: migration applied and RPC branch verified after this batch; see `COMMENT_COUNTS_RPC_2026-12-13.md`.
 - Production `com.otkr.app` was not reinstalled during this acceptance; only the debug package and
   native debug build were used.
