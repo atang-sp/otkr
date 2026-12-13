@@ -59,12 +59,13 @@ References:
 This is a native dependency change: the JS-only debug shell on the device still runs 4.26.2 native code,
 so the fix only takes effect in a rebuilt APK (EAS preview/local build). A JS reload cannot validate it.
 
-## Reproduction attempts (before the native rebuild)
+## Cold-start attempts
 
 | build | cold launches | crashes |
 |-------|---------------|---------|
-| `com.otkr.app.debug` (JS 0.17.1, native 0.16.9 shell) | 12 | 0 |
+| `com.otkr.app.debug` (JS 0.17.1, native 0.16.9 shell, screens 4.26.2) | 12 | 0 |
 | `com.otkr.app` (previous production release shell) | 12 | 0 |
+| rebuilt `com.otkr.app.debug` (screens 4.28.0) | 60 | 0 |
 
 Each iteration: `am force-stop`, `logcat -c`, launcher intent, 6 s wait, then check process liveness and
 `Fatal signal|SIGSEGV|mqt_v_js|MountingCoordinator` in logcat. Upstream reported a rate around 1/60, so
@@ -72,9 +73,9 @@ Each iteration: `am force-stop`, `logcat -c`, launcher intent, 6 s wait, then ch
 
 ## Required follow-up
 
-1. Build a new native APK from the 0.17.1 commit (EAS Android Preview Build, same commit as the tag).
-2. Install it on the Mi MIX 2 and run at least 60 cold launches:
-   `adb shell am force-stop com.otkr.app.debug; adb shell monkey -p com.otkr.app.debug -c
-   android.intent.category.LAUNCHER 1` in a loop, checking the same logcat pattern.
+1. Rebuilt debug APK with screens 4.28.0: 60/60 cold launches clean (2026-12-13, see
+   `DEVICE_2026-12-13_MIX2_P2_BATCH2.md`).
+2. Soak the production release build once after install (same 60-launch loop) to cover the release
+   runtime and R8 output.
 3. If any crash remains, capture a fresh tombstone and compare `#01` against the fixed offsets before
    reopening the investigation.
