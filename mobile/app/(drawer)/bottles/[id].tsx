@@ -75,7 +75,7 @@ export default function FillBottleScreen() {
       const { data: auth, error: authError } = await supabase.auth.getUser();
       if (authError) throw authError;
       if (!auth.user) {
-        Alert.alert(t("\u8bf7\u5148\u767b\u5f55"), t("\u767b\u5f55\u540e\u624d\u80fd\u4fdd\u5b58\u559c\u597d\u74f6\u5b50\u3002"));
+        Alert.alert(t("请先登录"), t("登录后才能保存喜好瓶子。"));
         return;
       }
       const savedBottle = await saveUserBottle(supabase, auth.user.id, id, answers, color);
@@ -86,18 +86,18 @@ export default function FillBottleScreen() {
       setSharedPostId(existingPostId);
 
       if (existingPostId) {
-        Alert.alert(t("\u5df2\u4fdd\u5b58"), t("Bottle.liveSyncHint"), [
-          { text: t("\u5b8c\u6210"), onPress: () => router.back() },
+        Alert.alert(t("已保存"), t("Bottle.liveSyncHint"), [
+          { text: t("完成"), onPress: () => router.back() },
           { text: t("Bottle.viewSharedPost"), onPress: () => router.push(`/post/${existingPostId}`) },
         ]);
       } else {
-        Alert.alert(t("\u5df2\u4fdd\u5b58"), t("\u4f60\u7684 SP \u559c\u597d\u74f6\u5b50\u5df2\u66f4\u65b0\uff0c\u53ef\u5728\u201c\u6211\u7684\u559c\u597d\u201d\u548c\u4e2a\u4eba\u4e3b\u9875\u67e5\u770b\u3002"), [
-          { text: t("\u5b8c\u6210"), onPress: () => router.back() },
-          { text: t("\u5206\u4eab\u5230\u4e3b\u9875"), onPress: () => setShareModalVisible(true) },
+        Alert.alert(t("已保存"), t("你的 SP 喜好瓶子已更新，可在“我的喜好”和个人主页查看。"), [
+          { text: t("完成"), onPress: () => router.back() },
+          { text: t("分享到主页"), onPress: () => setShareModalVisible(true) },
         ]);
       }
     } catch {
-      Alert.alert(t("\u4fdd\u5b58\u5931\u8d25"), t("\u559c\u597d\u5c1a\u672a\u4fdd\u5b58\uff0c\u8bf7\u91cd\u8bd5\u3002"));
+      Alert.alert(t("保存失败"), t("喜好尚未保存，请重试。"));
     } finally {
       setSaving(false);
     }
@@ -109,7 +109,7 @@ export default function FillBottleScreen() {
     if (allZero) {
       Alert.alert(t("Bottle.confirmAllZeroTitle"), t("Bottle.confirmAllZeroBody"), [
         { text: t("Cancel"), style: 'cancel' },
-        { text: t("\u4fdd\u5b58"), onPress: () => void executeSave() },
+        { text: t("保存"), onPress: () => void executeSave() },
       ]);
       return;
     }
@@ -120,29 +120,29 @@ export default function FillBottleScreen() {
   const resolvedTitle = template ? (localize ? bottleText(t, template.title) : template.title) : '';
 
   return <View className="flex-1 bg-background">
-    <Stack.Screen options={{ headerRight: () => (<TouchableOpacity onPress={handleSave} disabled={saving || loading || !template} accessibilityRole="button" style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}>{saving ? <ActivityIndicator color="#9370DB" /> : <Text className="text-purple-400 font-bold">{t("\u4fdd\u5b58")}</Text>}</TouchableOpacity>) }} />
+    <Stack.Screen options={{ headerRight: () => (<TouchableOpacity onPress={handleSave} disabled={saving || loading || !template} accessibilityRole="button" style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}>{saving ? <ActivityIndicator color="#9370DB" /> : <Text className="text-purple-400 font-bold">{t("保存")}</Text>}</TouchableOpacity>) }} />
     {loading ? <ActivityIndicator size="large" color="#9370DB" style={{ marginTop: 40 }} /> : error ? (
       <View className="items-center p-8">
         <Text className="text-muted-foreground mb-4">{t(error)}</Text>
-        <TouchableOpacity onPress={() => setReload((value) => value + 1)} className="p-3"><Text className="text-purple-400">{t("\u91cd\u65b0\u52a0\u8f7d")}</Text></TouchableOpacity>
+        <TouchableOpacity onPress={() => setReload((value) => value + 1)} className="p-3"><Text className="text-purple-400">{t("重新加载")}</Text></TouchableOpacity>
       </View>
     ) : template && <ScrollView className="flex-1 p-4" contentContainerStyle={{ paddingBottom: 40 }}>
       <Text className="text-foreground text-2xl font-bold text-center mb-2">{resolvedTitle}</Text>
       {!!template.description && <Text className="text-muted-foreground text-center mb-4">{localize ? bottleText(t, template.description) : template.description}</Text>}
-      <Text className="text-muted-foreground text-center mb-1">{t("\u70b9\u51fb\u74f6\u5b50\u8c03\u6574\u559c\u597d\u7a0b\u5ea6\uff0c\u6216\u7528 \uff0b / \u2212 \u5fae\u8c03\u30020% \u4e3a\u4e0d\u559c\u6b22\uff0c100% \u4e3a\u975e\u5e38\u559c\u6b22\u3002")}</Text>
+      <Text className="text-muted-foreground text-center mb-1">{t("点击瓶子调整喜好程度，或用 ＋ / − 微调。0% 为不喜欢，100% 为非常喜欢。")}</Text>
       <Text className="text-muted-foreground text-xs text-center mb-2">{t("Bottle.dragHint")}</Text>
       <Text className="text-purple-300/90 text-xs text-center mb-6">{t("Bottle.scaleLegend")}</Text>
-      <Text className="text-foreground text-center mb-3">{t("\u74f6\u5b50\u989c\u8272")}</Text>
+      <Text className="text-foreground text-center mb-3">{t("瓶子颜色")}</Text>
       <View className="flex-row flex-wrap justify-center mb-8">
         {COLORS.map((value) => <TouchableOpacity key={value} disabled={saving} onPress={() => setColor(value)}
-          accessibilityRole="button" accessibilityLabel={`\u9009\u62e9\u989c\u8272 ${value}`} accessibilityState={{ selected: color === value }}
+          accessibilityRole="button" accessibilityLabel={`选择颜色 ${value}`} accessibilityState={{ selected: color === value }}
           style={{ backgroundColor: value, margin: 4 }}
           className={`w-10 h-10 rounded-full ${color === value ? 'border-4 border-white' : ''}`} />)}
       </View>
       <PreferenceBottleGrid sections={bottleSections(template.schema)} answers={answers} color={color} localizeLabels={localize}
         onChange={saving ? undefined : (label, level) => setAnswers((previous) => ({ ...previous, [label]: level }))} />
       <TouchableOpacity onPress={handleSave} disabled={saving} accessibilityRole="button" className="bg-purple-600 rounded-xl py-4 items-center">
-        <Text className="text-white font-bold">{saving ? t("\u4fdd\u5b58\u4e2d\u2026") : t("\u4fdd\u5b58\u6211\u7684\u559c\u597d")}</Text>
+        <Text className="text-white font-bold">{saving ? t("保存中…") : t("保存我的喜好")}</Text>
       </TouchableOpacity>
       {!!sharedPostId && (
         <TouchableOpacity onPress={() => router.push(`/post/${sharedPostId}`)} accessibilityRole="button" className="mt-3 py-3 items-center">
@@ -159,7 +159,7 @@ export default function FillBottleScreen() {
       onShared={(postId) => {
         setShareModalVisible(false);
         setSharedPostId(postId);
-        Alert.alert(t("\u5df2\u5206\u4eab"), t("\u559c\u597d\u74f6\u5b50\u5df2\u5206\u4eab\u5230\u4e3b\u9875\u52a8\u6001\u3002"));
+        Alert.alert(t("已分享"), t("喜好瓶子已分享到主页动态。"));
         router.back();
       }}
     />

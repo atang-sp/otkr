@@ -38,6 +38,6 @@
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
     "supabase": "^2.117.0",
-    "typescript": "^5"
+    "typescript": "~6.0.3"
   }
 }

@@ -1,78 +1,54 @@
 import { useLanguage } from '../../../components/Language';
 import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity, AppState } from 'react-native';
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useCallback } from 'react';
 import { supabase } from '../../../utils/supabase';
 import { Link, useFocusEffect } from 'expo-router';
 import { loadConversationPage, type ConversationSummary } from '@otkr/api';
+import { useInfiniteQuery } from '../../../hooks/useInfiniteQuery';
+import { useAccountNavigation } from '../../../components/AccountNavigation';
+import { invalidateQueries } from '../../../utils/query-cache';
+
+type ConversationCursor = { id: string; updated_at: string };
 
 export default function MessagesScreen() {
   const { t } = useLanguage();
-  const [items, setItems] = useState<ConversationSummary[]>([]);
-  const snapshot = useRef(items);
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [hasMore, setHasMore] = useState(false);
-  const generation = useRef(0);
-  const refreshing = useRef<{ epoch: number; dirty: boolean } | null>(null);
-  const reload = useRef<((epoch: number) => Promise<void>) | null>(null);
-  const refresh = useCallback(async (epoch: number) => {
-    if (refreshing.current?.epoch === epoch) { refreshing.current.dirty = true; return; }
-    const request = { epoch, dirty: false };
-    refreshing.current = request;
-    setBusy(true);
-    try {
-      const next: ConversationSummary[] = [];
-      let page;
-      do {
-        page = await loadConversationPage(supabase, next.at(-1));
-        if (generation.current !== epoch) return;
-        next.push(...page.items);
-      } while (page.hasMore && next.length < snapshot.current.length);
-      snapshot.current = next; setItems(next); setHasMore(page.hasMore); setError('');
-    } catch { if (generation.current === epoch) setError(t('Chat.loadError')); }
-    finally {
-      if (refreshing.current === request) refreshing.current = null;
-      if (generation.current === epoch) {
-        setLoading(false); setBusy(false);
-        if (request.dirty) void reload.current?.(epoch);
-      }
-    }
-  }, [t]);
-  useEffect(() => { reload.current = refresh; }, [refresh]);
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
+  const conversationsKey = userId ? `conversations:${userId}` : null;
+  const feed = useInfiniteQuery<ConversationSummary, ConversationCursor>(
+    conversationsKey,
+    async (cursor) => {
+      const page = await loadConversationPage(supabase, cursor ?? undefined);
+      return {
+        items: page.items,
+        cursor: page.hasMore ? page.items.at(-1) ?? null : null,
+        hasMore: page.hasMore,
+      };
+    },
+    { staleTime: 30_000 },
+  );
+  const { refresh, revalidate, loadMore } = feed;
+
   useFocusEffect(useCallback(() => {
-    const epoch = ++generation.current;
-    void refresh(epoch);
-    const reload = () => { if (generation.current === epoch) void refresh(epoch); };
+    const reload = () => {
+      if (!conversationsKey) return;
+      invalidateQueries(conversationsKey);
+      void refresh();
+    };
     const channel = supabase.channel('conversation-inbox')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, reload)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, reload)
-      .subscribe(status => { if (status === 'SUBSCRIBED') reload(); if (generation.current === epoch && ['CHANNEL_ERROR','TIMED_OUT'].includes(status)) setError(t('Chat.loadError')); });
-    const listener = AppState.addEventListener('change', state => { if (state === 'active') reload(); });
-    return () => { generation.current++; listener.remove(); void supabase.removeChannel(channel); };
-  }, [refresh, t]));
-  const loadMore = async () => {
-    const epoch = generation.current;
-    if (refreshing.current?.epoch === epoch || !hasMore) return;
-    const request = { epoch, dirty: false };
-    refreshing.current = request;
-    setBusy(true);
-    try {
-      const page = await loadConversationPage(supabase, snapshot.current.at(-1));
-      if (generation.current !== epoch) return;
-      snapshot.current = [...snapshot.current, ...page.items.filter(item => !snapshot.current.some(old => old.id === item.id))];
-      setItems(snapshot.current); setHasMore(page.hasMore); setError('');
-    } catch { if (generation.current === epoch) setError(t('Chat.loadError')); }
-    finally {
-      if (refreshing.current === request) refreshing.current = null;
-      if (generation.current === epoch) { setBusy(false); if (request.dirty) void refresh(epoch); }
-    }
-  };
-  if (loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator color="white" /></View>;
-  return <View className="flex-1 bg-background"><FlatList data={items} keyExtractor={item => item.id}
-    onRefresh={() => void refresh(generation.current)} refreshing={busy}
-    ListHeaderComponent={error ? <TouchableOpacity accessibilityRole="button" onPress={() => void refresh(generation.current)} className="p-4"><Text className="text-rose-400">{error} {t('Mobile.retry')}</Text></TouchableOpacity> : null}
-    ListFooterComponent={hasMore ? <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void loadMore()} className="p-4"><Text className="text-rose-400">{t('Chat.loadOlder')}</Text></TouchableOpacity> : null}
+      .subscribe(status => { if (status === 'SUBSCRIBED') void revalidate(); });
+    const listener = AppState.addEventListener('change', state => { if (state === 'active') void revalidate(); });
+    return () => { listener.remove(); void supabase.removeChannel(channel); };
+  }, [conversationsKey, refresh, revalidate]));
+
+  if (feed.loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator color="white" /></View>;
+  const error = feed.error || feed.moreError ? t('Chat.loadError') : '';
+  return <View className="flex-1 bg-background"><FlatList data={feed.items} keyExtractor={item => item.id}
+    onRefresh={() => void refresh()} refreshing={feed.refreshing}
+    ListHeaderComponent={error ? <TouchableOpacity accessibilityRole="button" onPress={() => void refresh()} className="p-4"><Text className="text-rose-400">{error} {t('Mobile.retry')}</Text></TouchableOpacity> : null}
+    ListFooterComponent={feed.hasMore ? <TouchableOpacity accessibilityRole="button" disabled={feed.loadingMore} onPress={() => void loadMore()} className="p-4"><Text className="text-rose-400">{t('Chat.loadOlder')}</Text></TouchableOpacity> : null}
     ListEmptyComponent={<Text className="text-muted-foreground text-center p-8">{t('Chat.noMessagesYet')}</Text>}
     renderItem={({ item }) => <Link href={'/messages/'+item.id} asChild><TouchableOpacity className="flex-row items-center p-4 border-b border-border">
       {item.avatar_url ? <Image source={{ uri: item.avatar_url }} className="w-12 h-12 rounded-full mr-3" /> : <View className="w-12 h-12 rounded-full mr-3 bg-zinc-800 border border-zinc-700 items-center justify-center"><Text className="text-white font-bold">{item.username.charAt(0).toUpperCase()}</Text></View>}

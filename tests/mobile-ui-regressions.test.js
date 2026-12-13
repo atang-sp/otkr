@@ -1,102 +1,12 @@
-import { afterEach, expect, mock, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-
-const capturedNodes = [];
-
-function recordNode(type, props) {
-  capturedNodes.push({ type, props });
-  return React.createElement(
-    'div',
-    { 'data-rn': type },
-    props?.children ?? null,
-  );
-}
-
-function makeHost(type) {
-  return function HostComponent(props) {
-    return recordNode(type, props);
-  };
-}
-
-mock.module('react-native', () => ({
-  View: makeHost('View'),
-  Text: makeHost('Text'),
-  TouchableOpacity: makeHost('TouchableOpacity'),
-  Pressable: makeHost('Pressable'),
-  ScrollView: makeHost('ScrollView'),
-  Modal: ({ visible, children }) => (visible ? recordNode('Modal', { visible, children }) : null),
-  Platform: { OS: 'android' },
-  AppState: { addEventListener: () => ({ remove() {} }) },
-  useWindowDimensions: () => ({ width: 393, height: 785 }),
-}));
-
-mock.module('react-native-gesture-handler', () => ({
-  Gesture: {
-    Pan: () => {
-      const gesture = {
-        enabled: () => gesture,
-        activateAfterLongPress: () => gesture,
-        onBegin: () => gesture,
-        onStart: () => gesture,
-        onUpdate: () => gesture,
-        onFinalize: () => gesture,
-      };
-      return gesture;
-    },
-  },
-  GestureDetector: ({ children }) => children,
-}));
-
-mock.module('react-native-reanimated', () => ({
-  default: { View: makeHost('Animated.View') },
-  runOnJS: fn => fn,
-  useAnimatedStyle: fn => fn(),
-  useSharedValue: value => ({ value }),
-  withSpring: value => value,
-}));
-
-mock.module('react-native-svg', () => ({
-  default: makeHost('Svg'),
-  ClipPath: makeHost('ClipPath'),
-  Defs: makeHost('Defs'),
-  G: makeHost('G'),
-  Path: makeHost('Path'),
-  Rect: makeHost('Rect'),
-}));
-
-mock.module('lucide-react-native', () => ({
-  __esModule: true,
-  X: makeHost('Lucide.X'),
-  ChevronLeft: makeHost('Lucide.ChevronLeft'),
-  ChevronRight: makeHost('Lucide.ChevronRight'),
-  Images: makeHost('Lucide.Images'),
-  GalleryHorizontalEnd: makeHost('Lucide.GalleryHorizontalEnd'),
-  LayoutGrid: makeHost('Lucide.LayoutGrid'),
-}));
-
-mock.module('expo-image', () => ({
-  Image: makeHost('ExpoImage'),
-}));
-
-mock.module('@react-native-async-storage/async-storage', () => ({
-  default: { getItem: async () => null, setItem: async () => {} },
-}));
-
-mock.module('react-native-url-polyfill/auto', () => ({}));
+import { capturedNodes, resetCapturedNodes, textContentOf } from './helpers/render-rn.js';
 
 const { default: PreferenceBottleGrid, resolveBottleTextStyle } = await import('../mobile/components/PreferenceBottleGrid.tsx');
 const { GalleryLightbox } = await import('../mobile/components/PostGallery.tsx');
 
-afterEach(() => {
-  capturedNodes.length = 0;
-});
-
-function textContentOf(children) {
-  if (Array.isArray(children)) return children.map(textContentOf).join('');
-  if (children === null || children === undefined || typeof children === 'boolean') return '';
-  return String(children);
-}
+afterEach(resetCapturedNodes);
 
 test('resolveBottleTextStyle returns undefined for missing/blank colors and color object when provided', () => {
   expect(resolveBottleTextStyle(undefined)).toBeUndefined();

@@ -2,127 +2,106 @@ import { useLanguage } from '../../components/Language';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, FlatList, Keyboard } from 'react-native';
 import { Image } from 'expo-image';
 import { Stack, Link, useRouter } from 'expo-router';
-import { useState, useCallback, useRef } from 'react';
+import { useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import PostItem from '../../components/PostItem';
 import { searchPosts, searchProfiles, getTrendingTags, loadPostPage, normalizeTags } from '@otkr/api';
 import type { PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
-import { useFocusEffect } from 'expo-router';
 import { localizeRole } from '../../utils/profile-labels';
+import { useQuery } from '../../hooks/useQuery';
+import { useAccountNavigation } from '../../components/AccountNavigation';
 
 type ProfileResult = { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null };
 type SearchTab = 'posts' | 'people' | 'tags';
+type SearchResult =
+  | { kind: 'posts'; posts: PostWithAuthor[] }
+  | { kind: 'people'; profiles: ProfileResult[] }
+  | { kind: 'tags'; matches: string[]; posts: PostWithAuthor[] };
 
 export default function SearchScreen() {
   const { t } = useLanguage();
   const router = useRouter();
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [query, setQuery] = useState('');
+  const [submitted, setSubmitted] = useState('');
   const [activeTab, setActiveTab] = useState<SearchTab>('posts');
-  const [posts, setPosts] = useState<PostWithAuthor[]>([]);
-  const [profiles, setProfiles] = useState<ProfileResult[]>([]);
-  const [tagMatches, setTagMatches] = useState<string[]>([]);
-  const [tagPosts, setTagPosts] = useState<PostWithAuthor[]>([]);
-  const [trending, setTrending] = useState<string[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [searched, setSearched] = useState(false);
-  const [userId, setUserId] = useState<string | null>(null);
-  const requestId = useRef(0);
 
-  useFocusEffect(useCallback(() => {
-    void (async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setUserId(user?.id ?? null);
-      try { setTrending(await getTrendingTags(supabase)); } catch { /* ignore */ }
-    })();
-  }, []));
+  const trending = useQuery('trending:tags', () => getTrendingTags(supabase), { staleTime: 300_000 });
 
-  const resetResults = useCallback(() => {
-    requestId.current++;
-    setLoading(false);
-    setSearched(false);
-    setPosts([]);
-    setProfiles([]);
-    setTagMatches([]);
-    setTagPosts([]);
-  }, []);
-
-  const doSearch = useCallback(async (tabOverride?: SearchTab) => {
-    const q = query.trim();
-    if (!q) return;
-    const targetTab = tabOverride ?? activeTab;
-    const request = ++requestId.current;
-    setLoading(true); setSearched(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (request !== requestId.current) return;
-      const viewerId = user?.id ?? '';
-      setUserId(user?.id ?? null);
-      if (targetTab === 'posts') {
-        const result = await searchPosts(supabase, q, viewerId);
-        if (request !== requestId.current) return;
-        setPosts(result.posts);
-      } else if (targetTab === 'people') {
-        const result = await searchProfiles(supabase, q);
-        if (request !== requestId.current) return;
-        setProfiles(result.users);
-      } else {
-        const rawTokens = q.split(/[\s,]+/).map(token => token.replace(/^#+/, '').trim().toLowerCase()).filter(Boolean);
-        if (!rawTokens.length) {
-          setTagMatches([]);
-          setTagPosts([]);
-          return;
-        }
-        const trendingMatches = trending.filter(tag =>
-          rawTokens.some(token => tag.toLowerCase().includes(token))
-        );
-        let validTags: string[] = [];
-        try {
-          validTags = normalizeTags(rawTokens.join(','));
-        } catch {
-          validTags = [];
-        }
-
-        let foundPosts: PostWithAuthor[] = [];
-        if (validTags.length === 1) {
-          const page = await loadPostPage(supabase, { viewerId, tag: validTags[0] });
-          if (request !== requestId.current) return;
-          foundPosts = page.posts;
-        }
-        if (foundPosts.length === 0) {
-          const fallback = await searchPosts(supabase, rawTokens.join(' '), viewerId);
-          if (request !== requestId.current) return;
-          foundPosts = fallback.posts.filter(post =>
-            (post.tags || []).some(tag =>
-              rawTokens.some(token => tag.toLowerCase().includes(token))
-            )
-          );
-        }
-        const postTags = foundPosts.flatMap(post => post.tags || []).filter(tag =>
-          rawTokens.some(token => tag.toLowerCase().includes(token))
-        );
-        setTagMatches([...new Set([...trendingMatches, ...postTags])]);
-        setTagPosts(foundPosts);
-      }
-    } catch {
-      if (request !== requestId.current) return;
-      if (targetTab === 'posts') setPosts([]);
-      else if (targetTab === 'people') setProfiles([]);
-      else {
-        setTagMatches([]);
-        setTagPosts([]);
-      }
-    } finally {
-      if (request === requestId.current) setLoading(false);
+  async function runSearch(tab: SearchTab, text: string): Promise<SearchResult> {
+    const viewerId = userId ?? '';
+    if (tab === 'posts') {
+      const result = await searchPosts(supabase, text, viewerId);
+      return { kind: 'posts', posts: result.posts };
     }
-  }, [query, activeTab, trending]);
+    if (tab === 'people') {
+      const result = await searchProfiles(supabase, text);
+      return { kind: 'people', profiles: result.users as ProfileResult[] };
+    }
+    const rawTokens = text.split(/[\s,]+/).map(token => token.replace(/^#+/, '').trim().toLowerCase()).filter(Boolean);
+    if (!rawTokens.length) return { kind: 'tags', matches: [], posts: [] };
+    const trendingTags = trending.data ?? await getTrendingTags(supabase).catch(() => []);
+    const trendingMatches = trendingTags.filter(tag =>
+      rawTokens.some(token => tag.toLowerCase().includes(token))
+    );
+    let validTags: string[] = [];
+    try {
+      validTags = normalizeTags(rawTokens.join(','));
+    } catch {
+      validTags = [];
+    }
 
-  const handleQueryChange = (text: string) => {
-    setQuery(text);
-    if (!text.trim()) {
-      resetResults();
+    let foundPosts: PostWithAuthor[] = [];
+    if (validTags.length === 1) {
+      const page = await loadPostPage(supabase, { viewerId, tag: validTags[0] });
+      foundPosts = page.posts;
+    }
+    if (foundPosts.length === 0) {
+      const fallback = await searchPosts(supabase, rawTokens.join(' '), viewerId);
+      foundPosts = fallback.posts.filter(post =>
+        (post.tags || []).some(tag =>
+          rawTokens.some(token => tag.toLowerCase().includes(token))
+        )
+      );
+    }
+    const postTags = foundPosts.flatMap(post => post.tags || []).filter(tag =>
+      rawTokens.some(token => tag.toLowerCase().includes(token))
+    );
+    return { kind: 'tags', matches: [...new Set([...trendingMatches, ...postTags])], posts: foundPosts };
+  }
+
+  const searched = submitted.length > 0;
+  const result = useQuery<SearchResult>(
+    searched ? `search:${activeTab}:${submitted}:${userId ?? ''}` : null,
+    () => runSearch(activeTab, submitted),
+    { staleTime: 60_000 },
+  );
+
+  const submit = (tabOverride?: SearchTab) => {
+    const text = query.trim();
+    if (!text) return;
+    const target = tabOverride ?? activeTab;
+    if (target !== activeTab) setActiveTab(target);
+    if (text === submitted && target === activeTab) {
+      void result.refresh();
+    } else {
+      setSubmitted(text);
     }
   };
+
+  const reset = () => {
+    setQuery('');
+    setSubmitted('');
+  };
+
+  const posts = result.data?.kind === 'posts' ? result.data.posts
+    : result.data?.kind === 'tags' ? result.data.posts
+    : [];
+  const profiles = result.data?.kind === 'people' ? result.data.profiles : [];
+  const tagMatches = result.data?.kind === 'tags' ? result.data.matches : [];
+  const noResults = <View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View>;
 
   return (
     <View className="flex-1 bg-background">
@@ -136,13 +115,13 @@ export default function SearchScreen() {
             placeholder={t('Search.placeholder')}
             placeholderTextColor="#71717a"
             value={query}
-            onChangeText={handleQueryChange}
-            onSubmitEditing={() => void doSearch()}
+            onChangeText={setQuery}
+            onSubmitEditing={() => submit()}
             returnKeyType="search"
             autoCapitalize="none"
           />
           {!!query && (
-            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('Post.cancel')} onPress={() => { setQuery(''); resetResults(); }} className="p-1.5">
+            <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('Post.cancel')} onPress={reset} className="p-1.5">
               <LucideIcons.X size={16} color="#9ca3af" />
             </TouchableOpacity>
           )}
@@ -150,8 +129,8 @@ export default function SearchScreen() {
             testID="search-submit"
             accessibilityRole="button"
             accessibilityLabel={t('Search.title')}
-            disabled={!query.trim() || loading}
-            onPress={() => { Keyboard.dismiss(); void doSearch(); }}
+            disabled={!query.trim() || result.loading}
+            onPress={() => { Keyboard.dismiss(); submit(); }}
             className={`ml-1 px-3.5 py-1.5 rounded-full ${query.trim() ? 'bg-rose-500' : 'bg-muted'}`}
           >
             <Text className={`text-xs font-bold ${query.trim() ? 'text-white' : 'text-muted-foreground'}`}>
@@ -171,11 +150,6 @@ export default function SearchScreen() {
             onPress={() => {
               if (tab === activeTab) return;
               setActiveTab(tab);
-              if (searched && query.trim()) {
-                void doSearch(tab);
-              } else {
-                setSearched(false);
-              }
             }}
           >
             <Text className={`text-sm font-bold ${activeTab === tab ? 'text-foreground' : 'text-muted-foreground'}`}>
@@ -185,14 +159,14 @@ export default function SearchScreen() {
         ))}
       </View>
 
-      {loading ? (
+      {result.loading ? (
         <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#f43f5e" /></View>
       ) : !searched ? (
         <View className="p-4">
-          {trending.length > 0 && <>
+          {(trending.data?.length ?? 0) > 0 && <>
             <Text className="text-foreground font-bold mb-3">{t('Search.trending')}</Text>
             <View className="flex-row flex-wrap gap-2">
-              {trending.map(tag => (
+              {trending.data!.map(tag => (
                 <TouchableOpacity key={tag} onPress={() => router.push(`/tag/${encodeURIComponent(tag)}`)} className="px-3 py-1.5 bg-card rounded-full">
                   <Text className="text-rose-400">#{tag}</Text>
                 </TouchableOpacity>
@@ -216,11 +190,11 @@ export default function SearchScreen() {
               </TouchableOpacity>
             </Link>
           )}
-          ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View>}
+          ListEmptyComponent={noResults}
         />
       ) : activeTab === 'tags' ? (
         <FlatList
-          data={tagPosts}
+          data={posts}
           keyExtractor={item => item.id}
           ListHeaderComponent={tagMatches.length > 0 ? (
             <View className="px-4 pt-3 pb-2 border-b border-border flex-row flex-wrap gap-2">
@@ -238,7 +212,7 @@ export default function SearchScreen() {
           renderItem={({ item }) => (
             <PostItem item={item} currentUserId={userId || ''} initialLiked={item.initial_liked ?? false} initialReposted={item.initial_reposted ?? false} />
           )}
-          ListEmptyComponent={tagMatches.length === 0 ? <View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View> : null}
+          ListEmptyComponent={tagMatches.length === 0 ? noResults : null}
         />
       ) : (
         <FlatList
@@ -247,7 +221,7 @@ export default function SearchScreen() {
           renderItem={({ item }) => (
             <PostItem item={item} currentUserId={userId || ''} initialLiked={item.initial_liked ?? false} initialReposted={item.initial_reposted ?? false} />
           )}
-          ListEmptyComponent={<View className="py-10 items-center"><Text className="text-muted-foreground">{t('Search.noResults')}</Text></View>}
+          ListEmptyComponent={noResults}
         />
       )}
     </View>

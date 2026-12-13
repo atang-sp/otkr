@@ -1,57 +1,54 @@
 import { useLanguage } from '../../../components/Language';
 import { View, Text, FlatList, ActivityIndicator, Image, TouchableOpacity } from 'react-native';
-import { useState, useCallback, useRef } from 'react';
+import { useCallback, useRef } from 'react';
 import { supabase } from '../../../utils/supabase';
-import { Link, type Href } from 'expo-router';
+import { Link, type Href, useFocusEffect } from 'expo-router';
 import { useColorScheme } from 'nativewind';
-import { markNotificationsRead, notificationTarget, notificationTextKey, loadNotificationPage, mergeMessages, type NotificationItem } from '@otkr/api';
-import { useFocusEffect } from 'expo-router';
+import { markNotificationsRead, notificationTarget, notificationTextKey, loadNotificationPage, type NotificationItem } from '@otkr/api';
 import { observeForeground } from '../../../utils/foreground';
 import { formatRelativeTime } from '../../../utils/time';
+import { useInfiniteQuery } from '../../../hooks/useInfiniteQuery';
+import { useAccountNavigation } from '../../../components/AccountNavigation';
+import { invalidateQueries } from '../../../utils/query-cache';
+
+type NotificationCursor = { id: string; created_at: string };
 
 export default function NotificationsScreen() {
   const { t, locale } = useLanguage();
   const { colorScheme } = useColorScheme();
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
-  const snapshot = useRef<NotificationItem[]>([]);
-  const active = useRef(false);
-  const generation = useRef(0);
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const foreground = useRef<ReturnType<typeof observeForeground> | null>(null);
 
-  const fetchNotifications = useCallback(async (older = false) => {
-    const request = ++generation.current;
-    setBusy(true);
-    try {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user) throw new Error('Authentication unavailable');
-      const next: NotificationItem[] = [];
-      let page;
-      do {
-        page = await loadNotificationPage(supabase, user.id, older ? snapshot.current.at(-1) : next.at(-1));
-        if (!active.current || request !== generation.current) return;
-        next.push(...page.items);
-      } while (!older && page.hasMore && next.length < snapshot.current.length);
-      snapshot.current = older ? mergeMessages(snapshot.current, next, true) : next;
-      setNotifications(snapshot.current); setHasMore(page.hasMore); setError('');
+  const notificationsKey = userId ? `notifications:${userId}` : null;
+  const feed = useInfiniteQuery<NotificationItem, NotificationCursor>(
+    notificationsKey,
+    async (cursor) => {
+      const page = await loadNotificationPage(supabase, userId as string, cursor ?? undefined);
       if (foreground.current?.visible()) {
-        await markNotificationsRead(supabase, user.id, next.filter(item => !item.is_read).map(item => item.id));
+        await markNotificationsRead(supabase, userId as string, page.items.filter(item => !item.is_read).map(item => item.id));
       }
-    } catch { if (active.current && request === generation.current) setError(t('Notifications.loadError')); }
-    finally { if (active.current && request === generation.current) { setLoading(false); setBusy(false); } }
-  }, [t]);
+      return {
+        items: page.items,
+        cursor: page.hasMore ? page.items.at(-1) ?? null : null,
+        hasMore: page.hasMore,
+      };
+    },
+    { staleTime: 30_000 },
+  );
+  const { refresh, revalidate, loadMore } = feed;
 
   useFocusEffect(
     useCallback(() => {
-      active.current = true;
-      void fetchNotifications();
-      const channel = supabase.channel('notification-inbox').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, () => { void fetchNotifications(); }).subscribe(status => { if (status === 'SUBSCRIBED') void fetchNotifications(); if (active.current && ['CHANNEL_ERROR','TIMED_OUT'].includes(status)) setError(t('Notifications.loadError'));  });
-      foreground.current = observeForeground(() => { void fetchNotifications(); });
-      return () => { active.current = false; generation.current++; foreground.current?.remove(); foreground.current = null; void supabase.removeChannel(channel); };
-    }, [fetchNotifications, t])
+      const reload = () => {
+        if (!notificationsKey) return;
+        invalidateQueries(notificationsKey);
+        void refresh();
+      };
+      const channel = supabase.channel('notification-inbox').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, reload).subscribe(status => { if (status === 'SUBSCRIBED') void revalidate(); });
+      foreground.current = observeForeground(() => { void revalidate(); });
+      return () => { foreground.current?.remove(); foreground.current = null; void supabase.removeChannel(channel); };
+    }, [notificationsKey, refresh, revalidate]),
   );
 
   const renderItem = ({ item }: { item: NotificationItem }) => {
@@ -80,7 +77,7 @@ export default function NotificationsScreen() {
     );
   };
 
-  if (loading) {
+  if (feed.loading) {
     return (
       <View className="flex-1 bg-background justify-center items-center">
         <ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} />
@@ -88,16 +85,18 @@ export default function NotificationsScreen() {
     );
   }
 
+  const error = feed.error || feed.moreError ? t('Notifications.loadError') : '';
+
   return (
     <View className="flex-1 bg-background">
       <FlatList
         testID="notification-history"
-        data={notifications}
+        data={feed.items}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
-        onRefresh={() => void fetchNotifications()} refreshing={busy}
-        ListHeaderComponent={error ? <TouchableOpacity accessibilityRole="button" onPress={() => void fetchNotifications()} className="p-4"><Text className="text-rose-400">{error} {t('Mobile.retry')}</Text></TouchableOpacity> : null}
-        ListFooterComponent={hasMore ? <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void fetchNotifications(true)} className="p-4"><Text className="text-rose-400">{t('Chat.loadOlder')}</Text></TouchableOpacity> : null}
+        onRefresh={() => void refresh()} refreshing={feed.refreshing}
+        ListHeaderComponent={error ? <TouchableOpacity accessibilityRole="button" onPress={() => void refresh()} className="p-4"><Text className="text-rose-400">{error} {t('Mobile.retry')}</Text></TouchableOpacity> : null}
+        ListFooterComponent={feed.hasMore ? <TouchableOpacity accessibilityRole="button" disabled={feed.loadingMore} onPress={() => void loadMore()} className="p-4"><Text className="text-rose-400">{t('Chat.loadOlder')}</Text></TouchableOpacity> : null}
         ListEmptyComponent={
           <View className="py-10 items-center">
             <Text className="text-muted-foreground">{t('Notifications.empty')}</Text>
