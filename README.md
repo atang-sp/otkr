@@ -5,17 +5,18 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## Getting Started
 
-First, run the development server:
+依赖与脚本统一用 Bun（仓库里只有 `bun.lock`，`package-lock.json` 已移除并被忽略）：
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+bun install          # 安装依赖
+bun run dev          # Next.js API 服务（/api 路由 + CORS）
+bun test             # 单元测试（packages/api、tests）
+bun run typecheck    # 根项目类型检查（不含 mobile）
+cd mobile && bunx expo start   # Expo 客户端（Android / Web）
+cd mobile && bunx tsc --noEmit # 移动端类型检查
 ```
+
+界面（Web 与原生）都在 `mobile/`，`src/app` 只提供 8 个 `/api` 路由与到 Expo Web 的跳转。
 
 Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
 

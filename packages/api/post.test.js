@@ -19,7 +19,8 @@ function fixture(responses) {
   const query={then:resolve=>resolve(responses[table].shift())};
   for(const method of ['select','eq','in','order','limit','or','contains']) query[method]=(...args)=>{calls.push([table,method,...args]);return query;};
   return query;
- }}};
+ },
+ rpc:async()=>({data:null,error:{message:'function not found'}})}};
 }
 test('feed pages use server tag filtering, stable cursor and loaded interaction flags',async()=>{
  const {client,calls}=fixture({posts:[{data:[row,{...row,id:'extra'}]}],likes:[{data:[{post_id:row.id}]}],reposts:[{data:[]}],comments:[{data:[]}],bookmarks:[{data:[]}]});
@@ -35,6 +36,21 @@ test('profile activity is ordered by action time and keeps a cursor across hidde
  expect(page.posts).toEqual([]);expect(page.hasMore).toBe(true);expect(page.cursor.id).toBe(row.id);
  expect(calls).toContainEqual(['likes','order','post_id',{ascending:false}]);
  expect(calls.find(call=>call[1]==='or')[2]).toContain('post_id.lt.'+row.id);
+});
+test('comment counts come from one aggregate row per post instead of a comment row scan',async()=>{
+ const {client,calls}=fixture({posts:[{data:[]}],likes:[{data:[]}],reposts:[{data:[]}],bookmarks:[{data:[]}]});
+ const rpcCalls=[];
+ client.rpc=async(name,args)=>{rpcCalls.push([name,args]);return {data:[{post_id:row.id,comment_count:3}],error:null};};
+ const posts=await presentPosts(client,[{...row,trail_ids:[]}],'viewer');
+ expect(posts[0].comments_count).toBe(3);
+ expect(rpcCalls).toEqual([['post_comment_counts',{p_post_ids:[row.id]}]]);
+ expect(calls.some(call=>call[0]==='comments')).toBe(false);
+});
+test('comment counts fall back to the row scan while the aggregate RPC is not deployed',async()=>{
+ const {client,calls}=fixture({posts:[{data:[]}],likes:[{data:[]}],reposts:[{data:[]}],comments:[{data:[{post_id:row.id},{post_id:row.id}]}],bookmarks:[{data:[]}]});
+ const posts=await presentPosts(client,[{...row,trail_ids:[]}],'viewer');
+ expect(posts[0].comments_count).toBe(2);
+ expect(calls).toContainEqual(['comments','in','post_id',[row.id]]);
 });
 test('interaction reads fail visibly and missing trails are marked unavailable',async()=>{
  const {client}=fixture({posts:[{data:[]}],likes:[{data:[]}],reposts:[{data:[]}],comments:[{data:[]}],bookmarks:[{data:[]}]});

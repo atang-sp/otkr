@@ -1055,6 +1055,10 @@ export type Database = {
         Args: { p_query: string; p_limit?: number; p_offset?: number }
         Returns: { id: string; rank: number }[]
       }
+      post_comment_counts: {
+        Args: { p_post_ids: string[] }
+        Returns: { post_id: string; comment_count: number }[]
+      }
       search_profiles: {
         Args: { p_query: string; p_limit?: number; p_offset?: number }
         Returns: { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null; similarity: number }[]

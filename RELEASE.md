@@ -17,7 +17,8 @@
 
 - The 2026-09-25 deployment verified that the production alias and deployment metadata point to `a1cfe27`. Anonymous `/` and `/upload` redirect to login; `/login`, `/register`, and `/forgot-password` return HTTP 200.
 - The 2026-09-25 (second pass) release adds: real trending tags in the right sidebar aggregated from live posts data; P0/P1 smoke-test verification including end-to-end signup email confirmation with a real Gmail inbox. All pre-release checks (lint, typecheck, build) pass clean.
-- Run `npm run lint`, `npm run typecheck`, `npm run build`, and `npm run db:status`.
+- Run `bun test packages/api tests`, `bun run lint`, `bun run typecheck`, `bun run build`, and `bun run db:status`.
+- Apply `supabase/migrations/20261204000001_post_comment_counts.sql` with `bun run db:apply` before the next release: the client falls back to counting comment rows until the RPC exists, so nothing breaks without it, but the feed keeps transferring one row per comment.
 - GitHub Actions must show both **Quality checks** and **Deploy production** succeeding for a `master` push or manual workflow dispatch. The deployment job verifies Vercel metadata `githubCommitSha` matches the workflow commit and `otkr.vercel.app` points to that deployment.
 - Check anonymous redirects for `/`, `/post/<id>`, `/profile/<username>`, and `/upload`; `/login`, `/register`, and `/forgot-password` should remain reachable.
 - Use two disposable invited accounts to verify login/logout, profile edit, post upload, comment, like count, follow/unfollow, and invite consumption. Remove test users and content afterward. Verify image object URLs return image content and that cleanup removes them.

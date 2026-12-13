@@ -91,7 +91,9 @@ export function AccountNavigationProvider({
     return () => {
       active = false;
     };
-  }, [userId, pathname]);
+    // Profile and admin rights do not change while navigating; only the unread
+    // counters below need a per-route refresh.
+  }, [userId]);
   const isAdmin = Boolean(userId && adminState.userId === userId && adminState.isAdmin);
   return (
     <AccountContext.Provider

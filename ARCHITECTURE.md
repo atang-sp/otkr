@@ -47,12 +47,18 @@
 
 为了将个人开发者的服务器流量（Egress）和存储成本压缩到极致，采用以下现代 Serverless 架构：
 
-### 1. 前端与组件库 (Frontend)
-- **核心框架**: **Next.js** (App Router) + TypeScript
-- **UI & 样式**: **Tailwind CSS** + **shadcn/ui**
-  - shadcn/ui 提供了极简、无头（Headless）的现成组件，非常适合快速搭建暗色系、注重隐私感的高端 UI 且代码完全归属开发者自己控制。
-- **状态管理**: SWR / React Query
-- **布局**: 瀑布流 (Masonry Layout) 是最核心的浏览模式。
+### 1. 客户端与组件库 (Client)
+
+> 状态核对（2026-12-04）：本仓库只有一个客户端实现 **Expo / React Native**（`mobile/`），
+> Web 版是同一套代码的 `expo export --platform web` 产物。`src/app` 下的 Next.js 站点
+> 只承载 8 个 `/api` 路由、CORS 中间件和一条到 Expo Web 的跳转，不再是 UI 层。
+> 下文的 Next.js / shadcn/ui 描述仅保留为历史选型背景。
+
+- **客户端**: **Expo (SDK 57) + React Native + expo-router**，同时导出到 Android / Web
+- **UI & 样式**: **nativewind**（Tailwind 语法）+ 自建组件（`mobile/components`），未使用 shadcn/ui
+- **数据访问**: 统一走 `@otkr/api`（Supabase JS 的 RLS 客户端），页面只做展示；
+  读取结果经 `mobile/hooks/useQuery.ts` 共享缓存，避免每次 focus 重复请求
+- **布局**: 瀑布流 (Masonry) 是核心浏览模式
 
 ### 2. 后端与数据库 (Backend & DB)
 - **BaaS (后端即服务)**: **Supabase**

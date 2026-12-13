@@ -7,6 +7,7 @@ import { supabase } from '../../../../utils/supabase';
 import { formatDate } from '../../../../utils/time';
 import PostItem from '../../../../components/PostItem';
 import { ContentGate } from '../../../../components/ContentPreferences';
+import { useAccountNavigation } from '../../../../components/AccountNavigation';
 import { addComment, removeComment, presentPosts, getPostWithAuthor, loadCommentPage, mergeComments, toggleCommentLike as apiToggleCommentLike, loadQuoteReposts, type TimelineCursor } from '@otkr/api';
 import type { CommentWithAuthor, PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
@@ -27,7 +28,10 @@ function PostDetail({ id }: { id: string }) {
   const [hasMore, setHasMore] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [commentText, setCommentText] = useState('');
-  const [userId, setUserId] = useState<string | null>(null);
+  // The drawer provider already tracks the session; asking the auth server on
+  // every open would add a round trip per focus.
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState(false);
   const [replyTarget, setReplyTarget] = useState<{ id: string; username: string } | null>(null);
@@ -43,12 +47,10 @@ function PostDetail({ id }: { id: string }) {
     setLoading(true); setLoadError(false); setCommentsError(false);
     historyBusy.current = false; setHistoryLoading(false);
     try {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError && authError.name !== 'AuthSessionMissingError') throw authError;
       const rawPost = await getPostWithAuthor(supabase, id);
-      const displayed = rawPost ? (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], user?.id ?? ''))[0] : null;
+      const displayed = rawPost ? (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], userId ?? ''))[0] : null;
       if (epoch.current !== ticket) return;
-      setUserId(user?.id ?? null); setPost(displayed);
+      setPost(displayed);
       if (!displayed) { setComments([]); setExpandedReplies({}); setHasMore(false); return; }
       try {
         const page = await loadCommentPage(supabase, id);
@@ -57,21 +59,21 @@ function PostDetail({ id }: { id: string }) {
         const counts: Record<string, number> = {};
         for (const c of page.comments) counts[c.id] = c.like_count ?? 0;
         setCommentLikeCounts(counts);
-        if (user) {
+        if (userId) {
           const cIds = page.comments.map(c => c.id);
           if (cIds.length) {
-            const { data: myLikes } = await supabase.from('comment_likes').select('comment_id').eq('user_id', user.id).in('comment_id', cIds);
+            const { data: myLikes } = await supabase.from('comment_likes').select('comment_id').eq('user_id', userId).in('comment_id', cIds);
             if (epoch.current === ticket && myLikes) setLikedComments(new Set(myLikes.map(r => r.comment_id)));
           }
         }
       } catch { if (epoch.current === ticket) { setCommentsError(true); setComments([]); setCursor(null); setHasMore(false); } }
       try {
-        const qr = await loadQuoteReposts(supabase, id, user?.id ?? '');
+        const qr = await loadQuoteReposts(supabase, id, userId ?? '');
         if (epoch.current === ticket) setQuoteReposts(qr.posts);
       } catch { /* ignore */ }
     } catch { if (epoch.current === ticket) { setPost(null); setLoadError(true); } }
     finally { if (epoch.current === ticket) setLoading(false); }
-  }, [id]);
+  }, [id, userId]);
   useFocusEffect(useCallback(() => { void reload(); return () => { epoch.current++; }; }, [reload]));
 
   const loadHistory = async (restart = false) => {

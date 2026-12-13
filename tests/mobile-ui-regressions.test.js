@@ -1,6 +1,6 @@
 import { afterEach, expect, mock, test } from 'bun:test';
-import React from '../mobile/node_modules/react';
-import { renderToStaticMarkup } from '../mobile/node_modules/react-dom/server';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 
 const capturedNodes = [];
 

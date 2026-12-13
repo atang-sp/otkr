@@ -7,6 +7,24 @@ import { bottleAnswers } from './preference-bottles';
 export const POST_WITH_AUTHOR_SELECT =
   '*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id,asker_username,asker_avatar_url), embedded_bottle:user_bottle_id(*, bottle_templates(*))';
 
+interface CommentCountRow { post_id: string; comment_count: number }
+
+/**
+ * Count visible comments in Postgres instead of shipping one row per comment.
+ * `post_comment_counts` is SECURITY INVOKER, so RLS still hides comments the
+ * viewer may not see. While a project is still on the older schema the RPC does
+ * not exist yet: fall back to the row scan so this client can ship first.
+ */
+async function loadCommentCounts(client: Client, ids: string[]): Promise<{ data: CommentCountRow[] | null; error: unknown }> {
+  const aggregated = await client.rpc('post_comment_counts', { p_post_ids: ids });
+  if (!aggregated.error && aggregated.data) return { data: aggregated.data, error: null };
+  const rows = await client.from('comments').select('post_id').in('post_id', ids);
+  if (rows.error) return { data: null, error: rows.error };
+  const counts = new Map<string, number>();
+  for (const row of rows.data ?? []) counts.set(row.post_id, (counts.get(row.post_id) ?? 0) + 1);
+  return { data: [...counts].map(([post_id, comment_count]) => ({ post_id, comment_count })), error: null };
+}
+
 /** Fetch shared trails and viewer state through the caller's RLS-bound client. */
 export async function presentPosts<T extends {
   id: string;
@@ -27,13 +45,10 @@ export async function presentPosts<T extends {
     client.from('likes').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('reposts').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('bookmarks').select('post_id').eq('user_id', viewerId).in('post_id', ids),
-    client.from('comments').select('post_id').in('post_id', ids),
+    loadCommentCounts(client, ids),
   ]);
   if (trails.error || likes.error || reposts.error || bookmarks.error || commentCounts.error) throw new BusinessError('database', 'Could not refresh post interactions. Please retry.');
-  const commentsCountMap = new Map<string, number>();
-  for (const row of commentCounts.data || []) {
-    commentsCountMap.set(row.post_id, (commentsCountMap.get(row.post_id) || 0) + 1);
-  }
+  const commentsCountMap = new Map((commentCounts.data ?? []).map(row => [row.post_id, row.comment_count] as const));
   const combined = [...posts, ...(trails.data || [])];
   const foreignHD = combined.some(post => {
     if (post.author_id === viewerId) return false;

@@ -21,6 +21,7 @@ test('post presentation signs only SD for an ordinary viewer, with trusted premi
     const signed = [], owner = key.split('/')[0], viewer = '00000000-0000-4000-8000-000000000002';
     const client = {
       from(table) { const query = { then: resolve => resolve(table === 'profiles' ? { data: { is_premium: premium } } : { data: [] }) }; for (const method of ['select','eq','in','maybeSingle']) query[method] = () => query; return query; },
+      rpc: async () => ({ data: null, error: { message: 'function not found' } }),
       storage: { from: () => ({ createSignedUrls: async keys => { signed.push(...keys); return { data: keys.map(path => ({ path, signedUrl: 'https://fixture.invalid/' + path })) }; } }) },
     };
     const post = { id: 'post', author_id: owner, image_url: POST_MEDIA_PREFIX + key, compressed_image_url: POST_MEDIA_PREFIX + key.replace('-hd.', '-sd.') };
@@ -66,6 +67,7 @@ test('multi-image posts sign all items in one batch and downgrade foreign HD ima
         for (const method of ['select', 'eq', 'in', 'maybeSingle']) query[method] = () => query;
         return query;
       },
+      rpc: async () => ({ data: null, error: { message: 'function not found' } }),
       storage: {
         from: () => ({
           createSignedUrls: async keys => {
