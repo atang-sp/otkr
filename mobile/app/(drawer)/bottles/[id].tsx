@@ -6,6 +6,7 @@ import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import type { Database } from '@otkr/types';
 import { getBottleTemplate, saveUserBottle, getSavedBottle, getBottleShareStatus } from '@otkr/api';
 import { supabase } from '../../../utils/supabase';
+import { invalidateQueries } from '../../../utils/query-cache';
 import PreferenceBottleGrid from '../../../components/PreferenceBottleGrid';
 import ShareBottleModal from '../../../components/ShareBottleModal';
 import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../../../utils/preference-bottles';
@@ -79,6 +80,10 @@ export default function FillBottleScreen() {
         return;
       }
       const savedBottle = await saveUserBottle(supabase, auth.user.id, id, answers, color);
+      invalidateQueries('bottle-template:');
+      invalidateQueries('bottle-template-respondents:');
+      invalidateQueries('preference-bottles:');
+      invalidateQueries('profile:');
       setUserId(auth.user.id);
       setSavedBottleId(savedBottle.id);
       const shareMap = await getBottleShareStatus(supabase, [savedBottle.id]);

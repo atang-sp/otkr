@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -10,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useFocusEffect, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { ShieldAlert } from 'lucide-react-native';
 import {
   allowedModerationActions,
@@ -27,10 +27,14 @@ import {
 import { useAccountNavigation } from '../../../components/AccountNavigation';
 import { useLanguage } from '../../../components/Language';
 import { supabase } from '../../../utils/supabase';
+import { useQuery } from '../../../hooks/useQuery';
+import { useInfiniteQuery } from '../../../hooks/useInfiniteQuery';
+import { invalidateQueries } from '../../../utils/query-cache';
 import { formatRelativeTime } from '../../../utils/time';
 
 type StatusFilter = 'all' | ReportStatus;
 type TargetFilter = 'all' | ReportTargetType;
+type ReportCursor = { id: string; created_at: string };
 
 const STATUS_BADGE_CLASS: Record<ReportStatus, string> = {
   pending: 'bg-amber-500/20 border-amber-500/40',
@@ -68,19 +72,12 @@ function availableActionsForReport(item: AdminReportItem): ModerationAction[] {
 
 export default function AdminReportsScreen() {
   const { t, locale, errorText } = useLanguage();
-  const { isAdmin } = useAccountNavigation();
+  const { session, isAdmin } = useAccountNavigation();
+  const viewerId = session?.user.id ?? null;
   const router = useRouter();
 
-  const [adminState, setAdminState] = useState<'checking' | 'allowed' | 'denied'>('checking');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('pending');
   const [targetFilter, setTargetFilter] = useState<TargetFilter>('all');
-  const [reports, setReports] = useState<AdminReportItem[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [cursor, setCursor] = useState<{ id: string; created_at: string } | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [modalTarget, setModalTarget] = useState<AdminReportItem | null>(null);
@@ -88,84 +85,42 @@ export default function AdminReportsScreen() {
   const [noteDraft, setNoteDraft] = useState('');
   const [submittingModal, setSubmittingModal] = useState(false);
 
-  const generationRef = useRef(0);
-
-  const fetchQueue = useCallback(
-    async (
-      nextStatus: StatusFilter,
-      nextTarget: TargetFilter,
-      olderCursor: { id: string; created_at: string } | null = null,
-    ) => {
-      const epoch = ++generationRef.current;
-      try {
-        const res = await loadReports(supabase, {
-          status: nextStatus === 'all' ? undefined : nextStatus,
-          targetType: nextTarget === 'all' ? undefined : nextTarget,
-          before: olderCursor,
-          size: 30,
-        });
-        if (epoch !== generationRef.current) return;
-        setReports((prev) => (olderCursor ? [...prev, ...res.reports] : res.reports));
-        setHasMore(res.hasMore);
-        setCursor(res.cursor);
-        setError('');
-      } catch (err) {
-        if (epoch === generationRef.current) {
-          setError(errorText(err));
-        }
-      } finally {
-        if (epoch === generationRef.current) {
-          setLoading(false);
-          setRefreshing(false);
-          setLoadingMore(false);
-        }
-      }
-    },
-    [errorText],
+  const adminCheck = useQuery(
+    viewerId ? `admin-check:${viewerId}` : null,
+    () => checkIsAdmin(supabase),
+    { staleTime: 5 * 60_000 },
   );
-
-  useFocusEffect(
-    useCallback(() => {
-      let active = true;
-      void checkIsAdmin(supabase).then((allowed) => {
-        if (!active) return;
-        if (!allowed) {
-          setAdminState('denied');
-          setLoading(false);
-          setReports([]);
-          return;
-        }
-        setAdminState('allowed');
-        void fetchQueue(statusFilter, targetFilter, null);
+  const allowed = adminCheck.data === true;
+  const reportsKey = viewerId && allowed ? `admin-reports:${viewerId}:${statusFilter}:${targetFilter}` : null;
+  const reportsQuery = useInfiniteQuery<AdminReportItem, ReportCursor>(
+    reportsKey,
+    async (cursor) => {
+      const res = await loadReports(supabase, {
+        status: statusFilter === 'all' ? undefined : statusFilter,
+        targetType: targetFilter === 'all' ? undefined : targetFilter,
+        before: cursor,
+        size: 30,
       });
-      return () => {
-        active = false;
-        generationRef.current++;
-      };
-    }, [fetchQueue, statusFilter, targetFilter]),
+      return { items: res.reports, cursor: res.cursor, hasMore: res.hasMore };
+    },
+    { staleTime: 30_000 },
   );
+  const { refresh: refreshList } = reportsQuery;
+  const reloadReports = useCallback(async () => {
+    if (!reportsKey) return;
+    invalidateQueries('admin-reports:');
+    await refreshList();
+  }, [reportsKey, refreshList]);
+  const reportError = reportsQuery.error ?? reportsQuery.moreError;
 
   const applyFilters = (nextStatus: StatusFilter, nextTarget: TargetFilter) => {
     setStatusFilter(nextStatus);
     setTargetFilter(nextTarget);
-    setLoading(true);
-    setCursor(null);
-    if (adminState === 'allowed') {
-      void fetchQueue(nextStatus, nextTarget, null);
-    }
   };
 
-  const handleRefresh = () => {
-    if (adminState !== 'allowed') return;
-    setRefreshing(true);
-    void fetchQueue(statusFilter, targetFilter, null);
-  };
+  const handleRefresh = () => { void reloadReports(); };
 
-  const handleLoadMore = () => {
-    if (adminState !== 'allowed' || !hasMore || loadingMore || !cursor) return;
-    setLoadingMore(true);
-    void fetchQueue(statusFilter, targetFilter, cursor);
-  };
+  const handleLoadMore = () => { void reportsQuery.loadMore(); };
 
   const handleQuickAction = async (
     item: AdminReportItem,
@@ -177,7 +132,7 @@ export default function AdminReportsScreen() {
     try {
       await updateReportStatus(supabase, item.id, status, { action });
       Alert.alert(t('Admin.resolvedNotice'));
-      await fetchQueue(statusFilter, targetFilter, null);
+      await reloadReports();
     } catch (err) {
       Alert.alert(t('Error'), errorText(err));
     } finally {
@@ -203,7 +158,7 @@ export default function AdminReportsScreen() {
       setModalTarget(null);
       setNoteDraft('');
       Alert.alert(t('Admin.resolvedNotice'));
-      await fetchQueue(statusFilter, targetFilter, null);
+      await reloadReports();
     } catch (err) {
       Alert.alert(t('Error'), errorText(err));
     } finally {
@@ -211,7 +166,7 @@ export default function AdminReportsScreen() {
     }
   };
 
-  if (adminState === 'checking') {
+  if (viewerId && adminCheck.loading) {
     return (
       <View className="flex-1 bg-background items-center justify-center">
         <ActivityIndicator size="large" color="#fb7185" />
@@ -219,7 +174,7 @@ export default function AdminReportsScreen() {
     );
   }
 
-  if (adminState === 'denied' && !isAdmin) {
+  if (!allowed && !isAdmin) {
     return (
       <View className="flex-1 bg-background items-center justify-center p-6">
         <ShieldAlert size={40} color="#fb7185" />
@@ -240,7 +195,7 @@ export default function AdminReportsScreen() {
     );
   }
 
-  if (adminState === 'denied') {
+  if (!allowed) {
     return (
       <View className="flex-1 bg-background items-center justify-center p-6">
         <Text className="text-foreground text-base text-center">{t('Admin.forbidden')}</Text>
@@ -298,22 +253,22 @@ export default function AdminReportsScreen() {
         </ScrollView>
       </View>
 
-      {error ? (
+      {reportError ? (
         <TouchableOpacity accessibilityRole="button" onPress={handleRefresh} className="p-4 bg-card border-b border-border">
-          <Text className="text-rose-400 text-sm">{error} {t('Retry')}</Text>
+          <Text className="text-rose-400 text-sm">{errorText(reportError)} {t('Retry')}</Text>
         </TouchableOpacity>
       ) : null}
 
-      {loading ? (
+      {reportsQuery.loading ? (
         <View className="flex-1 items-center justify-center">
           <ActivityIndicator size="large" color="#fb7185" />
         </View>
       ) : (
         <FlatList
           testID="admin-reports-list"
-          data={reports}
+          data={reportsQuery.items}
           keyExtractor={(item) => item.id}
-          refreshing={refreshing}
+          refreshing={reportsQuery.refreshing}
           onRefresh={handleRefresh}
           contentContainerStyle={{ padding: 12, paddingBottom: 40 }}
           ListEmptyComponent={
@@ -322,15 +277,15 @@ export default function AdminReportsScreen() {
             </View>
           }
           ListFooterComponent={
-            hasMore ? (
+            reportsQuery.hasMore ? (
               <TouchableOpacity
                 accessibilityRole="button"
-                disabled={loadingMore}
+                disabled={reportsQuery.loadingMore}
                 onPress={handleLoadMore}
                 className="py-4 items-center"
               >
                 <Text className="text-rose-400 font-semibold">
-                  {loadingMore ? t('Notifications.loading') : t('Admin.loadMore')}
+                  {reportsQuery.loadingMore ? t('Notifications.loading') : t('Admin.loadMore')}
                 </Text>
               </TouchableOpacity>
             ) : null

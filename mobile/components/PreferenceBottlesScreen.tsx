@@ -1,10 +1,13 @@
 import { useLanguage } from './Language';
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Alert, View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
 import type { Database } from '@otkr/types';
 import { supabase } from '../utils/supabase';
+import { useAccountNavigation } from './AccountNavigation';
+import { useQuery } from '../hooks/useQuery';
+import { invalidateQueries, setQueryData } from '../utils/query-cache';
 import BottlePoster from './BottlePoster';
 import ShareBottleModal from './ShareBottleModal';
 import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
@@ -15,7 +18,6 @@ import {
   pinUserBottle,
   getProfile,
   getRegionUserCount,
-  type BottleTemplateCatalogItem,
 } from '@otkr/api';
 
 type SavedBottle = Database['public']['Tables']['user_bottles']['Row'];
@@ -24,65 +26,47 @@ type TemplateSubTab = 'all' | 'official' | 'popular' | 'created';
 export default function PreferenceBottlesScreen() {
   const { t, errorText } = useLanguage();
   const router = useRouter();
-  const [templates, setTemplates] = useState<BottleTemplateCatalogItem[]>([]);
-  const [saved, setSaved] = useState<SavedBottle[]>([]);
-  const [userId, setUserId] = useState<string | null>(null);
+  const { session } = useAccountNavigation();
+  const viewerId = session?.user.id ?? null;
   const [tab, setTab] = useState<'templates' | 'mine'>('templates');
   const [subTab, setSubTab] = useState<TemplateSubTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
-  const [sharedPosts, setSharedPosts] = useState<Map<string, string>>(new Map());
   const [shareTarget, setShareTarget] = useState<{ id: string; title: string } | null>(null);
   const [pinningId, setPinningId] = useState<string | null>(null);
-  const [regionTag, setRegionTag] = useState<{ region: string; count: number } | undefined>();
 
-  useFocusEffect(useCallback(() => {
-    let active = true;
-    async function load() {
-      setLoading(true);
-      setError(null);
-      try {
-        const { data: auth, error: authError } = await supabase.auth.getUser();
-        if (authError) throw authError;
-        if (!auth.user) throw new Error("Mobile.p32");
-        const [savedResult, templateData] = await Promise.all([
-          getUserBottlesWithTemplates(supabase, auth.user.id),
-          getBottleTemplateCatalog(supabase),
-        ]);
-        if (active) {
-          setUserId(auth.user.id);
-          setTemplates(templateData);
-          setSaved(savedResult ?? []);
-          const shared = await getBottleShareStatus(supabase, (savedResult ?? []).map(b => b.id));
-          if (active) setSharedPosts(shared);
-          const profile = await getProfile(supabase, auth.user.id);
-          if (active && profile.location_region) {
-            const count = await getRegionUserCount(supabase, profile.location_region);
-            if (active) setRegionTag({ region: profile.location_region, count });
-          }
-        }
-      } catch {
-        if (active) setError('Mobile.p30');
-      } finally {
-        if (active) setLoading(false);
-      }
-    }
-    void load();
-    return () => { active = false; };
-  }, [reload]));
+  const queryKey = viewerId ? `preference-bottles:${viewerId}` : null;
+  const query = useQuery(queryKey, async () => {
+    const uid = viewerId;
+    if (!uid) throw new Error('Session unavailable');
+    const [savedResult, templateData] = await Promise.all([
+      getUserBottlesWithTemplates(supabase, uid),
+      getBottleTemplateCatalog(supabase),
+    ]);
+    const saved = savedResult ?? [];
+    const [shared, profile] = await Promise.all([
+      getBottleShareStatus(supabase, saved.map(bottle => bottle.id)),
+      getProfile(supabase, uid),
+    ]);
+    const regionTag = profile.location_region
+      ? { region: profile.location_region, count: await getRegionUserCount(supabase, profile.location_region) }
+      : undefined;
+    return { templates: templateData, saved, sharedPosts: shared, regionTag };
+  });
+  const templates = useMemo(() => query.data?.templates ?? [], [query.data?.templates]);
+  const saved = query.data?.saved ?? [];
+  const sharedPosts = query.data?.sharedPosts ?? new Map<string, string>();
+  const regionTag = query.data?.regionTag;
 
   const filteredTemplates = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+    const search = searchQuery.trim().toLowerCase();
     let list = templates.filter(tpl => !tpl.archived_at);
     if (subTab === 'official') list = list.filter(tpl => !tpl.creator_id);
-    else if (subTab === 'created') list = list.filter(tpl => tpl.creator_id === userId);
+    else if (subTab === 'created') list = list.filter(tpl => tpl.creator_id === viewerId);
     else if (subTab === 'popular') {
       list = [...list].sort((a, b) => (b.usage_count ?? 0) - (a.usage_count ?? 0));
     }
 
-    if (query) {
+    if (search) {
       list = list.filter((tpl) => {
         const localize = shouldLocalizeBottleTemplate(tpl);
         const title = (localize ? bottleText(t, tpl.title) : tpl.title).toLowerCase();
@@ -91,18 +75,21 @@ export default function PreferenceBottlesScreen() {
         const labels = bottleSections(tpl.schema)
           .flatMap(sec => [sec.section_name, ...sec.labels])
           .map(key => (localize ? bottleText(t, key) : key).toLowerCase());
-        return title.includes(query) || desc.includes(query) || creator.includes(query) || labels.some(item => item.includes(query));
+        return title.includes(search) || desc.includes(search) || creator.includes(search) || labels.some(item => item.includes(search));
       });
     }
     return list;
-  }, [templates, subTab, userId, searchQuery, t]);
+  }, [templates, subTab, viewerId, searchQuery, t]);
 
   const handleTogglePin = async (bottle: SavedBottle) => {
     if (pinningId) return;
     setPinningId(bottle.id);
     try {
       await pinUserBottle(supabase, bottle.is_pinned ? null : bottle.id);
-      setReload(value => value + 1);
+      invalidateQueries('preference-bottles:');
+      invalidateQueries('bottle-template-respondents:');
+      invalidateQueries('profile:');
+      await query.refresh();
     } catch (err) {
       Alert.alert(t('Error'), errorText(err));
     } finally {
@@ -168,10 +155,10 @@ export default function PreferenceBottlesScreen() {
         </View>
       )}
 
-      {loading ? <ActivityIndicator size="large" color="#9370DB" /> : error ? (
+      {query.loading ? <ActivityIndicator size="large" color="#9370DB" /> : query.error ? (
         <View className="items-center py-8">
-          <Text className="text-muted-foreground mb-4">{t(error)}</Text>
-          <TouchableOpacity onPress={() => setReload((value) => value + 1)} className="p-3">
+          <Text className="text-muted-foreground mb-4">{t('Mobile.p30')}</Text>
+          <TouchableOpacity onPress={() => void query.refresh()} className="p-3">
             <Text className="text-purple-400">{t("重新加载")}</Text>
           </TouchableOpacity>
         </View>
@@ -208,7 +195,7 @@ export default function PreferenceBottlesScreen() {
                   <LucideIcons.GitFork size={12} color="#e4e4e7" />
                   <Text className="text-foreground text-xs ml-1">{t("Bottle.forkTemplate")}</Text>
                 </TouchableOpacity>
-                {template.creator_id === userId && (
+                {template.creator_id === viewerId && (
                   <TouchableOpacity onPress={() => router.push({ pathname: '/bottles/template-editor', params: { id: template.id } })} className="px-2 py-1.5">
                     <Text className="text-purple-400 text-xs">{t("管理模板")}</Text>
                   </TouchableOpacity>
@@ -270,20 +257,19 @@ export default function PreferenceBottlesScreen() {
       )}
       <ShareBottleModal
         visible={!!shareTarget}
-        userId={userId}
+        userId={viewerId}
         bottleId={shareTarget?.id ?? null}
         bottleTitle={shareTarget?.title ?? ''}
         onClose={() => setShareTarget(null)}
         onShared={(postId) => {
           const id = shareTarget?.id;
           setShareTarget(null);
-          if (id) {
-            setSharedPosts(prev => {
-              const next = new Map(prev);
-              next.set(id, postId);
-              return next;
-            });
+          if (id && queryKey && query.data) {
+            const next = new Map(query.data.sharedPosts);
+            next.set(id, postId);
+            setQueryData(queryKey, { ...query.data, sharedPosts: next });
           }
+          invalidateQueries('profile:');
           Alert.alert(t("已分享"), t("喜好瓶子已分享到主页动态。"));
         }}
       />

@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { Image } from 'expo-image';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as LucideIcons from 'lucide-react-native';
 import type { Database } from '@otkr/types';
 import {
@@ -14,66 +14,53 @@ import {
   bottleSections,
 } from '@otkr/api';
 import { supabase } from '../../../../utils/supabase';
+import { useAccountNavigation } from '../../../../components/AccountNavigation';
 import { useLanguage } from '../../../../components/Language';
+import { useQuery } from '../../../../hooks/useQuery';
+import { useInfiniteQuery } from '../../../../hooks/useInfiniteQuery';
 import { bottleText, shouldLocalizeBottleTemplate } from '../../../../utils/preference-bottles';
 import { localizeRole } from '../../../../utils/profile-labels';
 import BottleComparisonModal from '../../../../components/BottleComparisonModal';
 
-type Template = Database['public']['Tables']['bottle_templates']['Row'];
 type Respondent = Database['public']['Functions']['get_template_respondents']['Returns'][number];
+type RespondentItem = Respondent & { id: string };
 
 export default function BottleTemplateDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, errorText } = useLanguage();
   const router = useRouter();
-  const [template, setTemplate] = useState<Template | null>(null);
-  const [viewerAnswers, setViewerAnswers] = useState<Record<string, number>>({});
-  const [respondents, setRespondents] = useState<Respondent[]>([]);
-  const [hasMore, setHasMore] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState('');
+  const { session } = useAccountNavigation();
+  const viewerId = session?.user.id ?? null;
   const [compareTarget, setCompareTarget] = useState<Respondent | null>(null);
 
-  const loadInitial = useCallback(async () => {
-    if (!id) return;
-    setLoading(true);
-    setError('');
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      const [tmpl, respList, myBottle] = await Promise.all([
+  const detail = useQuery(
+    id ? `bottle-template:${id}:${viewerId ?? ''}` : null,
+    async () => {
+      const [template, myBottle] = await Promise.all([
         getBottleTemplate(supabase, id),
-        getTemplateRespondents(supabase, id, { limit: 20, offset: 0 }),
-        user ? getSavedBottle(supabase, user.id, id) : Promise.resolve(null),
+        viewerId ? getSavedBottle(supabase, viewerId, id) : Promise.resolve(null),
       ]);
-      setTemplate(tmpl);
-      setRespondents(respList);
-      setHasMore(respList.length >= 20);
-      setViewerAnswers(myBottle ? bottleAnswers(myBottle.answers, tmpl.schema) : {});
-    } catch {
-      setError('Mobile.p30');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
+      return { template, viewerAnswers: myBottle ? bottleAnswers(myBottle.answers, template.schema) : {} };
+    },
+  );
 
-  useFocusEffect(useCallback(() => {
-    void loadInitial();
-  }, [loadInitial]));
+  const respondentsQuery = useInfiniteQuery<RespondentItem, number>(
+    id ? `bottle-template-respondents:${id}:${viewerId ?? ''}` : null,
+    async (offset) => {
+      const page = await getTemplateRespondents(supabase, id, { limit: 20, offset: offset ?? 0 });
+      const hasMore = page.length >= 20;
+      return {
+        items: page.map(item => ({ ...item, id: item.user_id })),
+        cursor: hasMore ? (offset ?? 0) + page.length : null,
+        hasMore,
+      };
+    },
+  );
 
-  const loadMore = async () => {
-    if (!id || loadingMore || !hasMore) return;
-    setLoadingMore(true);
-    try {
-      const more = await getTemplateRespondents(supabase, id, { limit: 20, offset: respondents.length });
-      setRespondents(prev => [...prev, ...more]);
-      setHasMore(more.length >= 20);
-    } catch (err) {
-      Alert.alert(t('Error'), errorText(err));
-    } finally {
-      setLoadingMore(false);
-    }
-  };
+  const template = detail.data?.template;
+  const viewerAnswers = detail.data?.viewerAnswers ?? {};
+  const loadingMore = respondentsQuery.loadingMore;
+  const hasMore = respondentsQuery.hasMore;
 
   const handleReportTemplate = () => {
     if (!template) return;
@@ -96,9 +83,9 @@ export default function BottleTemplateDetailScreen() {
 
   const localize = template ? shouldLocalizeBottleTemplate(template) : false;
   const title = template ? (localize ? bottleText(t, template.title) : template.title) : '';
-  const hasViewerBottle = useMemo(() => Object.keys(viewerAnswers).length > 0, [viewerAnswers]);
+  const hasViewerBottle = Object.keys(viewerAnswers).length > 0;
 
-  if (loading) {
+  if (detail.loading || respondentsQuery.loading) {
     return (
       <View className="flex-1 bg-background items-center justify-center">
         <ActivityIndicator size="large" color="#9370DB" />
@@ -106,11 +93,11 @@ export default function BottleTemplateDetailScreen() {
     );
   }
 
-  if (error || !template) {
+  if (detail.error || respondentsQuery.error || !template) {
     return (
       <View className="flex-1 bg-background items-center justify-center p-6">
-        <Text className="text-muted-foreground mb-4">{t(error || 'Parity.unavailable')}</Text>
-        <TouchableOpacity onPress={() => void loadInitial()} className="p-3">
+        <Text className="text-muted-foreground mb-4">{t('Parity.unavailable')}</Text>
+        <TouchableOpacity onPress={() => { void detail.refresh(); void respondentsQuery.refresh(); }} className="p-3">
           <Text className="text-purple-400">{t('重新加载')}</Text>
         </TouchableOpacity>
       </View>
@@ -159,12 +146,12 @@ export default function BottleTemplateDetailScreen() {
       </View>
 
       <Text className="text-foreground text-lg font-bold mb-3">{t('Bottle.respondentsHeading')}</Text>
-      {respondents.length === 0 ? (
+      {respondentsQuery.items.length === 0 ? (
         <View className="bg-card border border-border rounded-2xl p-6 items-center">
           <Text className="text-muted-foreground text-sm">{t('Bottle.noRespondents')}</Text>
         </View>
       ) : (
-        respondents.map((item) => {
+        respondentsQuery.items.map((item) => {
           const itemAnswers = bottleAnswers(item.answers, template.schema);
           const match = hasViewerBottle ? bottleCompatibility(itemAnswers, viewerAnswers) : null;
           return (
@@ -209,10 +196,13 @@ export default function BottleTemplateDetailScreen() {
       )}
 
       {hasMore && (
-        <TouchableOpacity disabled={loadingMore} onPress={() => void loadMore()} className="py-4 items-center">
+        <TouchableOpacity disabled={loadingMore} onPress={() => void respondentsQuery.loadMore()} className="py-4 items-center">
           <Text className="text-purple-400 font-semibold">{loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text>
         </TouchableOpacity>
       )}
+      {respondentsQuery.moreError ? (
+        <Text className="text-rose-400 text-center py-2 text-xs">{t('Loading failed. Please retry.')}</Text>
+      ) : null}
 
       {compareTarget && (
         <BottleComparisonModal

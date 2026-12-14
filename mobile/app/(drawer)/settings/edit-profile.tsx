@@ -9,6 +9,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { serverOperation } from '../../../utils/server';
 import { appendPickedImage } from '../../../utils/image-upload';
 import { localizePronouns, localizeRole } from '../../../utils/profile-labels';
+import { invalidateQueries } from '../../../utils/query-cache';
 
 const fields = [
   ['username', 'Username', 30], ['bio', 'Bio', 160], ['role', 'Role', 50],
@@ -65,6 +66,8 @@ export default function EditProfileScreen() {
       for (const [key, value] of Object.entries(input)) body.append(key, Array.isArray(value) ? value.join(',') : value || '');
       if (avatar) await appendPickedImage(body, 'avatar', avatar);
       await serverOperation<{ username: string }>('/api/profile', { body });
+      invalidateQueries('my-profile:');
+      invalidateQueries('profile:');
       router.dismissAll();
       router.replace('/my-profile');
     } catch (error) { setError(errorText(error)); }

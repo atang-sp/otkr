@@ -1,53 +1,54 @@
 import { useLanguage } from '../../../../components/Language';
 import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, ScrollView } from 'react-native';
 import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { supabase } from '../../../../utils/supabase';
 import { getPostWithAuthor, editPost } from '@otkr/api';
+import { useQuery } from '../../../../hooks/useQuery';
+import { invalidateQueries, setQueryData } from '../../../../utils/query-cache';
 
 export default function EditPostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, errorText } = useLanguage();
   const router = useRouter();
-  const [caption, setCaption] = useState('');
-  const [tags, setTags] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [captionDraft, setCaptionDraft] = useState<string | null>(null);
+  const [tagsDraft, setTagsDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const alive = useRef(true);
-  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const post = await getPostWithAuthor(supabase, id);
-        if (!alive.current) return;
-        if (!post) { setError(t('Post not found.')); return; }
-        const thirtyMin = 30 * 60 * 1000;
-        if (new Date(post.created_at).getTime() < Date.now() - thirtyMin) {
-          setError(t('Post.editWindowExpired'));
-          return;
-        }
-        setCaption(post.caption ?? '');
-        setTags((post.tags ?? []).map((tag: string) => `#${tag}`).join(' '));
-      } catch { if (alive.current) setError(t('Loading failed. Please retry.')); }
-      finally { if (alive.current) setLoading(false); }
-    })();
-  }, [id]);
+  const postQuery = useQuery(
+    id ? `post-edit:${id}` : null,
+    async () => {
+      const post = await getPostWithAuthor(supabase, id);
+      const expired = Boolean(post && new Date(post.created_at).getTime() < Date.now() - 30 * 60 * 1000);
+      return { post, expired };
+    },
+  );
+  const post = postQuery.data?.post ?? null;
+  const expired = postQuery.data?.expired ?? false;
+  const caption = captionDraft ?? post?.caption ?? '';
+  const tags = tagsDraft ?? (post?.tags ?? []).map((tag: string) => `#${tag}`).join(' ');
 
   const handleSave = async () => {
-    if (saving) return;
+    if (saving || !post) return;
     setSaving(true);
     try {
-      const tagList = tags.split(/[\s,]+/).filter(Boolean).map(t => t.replace(/^#/, ''));
+      const tagList = tags.split(/[\s,]+/).filter(Boolean).map(tag => tag.replace(/^#/, ''));
       await editPost(supabase, id, caption || null, tagList);
-      if (alive.current) { Alert.alert(t('Post.editSaved')); router.back(); }
-    } catch (e) { if (alive.current) Alert.alert(t('Error'), errorText(e)); }
-    finally { if (alive.current) setSaving(false); }
+      setQueryData(`post-edit:${id}`, { post: { ...post, caption: caption || null, tags: tagList }, expired });
+      invalidateQueries(`post:${id}`);
+      invalidateQueries('profile:');
+      Alert.alert(t('Post.editSaved'));
+      router.back();
+    } catch (e) { Alert.alert(t('Error'), errorText(e)); }
+    finally { setSaving(false); }
   };
 
-  if (loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator size="large" /></View>;
-  if (error) return <View className="flex-1 bg-background justify-center items-center"><Text className="text-foreground">{error}</Text></View>;
+  if (postQuery.loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator size="large" /></View>;
+  const loadError = postQuery.error ? t('Loading failed. Please retry.')
+    : !post ? t('Post not found.')
+    : expired ? t('Post.editWindowExpired')
+    : '';
+  if (loadError) return <View className="flex-1 bg-background justify-center items-center"><Text className="text-foreground">{loadError}</Text></View>;
 
   return (
     <View className="flex-1 bg-background">
@@ -58,14 +59,14 @@ export default function EditPostScreen() {
           className="bg-card text-foreground rounded-lg p-3 min-h-[120px] mb-4"
           multiline
           value={caption}
-          onChangeText={setCaption}
+          onChangeText={setCaptionDraft}
           placeholderTextColor="#666"
         />
         <Text className="text-foreground font-bold mb-2">{t('Post.editTags')}</Text>
         <TextInput
           className="bg-card text-foreground rounded-lg p-3 mb-4"
           value={tags}
-          onChangeText={setTags}
+          onChangeText={setTagsDraft}
           placeholder={t('Tags: #sp, otk')}
           placeholderTextColor="#71717a"
         />
