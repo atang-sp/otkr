@@ -33,9 +33,70 @@ const EMPTY: QuerySnapshot<never> = Object.freeze({ value: undefined, error: nul
 
 const store = new Map<string, QueryEntry<unknown>>();
 const listeners = new Map<string, Set<() => void>>();
+const cacheChangeListeners = new Set<() => void>();
 
 function notify(key: string) {
   for (const listener of listeners.get(key) ?? []) listener();
+}
+
+function notifyCacheChange() {
+  for (const listener of cacheChangeListeners) listener();
+}
+
+/** Observe any cached value change (persistence hooks listen here). */
+export function subscribeQueryCacheChanges(listener: () => void) {
+  cacheChangeListeners.add(listener);
+  return () => { cacheChangeListeners.delete(listener); };
+}
+
+export interface PersistedQueryEntry {
+  value: unknown;
+  updatedAt: number;
+}
+
+/** Keys that are safe and useful to restore after a cold start. */
+export const PERSISTABLE_QUERY_PREFIXES = ['feed:', 'trending:tags', 'profile:', 'my-profile:'] as const;
+
+function isPersistableKey(key: string) {
+  if (key.includes(':comment-likes:')) return false;
+  return PERSISTABLE_QUERY_PREFIXES.some(prefix => prefix.endsWith(':') ? key.startsWith(prefix) : key === prefix);
+}
+
+export function collectPersistedEntries(): Record<string, PersistedQueryEntry> {
+  const entries: Record<string, PersistedQueryEntry> = {};
+  for (const [key, entry] of store) {
+    if (!isPersistableKey(key) || entry.snapshot.value === undefined) continue;
+    entries[key] = { value: entry.snapshot.value, updatedAt: entry.snapshot.updatedAt };
+  }
+  return entries;
+}
+
+/**
+ * Seed the in-memory cache from persisted entries. Restored entries are
+ * marked stale on purpose (`updatedAt: 0`): the UI paints immediately and the
+ * first mount revalidates, which also refreshes short-lived signed image URLs.
+ * In-memory values win when they already exist.
+ */
+export function hydrateQueryEntries(entries: Record<string, PersistedQueryEntry>) {
+  let restored = 0;
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!key || !isPersistableKey(key) || !entry || entry.value === undefined || typeof entry.updatedAt !== 'number') continue;
+    if (store.get(key)?.snapshot.value !== undefined) continue;
+    store.set(key, { snapshot: { value: entry.value, error: null, pending: false, updatedAt: 0 } });
+    restored += 1;
+  }
+  if (restored > 0) evictOverflow();
+  return restored;
+}
+
+export function invalidatePostCaches() {
+  invalidateQueries('feed:');
+  invalidateQueries('tag:');
+  invalidateQueries('profile:');
+  invalidateQueries('post:');
+  invalidateQueries('preference-bottles:');
+  invalidateQueries('discover-viewer:');
+  invalidateQueries('trending:tags');
 }
 
 function evictOverflow(protectedKey?: string) {
@@ -83,24 +144,31 @@ export function setQueryData<T>(key: string, value: T) {
   const entry = entryFor(key);
   entry.snapshot = { value, error: null, pending: Boolean(entry.promise), updatedAt: Date.now() };
   notify(key);
+  notifyCacheChange();
 }
 
 /** Keep cached values but let the next focus/pull refresh them. */
 export function invalidateQueries(prefix = '') {
+  let changed = false;
   for (const [key, entry] of store) {
     if (!key.startsWith(prefix)) continue;
     entry.snapshot = { ...entry.snapshot, updatedAt: 0 };
     notify(key);
+    changed = true;
   }
+  if (changed) notifyCacheChange();
 }
 
 /** Forget cached values entirely (sign-out, account switch). */
 export function clearQueries(prefix = '') {
+  let changed = false;
   for (const key of [...store.keys()]) {
     if (!key.startsWith(prefix)) continue;
     store.delete(key);
     notify(key);
+    changed = true;
   }
+  if (changed) notifyCacheChange();
 }
 
 export function subscribeQuery(key: string, listener: () => void) {
@@ -132,6 +200,7 @@ export function fetchQuery<T>(
         entry.promise = undefined;
         entry.snapshot = { value, error: null, pending: false, updatedAt: Date.now() };
         notify(key);
+        notifyCacheChange();
       }
       return value;
     },

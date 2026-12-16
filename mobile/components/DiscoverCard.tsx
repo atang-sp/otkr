@@ -11,9 +11,10 @@ import Animated, {
   runOnJS,
 } from 'react-native-reanimated';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
-import { formatDistanceLabel, type DiscoverProfile } from '@otkr/api';
+import type { DiscoverProfile } from '@otkr/api';
 import { bottleText } from '../utils/preference-bottles';
 import { localizePronouns, localizeRole } from '../utils/profile-labels';
+import { localizeDistanceLabel } from '../utils/discover';
 
 interface DiscoverCardProps {
   profile: DiscoverProfile;
@@ -171,15 +172,8 @@ export default function DiscoverCard({ profile, onDismiss, onSkip, onFollow, onM
           {/* Info tags */}
           <View className="flex-row flex-wrap justify-center gap-2 px-6 pb-3">
             {(() => {
-              const label = formatDistanceLabel(profile.distance_km);
-              if (!label) return null;
-              const display = label === 'sameCity'
-                ? t('同城')
-                : label === '< 1 km'
-                  ? t('Discover.distanceLt1')
-                  : label === '1-5 km'
-                    ? t('Discover.distance1to5')
-                    : t('Discover.distance5to20');
+              const display = localizeDistanceLabel(t, profile.distance_km);
+              if (!display) return null;
               return (
                 <View className="px-3 py-1.5 rounded-full bg-green-500/10 border border-green-500/20 flex-row items-center">
                   <LucideIcons.Navigation size={12} color="#22c55e" />

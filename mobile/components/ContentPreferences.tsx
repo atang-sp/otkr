@@ -5,6 +5,7 @@ import { contentDecision, getMutedTags, getUserSettings } from '@otkr/api';
 import { supabase } from '../utils/supabase';
 
 import { Context, empty, type State, useContentPreferences } from './ContentPreferencesContext';
+import { peekCachedContentPreferences, persistContentPreferences } from '../utils/content-preferences-cache';
 export { useContentPreferences };
 export function ContentPreferencesProvider({ userId, children }: { userId?: string; children: ReactNode }) {
   const [state, setState] = useState<State>(empty);
@@ -12,12 +13,25 @@ export function ContentPreferencesProvider({ userId, children }: { userId?: stri
   const refresh = useCallback(async () => {
     const request = ++generation.current;
     if (!userId) return false;
+    const cached = peekCachedContentPreferences(userId);
     try {
       const [prefs, settings] = await Promise.all([getMutedTags(supabase, userId), getUserSettings(supabase, userId)]);
-      if (request === generation.current) setState({ userId, prefs, settings, loaded: true, error: null });
+      if (request === generation.current) {
+        setState({ userId, prefs, settings, loaded: true, error: null });
+        void persistContentPreferences(userId, prefs, settings);
+      }
       return true;
     } catch {
-      if (request === generation.current) setState(previous => ({ ...(previous.userId === userId ? previous : { ...empty, userId }), error: 'Could not load content preferences. Retry to read safely.' }));
+      if (request === generation.current) {
+        setState(previous => {
+          const base = previous.userId === userId
+            ? previous
+            : cached
+              ? { userId, prefs: cached.prefs, settings: cached.settings, loaded: true, error: null }
+              : { ...empty, userId };
+          return { ...base, error: 'Could not load content preferences. Retry to read safely.' };
+        });
+      }
       return false;
     }
   }, [userId]);
@@ -36,7 +50,14 @@ export function ContentPreferencesProvider({ userId, children }: { userId?: stri
     const listener = AppState.addEventListener('change', status => { if (status === 'active') void refresh(); });
     return () => { listener.remove(); void supabase.removeChannel(channel); };
   }, [refresh, userId]);
-  const current = !userId ? { ...empty, loaded: true } : state.userId === userId ? state : empty;
+  const cachedForUser = userId ? peekCachedContentPreferences(userId) : null;
+  const current = !userId
+    ? { ...empty, loaded: true }
+    : state.userId === userId
+      ? state
+      : cachedForUser
+        ? { userId, prefs: cachedForUser.prefs, settings: cachedForUser.settings, loaded: true, error: null }
+        : empty;
   return <Context.Provider value={{ ...current, refresh }}>
     {children}
   </Context.Provider>;

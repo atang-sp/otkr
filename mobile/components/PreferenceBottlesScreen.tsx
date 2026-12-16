@@ -271,6 +271,8 @@ export default function PreferenceBottlesScreen() {
             setQueryData(queryKey, { ...query.data, sharedPosts: next });
           }
           invalidateQueries('profile:');
+          invalidateQueries('feed:');
+          invalidateQueries('post:');
           Alert.alert(t("已分享"), t("喜好瓶子已分享到主页动态。"));
         }}
       />

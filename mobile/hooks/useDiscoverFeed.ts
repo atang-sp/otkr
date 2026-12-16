@@ -18,7 +18,7 @@ import {
 } from '@otkr/api';
 import type { DiscoverProfile, LocationVisibility } from '@otkr/api';
 import { supabase } from '../utils/supabase';
-import { isQueryStale, peekQuery, setQueryData } from '../utils/query-cache';
+import { invalidateQueries, isQueryStale, peekQuery, setQueryData } from '../utils/query-cache';
 import { useLocation, type Coords, type LocationStatus } from './useLocation';
 
 const FORUM_BASE_URL = 'https://atang-sp.run.place';
@@ -82,6 +82,7 @@ export function useDiscoverFeed(t: (key: string, values?: Record<string, string 
   const filtersLoaded = useRef(false);
   const locationCache = useRef<{ userId: string; status: LocationStatus; coords: Coords | null; at: number } | null>(null);
   const lastActivePing = useRef(0);
+  const pendingFollows = useRef(new Set<string>());
 
   const [locationInfo, setLocationInfo] = useState<ViewerLocationState | null>(null);
 
@@ -195,10 +196,12 @@ export function useDiscoverFeed(t: (key: string, values?: Record<string, string 
         setHasViewerBottles(cached.hasBottles);
         return;
       }
-      const profile = await getProfile(supabase, user.id);
+      const [profile, bottles] = await Promise.all([
+        getProfile(supabase, user.id),
+        getUserBottlesWithTemplates(supabase, user.id),
+      ]);
       const region = profile.location_region;
       const count = region ? await getRegionUserCount(supabase, region) : null;
-      const bottles = await getUserBottlesWithTemplates(supabase, user.id);
       const info: ViewerInfo = { region, regionCount: count, hasBottles: bottles.length > 0 };
       setQueryData(cacheKey, info);
       setViewerRegion(info.region);
@@ -343,21 +346,31 @@ export function useDiscoverFeed(t: (key: string, values?: Record<string, string 
   }, [errorText, t, userId]);
 
   const handleFollow = useCallback(async (profileId: string) => {
-    if (!userId) return;
+    if (!userId || pendingFollows.current.has(profileId)) return;
     const target = profilesRef.current.find(p => p.id === profileId);
     if (!target || target.is_showcase) return;
-    try {
-      const res = await apiToggleFollow(supabase, profileId);
+    pendingFollows.current.add(profileId);
+    const wasFollowed = followedIds.has(profileId);
+    const applyFollow = (following: boolean) => {
       setFollowedIds(prev => {
         const next = new Set(prev);
-        if (res.following) next.add(profileId);
+        if (following) next.add(profileId);
         else next.delete(profileId);
         return next;
       });
+    };
+    applyFollow(!wasFollowed);
+    try {
+      const res = await apiToggleFollow(supabase, profileId);
+      applyFollow(res.following);
+      invalidateQueries('feed:');
     } catch (err) {
+      applyFollow(wasFollowed);
       Alert.alert(t('Error'), errorText(err));
+    } finally {
+      pendingFollows.current.delete(profileId);
     }
-  }, [errorText, t, userId]);
+  }, [errorText, followedIds, t, userId]);
 
   const applyFilters = useCallback((next: DiscoverFilters) => {
     setFilters(next);

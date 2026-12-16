@@ -11,7 +11,8 @@ import { useAccountNavigation } from '../../../components/AccountNavigation';
 
 export default function TagPage() {
   const { name } = useLocalSearchParams<{ name: string }>();
-  const tag = decodeURIComponent(name || '');
+  let tag = name || '';
+  try { tag = decodeURIComponent(tag); } catch { /* Keep the raw param if it was not URI encoded. */ }
   const { t } = useLanguage();
   const { session } = useAccountNavigation();
   const userId = session?.user.id ?? null;
@@ -48,10 +49,26 @@ export default function TagPage() {
         )}
         ListEmptyComponent={
           <View className="py-10 items-center">
-            <Text className="text-muted-foreground">{feed.error ? t('Loading failed. Please retry.') : t('Tag.empty')}</Text>
+            {feed.error ? (
+              <TouchableOpacity accessibilityRole="button" onPress={() => void feed.refresh()} className="p-3">
+                <Text className="text-rose-400">{t('Loading failed. Please retry.')} {t('Retry')}</Text>
+              </TouchableOpacity>
+            ) : (
+              <Text className="text-muted-foreground">{t('Tag.empty')}</Text>
+            )}
           </View>
         }
-        ListFooterComponent={feed.hasMore ? <TouchableOpacity disabled={feed.loadingMore} onPress={() => void feed.loadMore()} className="p-4 items-center"><Text className="text-rose-400">{feed.loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text></TouchableOpacity> : null}
+        ListFooterComponent={
+          feed.moreError ? (
+            <TouchableOpacity accessibilityRole="button" onPress={() => void feed.refresh()} className="p-4 items-center">
+              <Text className="text-rose-400">{t('Loading failed. Please retry.')} {t('Retry')}</Text>
+            </TouchableOpacity>
+          ) : feed.hasMore ? (
+            <TouchableOpacity disabled={feed.loadingMore} onPress={() => void feed.loadMore()} className="p-4 items-center">
+              <Text className="text-rose-400">{feed.loadingMore ? t('Loading...') : t('Feed.loadMore')}</Text>
+            </TouchableOpacity>
+          ) : null
+        }
       />
     </View>
   );

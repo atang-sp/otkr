@@ -10,6 +10,7 @@ const { DiscoverGrid } = await import('../mobile/components/discover/DiscoverGri
 const { default: DiscoverCard } = await import('../mobile/components/DiscoverCard.tsx');
 const { DiscoverActiveFilters } = await import('../mobile/components/discover/DiscoverToolbar.tsx');
 const { DiscoverFilterSheet } = await import('../mobile/components/discover/DiscoverFilterSheet.tsx');
+const { default: ActionSheet } = await import('../mobile/components/ActionSheet.tsx');
 const { Context: ContentPreferencesContext, empty } = await import('../mobile/components/ContentPreferencesContext.ts');
 const { translate } = await import('@otkr/i18n');
 
@@ -213,7 +214,7 @@ test('DiscoverGrid renders profile cards with compatibility, distance and follow
   expect(texts).toContain('@bob');
   expect(texts).toContain('@carol');
   expect(texts).toContain('88%');
-  expect(texts).toContain('1-5 km · 北京');
+  expect(texts).toContain(translate('zh', 'Discover.distance1to5') + ' · 北京');
   expect(texts).toContain(translate('zh', '关注'));
   expect(texts).toContain(translate('zh', 'Profile.following'));
 });
@@ -321,4 +322,27 @@ test('DiscoverCard renders profile details and all card actions', () => {
   expect(labels).toContain(translate('zh', '查看主页'));
   expect(labels).toContain(translate('zh', '提问'));
   expect(labels).toContain(translate('zh', '关注'));
+});
+
+test('ActionSheet keeps every option and a cancel action beyond Android Alert limits', () => {
+  renderTree(React.createElement(ActionSheet, {
+    visible: true,
+    title: 'More Options',
+    message: 'What would you like to do?',
+    options: [
+      { text: 'Post.edit', onPress: () => {} },
+      { text: 'Delete Post', onPress: () => {}, destructive: true },
+      { text: 'Report Post', onPress: () => {}, destructive: true },
+    ],
+    onClose: () => {},
+  }));
+  expect(nodesOfType('Modal')).toHaveLength(1);
+  const texts = leafTexts();
+  expect(texts).toContain('More Options');
+  expect(texts).toContain('What would you like to do?');
+  expect(texts).toContain('Post.edit');
+  expect(texts).toContain('Delete Post');
+  expect(texts).toContain('Report Post');
+  expect(texts).toContain(translate('zh', 'Cancel'));
+  expect(nodesOfType('TouchableOpacity').filter(node => typeof node.props.onPress === 'function').length).toBeGreaterThanOrEqual(4);
 });

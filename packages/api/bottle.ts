@@ -1,5 +1,5 @@
 import type { Client } from './profile';
-import { getViewerPremium } from './profile';
+import { getViewerPremium, requireViewerId } from './profile';
 import { BusinessError, normalizeVisibility, validateTags, type Visibility } from './rules';
 import { bottleSections, preserveHistoricalAnswers } from './preference-bottles';
 import { normalizeBottleInput, validateTemplate, validateTemplateMetadata } from './bottle-validation';
@@ -50,17 +50,16 @@ export async function saveUserBottle(client: Client, userId: string, templateId:
   return data;
 }
 export async function saveBottleTemplate(client: Client, body: unknown, id?: string) {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const userId = await requireViewerId(client);
   const existing = id ? await getBottleTemplate(client, id) : null;
-  if (existing && existing.creator_id !== user.id) throw new BusinessError('forbidden', 'You can only manage your own templates.');
+  if (existing && existing.creator_id !== userId) throw new BusinessError('forbidden', 'You can only manage your own templates.');
   const proposed = body && typeof body === 'object' ? (body as Record<string, unknown>).schema : undefined;
   const unchanged = existing && (proposed === undefined || JSON.stringify(proposed) === JSON.stringify(existing.schema)
     || (existing.usage_count > 0 && JSON.stringify(bottleSections(proposed)) === JSON.stringify(bottleSections(existing.schema))));
   const input = unchanged ? { ...validateTemplateMetadata(body), schema: existing.schema } : validateTemplate(body);
   const schema = input.schema;
-  const query = id ? client.from('bottle_templates').update({ ...input, schema }).eq('id', id).eq('creator_id', user.id)
-    : client.from('bottle_templates').insert({ ...input, creator_id: user.id });
+  const query = id ? client.from('bottle_templates').update({ ...input, schema }).eq('id', id).eq('creator_id', userId)
+    : client.from('bottle_templates').insert({ ...input, creator_id: userId });
   const { data, error } = await query.select('*').single();
   if (error || !data) throw new BusinessError('conflict', 'Template was not saved. Used schemas cannot be changed.');
   return data;
@@ -198,9 +197,8 @@ export async function pinUserBottle(client: Client, bottleId: string | null): Pr
 }
 
 export async function archiveBottleTemplate(client: Client, id: string) {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
-  const { data, error } = await client.from('bottle_templates').update({ archived_at: new Date().toISOString() }).eq('id', id).eq('creator_id', user.id).select('id').single();
+  const userId = await requireViewerId(client);
+  const { data, error } = await client.from('bottle_templates').update({ archived_at: new Date().toISOString() }).eq('id', id).eq('creator_id', userId).select('id').single();
   if (error || !data) throw new BusinessError('forbidden', 'Template was not deleted. You can only manage your own templates.');
   return data;
 }

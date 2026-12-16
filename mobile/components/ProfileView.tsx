@@ -24,7 +24,7 @@ import { useRouter, useFocusEffect } from 'expo-router';
 import { useAccountNavigation } from './AccountNavigation';
 import { useQuery } from '../hooks/useQuery';
 import { useInfiniteQuery } from '../hooks/useInfiniteQuery';
-import { invalidateQueries } from '../utils/query-cache';
+import { invalidateQueries, peekQuery, setQueryData } from '../utils/query-cache';
 
 type ProfileProps = { username: string; currentUserId: string | null };
 export default function ProfileView(props: ProfileProps) {
@@ -43,7 +43,8 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
   const router = useRouter();
 
   const profileKey = username ? `profile:${username}:${currentUserId ?? ''}` : null;
-  const header = useQuery(profileKey ? `${profileKey}:header` : null, async () => {
+  const headerKey = profileKey ? `${profileKey}:header` : null;
+  const header = useQuery(headerKey, async () => {
     const next = await getProfileByUsername(supabase, username);
     const [followStatus, followCounts] = await Promise.all([
       currentUserId && next.id !== currentUserId ? getFollowStatus(supabase, currentUserId, next.id) : Promise.resolve(false),
@@ -51,6 +52,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
     ]);
     return { profile: next, isFollowing: followStatus, counts: followCounts };
   }, { staleTime: 60_000 });
+  type ProfileHeaderData = { profile: Awaited<ReturnType<typeof getProfileByUsername>>; isFollowing: boolean; counts: { followers: number; following: number } };
   const profileId = header.data?.profile.id;
 
   const loadTabPage = useCallback(async (cursor: TimelineCursor | null) => {
@@ -105,12 +107,30 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
   }, [header, posts, profileKey]);
 
   const handleFollowToggle = () => perform(async current => {
-    if (!currentUserId || !profileId) return;
-    await apiToggleFollow(supabase, profileId);
-    if (!current()) return;
-    if (profileKey) invalidateQueries(profileKey);
-    await header.refresh();
-    await posts.refresh();
+    if (!currentUserId || !profileId || !headerKey || !profileKey) return;
+    const snapshot = peekQuery<ProfileHeaderData>(headerKey);
+    const applyFollow = (following: boolean) => {
+      if (!snapshot) return;
+      setQueryData(headerKey, {
+        ...snapshot,
+        isFollowing: following,
+        counts: {
+          ...snapshot.counts,
+          followers: Math.max(0, snapshot.counts.followers + (following ? 1 : 0) - (snapshot.isFollowing ? 1 : 0)),
+        },
+      });
+    };
+    if (snapshot) applyFollow(!snapshot.isFollowing);
+    try {
+      const result = await apiToggleFollow(supabase, profileId);
+      if (!current()) return;
+      applyFollow(result.following);
+      invalidateQueries(profileKey);
+      invalidateQueries('feed:');
+    } catch (error) {
+      if (snapshot) setQueryData(headerKey, snapshot);
+      throw error;
+    }
   });
   const handleBlockToggle = () => {
     if (!currentUserId || !profileId || operation.current !== null) return;
@@ -119,6 +139,9 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
         await blockUser(supabase, currentUserId, profileId);
         if (current()) {
           if (profileKey) invalidateQueries(profileKey);
+          invalidateQueries('feed:');
+          invalidateQueries('tag:');
+          invalidateQueries('post:');
           router.dismissTo('/(drawer)/(tabs)');
         }
       });

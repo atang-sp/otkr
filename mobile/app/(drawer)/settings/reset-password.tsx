@@ -4,6 +4,7 @@ import { View, Text, TextInput, TouchableOpacity, KeyboardAvoidingView, Platform
 import { validatePasswordChange } from '@otkr/api';
 import { useState } from 'react';
 import { supabase } from '../../../utils/supabase';
+import { signOutAccount } from '../../../utils/auth';
 import { useRouter } from 'expo-router';
 
 export default function ResetPasswordScreen() {
@@ -22,7 +23,7 @@ export default function ResetPasswordScreen() {
     try {
       const {error}=await supabase.auth.updateUser({password});
       if (error) throw error;
-      const result=await supabase.auth.signOut();
+      const result=await signOutAccount();
       if (result.error) { Alert.alert(t('Error'),t('Mobile.passwordSignOutError')); return; }
       setPassword(''); setConfirmation('');
       router.dismissAll(); router.replace('/login');

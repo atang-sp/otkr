@@ -6,6 +6,7 @@ import { languages } from "@otkr/i18n";
 import { useLanguage } from "../../../components/Language";
 import { useAccountNavigation } from '../../../components/AccountNavigation';
 import { supabase } from '../../../utils/supabase';
+import { signOutAccount } from '../../../utils/auth';
 import {
   ASK_PERMISSIONS,
   getProfileAskSettings,
@@ -45,6 +46,8 @@ export default function SettingsScreen() {
   const [locVisibility, setLocVisibility] = useState<LocationVisibility>('precise');
   const [locVisReady, setLocVisReady] = useState(false);
   const [savingLocVis, setSavingLocVis] = useState(false);
+  const [settingsLoadFailed, setSettingsLoadFailed] = useState(false);
+  const [loadAttempt, setLoadAttempt] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -54,15 +57,16 @@ export default function SettingsScreen() {
       getLocationVisibility(supabase, userId),
     ]).then(([askSettings, vis]) => {
       if (!active) return;
+      setSettingsLoadFailed(false);
       setAnonymousAllowed(askSettings.allowAnonymousAsks);
       setAskPermission(askSettings.askPermission);
       setAskPromptDraft(askSettings.askPrompt ?? '');
       setAskSettingsReady(true);
       setLocVisibility(vis);
       setLocVisReady(true);
-    }).catch(() => Alert.alert(t('Error'), t('Loading failed. Please retry.')));
+    }).catch(() => { if (active) setSettingsLoadFailed(true); });
     return () => { active = false; };
-  }, [t, userId]);
+  }, [loadAttempt, userId]);
 
   const changeAskSettings = async (patch: { allowAnonymousAsks?: boolean; askPermission?: AskPermission; askPrompt?: string | null }, notifyPromptSaved = false) => {
     if (savingAskSettings) return;
@@ -91,7 +95,7 @@ export default function SettingsScreen() {
     finally { setSavingLocVis(false); }
   };
   const handleSignOut = async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await signOutAccount();
     if (error) {
       Alert.alert(t("Error"), errorText(error));
     } else {
@@ -103,6 +107,15 @@ export default function SettingsScreen() {
 
   return (
     <View className="flex-1 bg-background">
+      {settingsLoadFailed && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => { setAskSettingsReady(false); setLocVisReady(false); setLoadAttempt(value => value + 1); }}
+          className="p-3 bg-card border-b border-border"
+        >
+          <Text className="text-rose-400 text-sm">{t('Loading failed. Please retry.')} {t('Retry')}</Text>
+        </TouchableOpacity>
+      )}
 
       <ScrollView className="flex-1">
         <Text className="text-foreground p-4 font-bold">{t("Settings.language")}</Text>

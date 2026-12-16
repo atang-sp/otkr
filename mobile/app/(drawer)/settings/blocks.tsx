@@ -25,6 +25,9 @@ export default function BlocksScreen() {
       const current = peekQuery<OwnBlock[]>(blocksKey);
       if (current) setQueryData(blocksKey, current.filter(item => item.blocked_id !== blockedId));
       invalidateQueries(blocksKey);
+      invalidateQueries('feed:');
+      invalidateQueries('tag:');
+      invalidateQueries('profile:');
     } catch (cause) { setError(errorText(cause)); }
     finally { setPendingId(null); }
   };

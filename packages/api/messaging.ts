@@ -1,16 +1,15 @@
 import { timelineCursorFilter } from './pagination';
 import type { Database } from '@otkr/types';
-import type { Client } from './profile';
+import { requireViewerId, type Client } from './profile';
 import { BusinessError } from './rules';
 
 export type Message = Database['public']['Tables']['messages']['Row'];
 export type MessageCursor = Pick<Message, 'id' | 'created_at'>;
 
 export async function getOrCreateConversation(client: Client, otherUserId: string) {
-  const { data: { user }, error: authError } = await client.auth.getUser();
-  if (authError || !user) throw new BusinessError('unauthorized', 'Please sign in again.');
-  if (!otherUserId || user.id === otherUserId) throw new BusinessError('validation', 'Select another user.');
-  const [participant1, participant2] = [user.id, otherUserId].sort();
+  const viewerId = await requireViewerId(client);
+  if (!otherUserId || viewerId === otherUserId) throw new BusinessError('validation', 'Select another user.');
+  const [participant1, participant2] = [viewerId, otherUserId].sort();
   const find = () => client.from('conversations').select('id').eq('participant1_id', participant1).eq('participant2_id', participant2).maybeSingle();
   const existing = await find();
   if (existing.error) throw new BusinessError('database', 'Could not load the conversation.');

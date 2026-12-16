@@ -65,6 +65,9 @@ export default function LinkForumScreen() {
             await updateProfile(supabase, userId, prefill);
             invalidateQueries('my-profile:');
             invalidateQueries('profile:');
+            invalidateQueries('feed:');
+            invalidateQueries('tag:');
+            invalidateQueries('post:');
             invalidateQueries('discover-viewer:');
             await refreshProfile();
           } catch {

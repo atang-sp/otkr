@@ -1,8 +1,9 @@
 import { useLanguage } from '../Language';
 import { View, Text, TouchableOpacity, ActivityIndicator, FlatList } from 'react-native';
 import { Image } from 'expo-image';
-import { formatDistanceLabel, type DiscoverProfile } from '@otkr/api';
+import type { DiscoverProfile } from '@otkr/api';
 import { localizeRole } from '../../utils/profile-labels';
+import { localizeDistanceLabel } from '../../utils/discover';
 
 interface DiscoverGridProps {
   profiles: DiscoverProfile[];
@@ -42,8 +43,7 @@ export function DiscoverGrid({
       }}
       onEndReachedThreshold={0.4}
       renderItem={({ item }) => {
-        const distText = formatDistanceLabel(item.distance_km);
-        const displayDist = distText === 'sameCity' ? t('Discover.sameCity') : distText;
+        const displayDist = localizeDistanceLabel(t, item.distance_km);
         const isFollowed = followedIds.has(item.id);
         return (
           <TouchableOpacity

@@ -1,4 +1,4 @@
-import type { Client } from './profile';
+import { requireViewerId, type Client } from './profile';
 import { BusinessError } from './rules';
 import type { Database } from '@otkr/types';
 
@@ -98,14 +98,13 @@ export async function submitReport(
   reason: string,
   details?: string,
 ) {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const userId = await requireViewerId(client);
   if (!reason.trim()) throw new BusinessError('validation', 'Reason is required.');
 
   const { data: existing } = await client
     .from('reports')
     .select('id')
-    .eq('reporter_id', user.id)
+    .eq('reporter_id', userId)
     .eq('target_type', targetType)
     .eq('target_id', targetId)
     .eq('status', 'pending')
@@ -113,7 +112,7 @@ export async function submitReport(
   if (existing) throw new BusinessError('validation', 'You have already reported this.');
 
   const { error } = await client.from('reports').insert({
-    reporter_id: user.id,
+    reporter_id: userId,
     target_type: targetType,
     target_id: targetId,
     reason: reason.trim(),

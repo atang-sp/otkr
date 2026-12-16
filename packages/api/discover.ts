@@ -154,6 +154,33 @@ export async function discoverProfiles(
   const candidates: NearbyRow[] = (nearbyData as unknown as NearbyRow[]) || [];
   const realHasMore = candidates.length >= limit;
   const nextOffset = offset + candidates.length;
+  const minCompatibility = filters?.minCompatibility != null && filters.minCompatibility > 0
+    ? Math.min(100, Math.round(filters.minCompatibility))
+    : null;
+
+  // Launch the showcase fallback RPC alongside bottle lookups: without a
+  // compatibility filter every nearby candidate stays visible, so the number
+  // of open showcase slots is already known.
+  let showcaseSlots = 0;
+  let showcaseRequest: PromiseLike<{ data: unknown; error: unknown }> | null = null;
+  if (minCompatibility === null) {
+    showcaseSlots = Math.max(0, limit - candidates.length);
+    if (showcaseSlots > 0) {
+      const queryLimit = showcaseSlots < 50 ? showcaseSlots + 1 : 50;
+      showcaseRequest = client.rpc('discover_nearby_showcase', {
+        p_lat: filters?.latitude ?? null,
+        p_lng: filters?.longitude ?? null,
+        p_radius_m: radiusM,
+        p_region: filters?.region ?? null,
+        p_role: filters?.role ?? null,
+        p_limit: queryLimit,
+        p_offset: showcaseOffset,
+        p_include_city_only: includeCityOnly,
+        ...(excludeShowcaseIds ? { p_exclude_ids: excludeShowcaseIds } : {}),
+        ...(kinkFilter ? { p_kink: kinkFilter } : {}),
+      }) as unknown as PromiseLike<{ data: unknown; error: unknown }>;
+    }
+  }
 
   // 2. Compute bottle compatibility for each candidate
   const candidateIds = candidates.map(p => p.id);
@@ -235,31 +262,15 @@ export async function discoverProfiles(
     };
   });
 
-  const minCompatibility = filters?.minCompatibility != null && filters.minCompatibility > 0
-    ? Math.min(100, Math.round(filters.minCompatibility))
-    : null;
   const visibleProfiles = minCompatibility !== null
     ? profiles.filter(p => (p.compatibility?.percentage ?? -1) >= minCompatibility)
     : profiles;
 
-  // 4. Load unclaimed showcase profiles to fill sparse results
-  const showcaseSlots = minCompatibility !== null ? 0 : Math.max(0, limit - visibleProfiles.length);
+  // 4. Merge unclaimed showcase profiles started above to fill sparse results
   let showcaseHasMore = false;
   let nextShowcaseOffset = showcaseOffset;
-  if (showcaseSlots > 0) {
-    const queryLimit = showcaseSlots < 50 ? showcaseSlots + 1 : 50;
-    const { data: scData, error: scError } = await client.rpc('discover_nearby_showcase', {
-      p_lat: filters?.latitude ?? null,
-      p_lng: filters?.longitude ?? null,
-      p_radius_m: radiusM,
-      p_region: filters?.region ?? null,
-      p_role: filters?.role ?? null,
-      p_limit: queryLimit,
-      p_offset: showcaseOffset,
-      p_include_city_only: includeCityOnly,
-      ...(excludeShowcaseIds ? { p_exclude_ids: excludeShowcaseIds } : {}),
-      ...(kinkFilter ? { p_kink: kinkFilter } : {}),
-    });
+  if (showcaseRequest && showcaseSlots > 0) {
+    const { data: scData, error: scError } = await showcaseRequest;
 
     if (!scError) {
       const allShowcase = (scData as unknown as NearbyShowcaseRow[]) || [];

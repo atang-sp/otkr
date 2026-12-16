@@ -81,6 +81,8 @@ export default function FillBottleScreen() {
       invalidateQueries('bottle-template-respondents:');
       invalidateQueries('preference-bottles:');
       invalidateQueries('profile:');
+      invalidateQueries('feed:');
+      invalidateQueries('post:');
       invalidateQueries('discover-viewer:');
       setSavedBottleId(savedBottle.id);
       const shareMap = await getBottleShareStatus(supabase, [savedBottle.id]);
@@ -161,6 +163,9 @@ export default function FillBottleScreen() {
       onShared={(postId) => {
         setShareModalVisible(false);
         setSharedPostId(postId);
+        invalidateQueries('feed:');
+        invalidateQueries('profile:');
+        invalidateQueries('post:');
         Alert.alert(t("已分享"), t("喜好瓶子已分享到主页动态。"));
         router.back();
       }}

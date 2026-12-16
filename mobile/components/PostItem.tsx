@@ -15,6 +15,8 @@ import { useAccountNavigation } from './AccountNavigation';
 import { RequestOutcomeUnknownError, getPostMediaItems, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport } from '@otkr/api';
 import type { PostWithAuthor, TrailPost } from '@otkr/types';
 import PreferenceBottleGrid from './PreferenceBottleGrid';
+import ActionSheet, { type ActionSheetOption } from './ActionSheet';
+import { invalidatePostCaches } from '../utils/query-cache';
 import { bottleAnswers, bottleCompatibility, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../utils/preference-bottles';
 
 interface PostItemProps {
@@ -41,8 +43,15 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const [revealed, setRevealed] = useState<string | null>(null);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<'unknown' | 'failed' | null>(null);
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [menuEditWindow, setMenuEditWindow] = useState(false);
+  const [reportVisible, setReportVisible] = useState(false);
   const { loaded, decision, token } = useContentDecision(item);
-  const pending = useRef(false);
+  const likePending = useRef(false);
+  const repostPending = useRef(false);
+  const bookmarkPending = useRef(false);
+  const reportPending = useRef(false);
+  const deletePendingRef = useRef(false);
 
   const hiddenByWarning = decision === 'blur' && revealed !== token && !warningRevealed;
 
@@ -52,41 +61,103 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   const date = formatRelativeTime(item.created_at, t, locale);
   const isEdited = !!item.edited_at;
 
-  const toggleInteraction = async (table: 'likes' | 'reposts') => {
-    if (!currentUserId || pending.current) return;
-    pending.current = true;
+  const handleLike = async () => {
+    if (!currentUserId || likePending.current) return;
+    likePending.current = true;
+    const wasLiked = liked;
+    const previousCount = likeCount;
+    const nextLiked = !wasLiked;
+    setLiked(nextLiked);
+    setLikeCount(Math.max(0, previousCount + (nextLiked ? 1 : -1)));
     try {
-      if (table === 'likes') {
-        const { liked: nowLiked } = await apiToggleLike(supabase, item.id);
-        setLiked(nowLiked); setLikeCount((value: number) => Math.max(0, value + (nowLiked ? 1 : -1)));
-      } else {
-        const { reposted: nowReposted } = await apiToggleRepost(supabase, item.id);
-        setReposted(nowReposted); setRepostCount((value: number) => Math.max(0, value + (nowReposted ? 1 : -1)));
+      const { liked: nowLiked } = await apiToggleLike(supabase, item.id);
+      if (nowLiked !== nextLiked) {
+        setLiked(nowLiked);
+        setLikeCount(Math.max(0, previousCount + (nowLiked ? 1 : 0) - (wasLiked ? 1 : 0)));
       }
-    } catch (error) { Alert.alert(t("Error"), errorText(error)); }
-    finally { pending.current = false; }
+    } catch (error) {
+      setLiked(wasLiked);
+      setLikeCount(previousCount);
+      Alert.alert(t("Error"), errorText(error));
+    } finally { likePending.current = false; }
   };
-  const handleLike = () => toggleInteraction('likes');
-  const handleQuickRepost = () => toggleInteraction('reposts');
+  const handleQuickRepost = async () => {
+    if (!currentUserId || repostPending.current) return;
+    repostPending.current = true;
+    const wasReposted = reposted;
+    const previousCount = repostCount;
+    const nextReposted = !wasReposted;
+    setReposted(nextReposted);
+    setRepostCount(Math.max(0, previousCount + (nextReposted ? 1 : -1)));
+    try {
+      const { reposted: nowReposted } = await apiToggleRepost(supabase, item.id);
+      if (nowReposted !== nextReposted) {
+        setReposted(nowReposted);
+        setRepostCount(Math.max(0, previousCount + (nowReposted ? 1 : 0) - (wasReposted ? 1 : 0)));
+      }
+      invalidatePostCaches();
+    } catch (error) {
+      setReposted(wasReposted);
+      setRepostCount(previousCount);
+      Alert.alert(t("Error"), errorText(error));
+    } finally { repostPending.current = false; }
+  };
   const handleBookmark = async () => {
-    if (!currentUserId || pending.current) return;
-    pending.current = true;
+    if (!currentUserId || bookmarkPending.current) return;
+    bookmarkPending.current = true;
+    const wasBookmarked = bookmarked;
+    const nextBookmarked = !wasBookmarked;
+    setBookmarked(nextBookmarked);
     try {
       const { bookmarked: now } = await apiToggleBookmark(supabase, item.id);
       setBookmarked(now);
-    } catch (error) { Alert.alert(t("Error"), errorText(error)); }
-    finally { pending.current = false; }
+    } catch (error) {
+      setBookmarked(wasBookmarked);
+      Alert.alert(t("Error"), errorText(error));
+    } finally { bookmarkPending.current = false; }
   };
   const handleDelete = async () => {
-    if (pending.current || deletePending) return;
-    pending.current = true; setDeletePending(true); setDeleteError(null);
+    if (deletePendingRef.current || deletePending) return;
+    deletePendingRef.current = true; setDeletePending(true); setDeleteError(null);
     try {
       await serverOperation(`/api/posts/${item.id}`, { method: 'DELETE', trackOutcome: true });
+      invalidatePostCaches();
       if (isDetail) router.dismissTo('/(drawer)/(tabs)');
       else onDeleted?.();
     } catch (error) { setDeleteError(error instanceof RequestOutcomeUnknownError ? 'unknown' : 'failed'); }
-    finally { pending.current = false; setDeletePending(false); }
+    finally { deletePendingRef.current = false; setDeletePending(false); }
   };
+  const submitPostReport = async (reason: string) => {
+    if (reportPending.current) return;
+    reportPending.current = true;
+    try {
+      await submitReport(supabase, 'post', item.id, reason);
+      Alert.alert(t("Reported"), t("The post has been reported."));
+    } catch (error) {
+      Alert.alert(t("Error"), errorText(error));
+    } finally { reportPending.current = false; }
+  };
+  const menuOptions: ActionSheetOption[] = [
+    ...(currentUserId === item.author_id
+      ? [
+          ...(menuEditWindow ? [{ text: t("Post.edit"), onPress: () => router.push(`/post/${item.id}/edit`) }] : []),
+          {
+            text: t("Delete Post"),
+            destructive: true,
+            onPress: () => Alert.alert(t("Delete Post"), t("Delete this post? This cannot be undone."), [
+              { text: t("Cancel"), style: 'cancel' },
+              { text: t("Delete"), style: 'destructive', onPress: () => { void handleDelete(); } },
+            ]),
+          },
+        ]
+      : []),
+    { text: t("Report Post"), destructive: true, onPress: () => setReportVisible(true) },
+  ];
+  const reportOptions: ActionSheetOption[] = [
+    { text: t("Post.reportSpam"), onPress: () => { void submitPostReport('Spam'); } },
+    { text: t("Post.reportInappropriate"), onPress: () => { void submitPostReport('Inappropriate Content'); } },
+    { text: t("Post.reportHarassment"), onPress: () => { void submitPostReport('Harassment'); } },
+  ];
 
   const showRepostOptions = () => {
     Alert.alert(
@@ -212,24 +283,8 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
           className="w-12 h-12 items-center justify-center"
           accessibilityRole="button" accessibilityLabel={t("更多动态操作")}
           onPress={() => {
-            Alert.alert(t("More Options"), t("What would you like to do?"), [
-              ...(currentUserId === item.author_id ? [
-                ...(new Date(item.created_at).getTime() > Date.now() - 30 * 60 * 1000 ? [{ text: t("Post.edit"), onPress: () => router.push(`/post/${item.id}/edit`) }] : []),
-                { text: t("Delete Post"), style: 'destructive' as const, onPress: () => Alert.alert(t("Delete Post"), t("Delete this post? This cannot be undone."), [
-                  { text: t("Cancel"), style: 'cancel' },
-                  { text: t("Delete"), style: 'destructive', onPress: () => { void handleDelete(); } },
-                ]) }
-              ] : []),
-              { text: t("Report Post"), style: "destructive", onPress: () => {
-                Alert.alert(t("Report Post"), t("Post.reportReason"), [
-                  { text: t("Post.reportSpam"), onPress: () => void submitReport(supabase, 'post', item.id, 'Spam').then(() => Alert.alert(t("Reported"), t("The post has been reported."))).catch(e => Alert.alert(t("Error"), String(e))) },
-                  { text: t("Post.reportInappropriate"), onPress: () => void submitReport(supabase, 'post', item.id, 'Inappropriate Content').then(() => Alert.alert(t("Reported"), t("The post has been reported."))).catch(e => Alert.alert(t("Error"), String(e))) },
-                  { text: t("Post.reportHarassment"), onPress: () => void submitReport(supabase, 'post', item.id, 'Harassment').then(() => Alert.alert(t("Reported"), t("The post has been reported."))).catch(e => Alert.alert(t("Error"), String(e))) },
-                  { text: t("Cancel"), style: "cancel" },
-                ]);
-              }},
-              { text: t("Cancel"), style: "cancel" }
-            ]);
+            setMenuEditWindow(new Date(item.created_at).getTime() > Date.now() - 30 * 60 * 1000);
+            setMenuVisible(true);
           }}
         >
           <LucideIcons.MoreHorizontal size={20} color="#9ca3af" />
@@ -385,6 +440,20 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       </View>
       </View>
       </View>
+      <ActionSheet
+        visible={menuVisible}
+        title={t("More Options")}
+        message={t("What would you like to do?")}
+        options={menuOptions}
+        onClose={() => setMenuVisible(false)}
+      />
+      <ActionSheet
+        visible={reportVisible}
+        title={t("Report Post")}
+        message={t("Post.reportReason")}
+        options={reportOptions}
+        onClose={() => setReportVisible(false)}
+      />
     </View>
   );
 }

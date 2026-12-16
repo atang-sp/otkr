@@ -6,6 +6,28 @@ import { ASK_PERMISSIONS, BusinessError, type AskPermission, validateAskPermissi
 // (SSR and native clients can resolve through different package instances).
 export type Client = Pick<SupabaseClient<Database>, 'from' | 'rpc' | 'auth' | 'storage' | 'channel' | 'removeChannel'>;
 
+/**
+ * Resolve the signed-in user id from the locally persisted session.
+ * `auth.getUser()` performs a network round-trip; RLS still enforces the
+ * identity and permissions of every read and write on the database side.
+ */
+export async function requireViewerId(client: Client): Promise<string> {
+  const auth = client.auth;
+  if (typeof auth.getSession === 'function') {
+    try {
+      const { data, error } = await auth.getSession();
+      const sessionUserId = data.session?.user?.id;
+      if (!error && sessionUserId) return sessionUserId;
+      if (!error && !sessionUserId) throw new BusinessError('unauthorized', 'Please sign in again.');
+    } catch (error) {
+      if (error instanceof BusinessError) throw error;
+    }
+  }
+  const { data: { user } } = await auth.getUser();
+  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  return user.id;
+}
+
 export async function getProfile(supabase: Client, userId: string) {
   const { data, error } = await supabase
     .from('profiles')
@@ -57,8 +79,13 @@ export async function getFollowStatus(client: Client, followerId: string, follow
   return !!data;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getBlockStatus(client: Client, currentUserId: string, targetId: string): Promise<{ blockedByMe: boolean; blockedByThem: boolean }> {
   if (currentUserId === targetId) return { blockedByMe: false, blockedByThem: false };
+  if (!UUID_PATTERN.test(currentUserId) || !UUID_PATTERN.test(targetId)) {
+    throw new BusinessError('validation', 'Invalid user.');
+  }
   const { data, error } = await client.from('blocks').select('blocker_id')
     .or(`and(blocker_id.eq.${currentUserId},blocked_id.eq.${targetId}),and(blocker_id.eq.${targetId},blocked_id.eq.${currentUserId})`);
   if (error) throw new BusinessError('database', 'Could not check block status.');

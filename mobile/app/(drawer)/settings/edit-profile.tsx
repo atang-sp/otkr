@@ -71,6 +71,9 @@ export default function EditProfileScreen() {
       await serverOperation<{ username: string }>('/api/profile', { body });
       invalidateQueries('my-profile:');
       invalidateQueries('profile:');
+      invalidateQueries('feed:');
+      invalidateQueries('tag:');
+      invalidateQueries('post:');
       invalidateQueries('discover-viewer:');
       await refreshProfile();
       router.dismissAll();

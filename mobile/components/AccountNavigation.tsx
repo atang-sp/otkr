@@ -36,6 +36,7 @@ import type { Session } from "@supabase/supabase-js";
 import type { Database } from "@otkr/types";
 import { supabase } from "../utils/supabase";
 import { checkIsAdmin, unreadCounts } from '@otkr/api';
+import { signOutAccount } from '../utils/auth';
 
 type Profile = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
@@ -64,6 +65,7 @@ export function AccountNavigationProvider({
   const userId = session?.user.id;
   const unreadRequest = useRef(0);
   const lastUnreadRefresh = useRef(0);
+  const unreadTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refreshUnread = useCallback(async () => {
     if (!userId) return;
     const request = ++unreadRequest.current;
@@ -73,17 +75,29 @@ export function AccountNavigationProvider({
       if (request === unreadRequest.current) setUnread({ userId, ...counts });
     } catch { /* Keep known counts and retry on focus/reconnect. */ }
   }, [userId]);
+  const scheduleUnreadRefresh = useCallback(() => {
+    if (!userId) return;
+    if (unreadTimer.current) clearTimeout(unreadTimer.current);
+    unreadTimer.current = setTimeout(() => {
+      unreadTimer.current = null;
+      void refreshUnread();
+    }, 350);
+  }, [refreshUnread, userId]);
   useEffect(() => {
     if (!userId) return;
     lastUnreadRefresh.current = 0;
     void Promise.resolve().then(() => refreshUnread());
     const channel = supabase.channel(`account-unread:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refreshUnread(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, () => { void refreshUnread(); })
-      .subscribe(status => { if (status === 'SUBSCRIBED') void refreshUnread(); });
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, scheduleUnreadRefresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, scheduleUnreadRefresh)
+      .subscribe(status => { if (status === 'SUBSCRIBED') scheduleUnreadRefresh(); });
     const listener = AppState.addEventListener('change', status => { if (status === 'active') void refreshUnread(); });
-    return () => { listener.remove(); void supabase.removeChannel(channel); };
-  }, [userId, refreshUnread]);
+    return () => {
+      if (unreadTimer.current) { clearTimeout(unreadTimer.current); unreadTimer.current = null; }
+      listener.remove();
+      void supabase.removeChannel(channel);
+    };
+  }, [userId, refreshUnread, scheduleUnreadRefresh]);
   useEffect(() => {
     if (!userId) return;
     if (!lastUnreadRefresh.current || Date.now() - lastUnreadRefresh.current < 5_000) return;
@@ -440,7 +454,7 @@ export function AccountDrawerContent(props: DrawerContentComponentProps) {
                 text: t("退出登录"),
                 style: "destructive",
                 onPress: async () => {
-                  const { error } = await supabase.auth.signOut();
+                  const { error } = await signOutAccount();
                   if (error) Alert.alert(t("退出失败"), errorText(error));
                   else { props.navigation.closeDrawer(); router.replace('/login'); }
                 },

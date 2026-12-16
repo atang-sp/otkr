@@ -1,4 +1,4 @@
-import type { Client } from './profile';
+import { requireViewerId, type Client } from './profile';
 import { BusinessError } from './rules';
 
 const ALLOWED_STATIC_NOTIFICATION_ROUTES = new Set([
@@ -40,18 +40,19 @@ export function extractNotificationRoute(data: unknown): string | null {
 }
 
 export async function registerPushToken(client: Client, token: string, platform = 'expo') {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const userId = await requireViewerId(client);
   const { error } = await client.from('push_tokens').upsert(
-    { user_id: user.id, token, platform },
+    { user_id: userId, token, platform },
     { onConflict: 'user_id,token' }
   );
   if (error) throw new BusinessError('database', 'Could not register push token.');
 }
 
 export async function unregisterPushToken(client: Client, token: string) {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
-  const { error } = await client.from('push_tokens').delete().eq('user_id', user.id).eq('token', token);
-  if (error) throw new BusinessError('database', 'Could not unregister push token.');
+  const userId = await requireViewerId(client);
+  const [tokensResult, profileResult] = await Promise.all([
+    client.from('push_tokens').delete().eq('user_id', userId).eq('token', token),
+    client.from('profiles').update({ push_token: null }).eq('id', userId).eq('push_token', token),
+  ]);
+  if (tokensResult.error || profileResult.error) throw new BusinessError('database', 'Could not unregister push token.');
 }

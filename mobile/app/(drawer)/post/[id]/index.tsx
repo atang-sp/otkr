@@ -113,19 +113,35 @@ function PostDetail({ id }: { id: string }) {
   const handleCommentLike = async (comment: CommentWithAuthor) => {
     if (!userId || likeCommentBusy.current) return;
     likeCommentBusy.current = true;
+    const previousEntry = likeState[comment.id];
+    const wasLiked = previousEntry?.liked ?? baseLiked.has(comment.id);
+    const previousCount = previousEntry?.count ?? comment.like_count ?? 0;
+    const nextLiked = !wasLiked;
+    setActionError(false);
+    setLikeState(previous => ({
+      ...previous,
+      [comment.id]: { liked: nextLiked, count: Math.max(0, previousCount + (nextLiked ? 1 : -1)) },
+    }));
     try {
       const { liked } = await apiToggleCommentLike(supabase, comment.id);
       if (!alive.current) return;
+      setLikeState(previous => ({
+        ...previous,
+        [comment.id]: {
+          liked,
+          count: Math.max(0, previousCount + (liked ? 1 : 0) - (wasLiked ? 1 : 0)),
+        },
+      }));
+    } catch {
+      if (!alive.current) return;
       setLikeState(previous => {
-        const current = previous[comment.id];
-        const wasLiked = current?.liked ?? baseLiked.has(comment.id);
-        const count = current?.count ?? comment.like_count ?? 0;
-        return {
-          ...previous,
-          [comment.id]: { liked, count: Math.max(0, count + (liked === wasLiked ? 0 : liked ? 1 : -1)) },
-        };
+        const next = { ...previous };
+        if (previousEntry) next[comment.id] = previousEntry;
+        else delete next[comment.id];
+        return next;
       });
-    } catch { /* ignore */ }
+      setActionError(true);
+    }
     finally { likeCommentBusy.current = false; }
   };
 

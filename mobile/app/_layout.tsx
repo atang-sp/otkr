@@ -1,12 +1,14 @@
 import { Drawer } from 'expo-router/drawer';
 import { useRootNavigationState, useRouter, type Href } from 'expo-router';
 import * as Notifications from 'expo-notifications';
-import Constants from 'expo-constants';
 import { Platform, View, ActivityIndicator } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { extractNotificationRoute } from '@otkr/api';
 import { supabase } from '../utils/supabase';
 import { clearQueries } from '../utils/query-cache';
+import { hydrateQueryCacheFromStorage, setupQueryCachePersistence } from '../utils/query-cache-storage';
+import { clearCachedContentPreferences, hydrateContentPreferencesFromStorage } from '../utils/content-preferences-cache';
+import { registerPushNotifications } from '../utils/push';
 import { Session } from '@supabase/supabase-js';
 import { colorScheme } from 'nativewind';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -23,44 +25,6 @@ Notifications.setNotificationHandler({
     shouldSetBadge: false,
   } as any),
 });
-
-const pushRegistrationInFlight = new Map<string, Promise<void>>();
-
-async function registerPushNotificationsOnce(userId: string) {
-  if (Platform.OS === 'android') {
-    await Notifications.setNotificationChannelAsync('default', {
-      name: 'default',
-      importance: Notifications.AndroidImportance.MAX,
-      vibrationPattern: [0, 250, 250, 250],
-      lightColor: '#FF231F7C',
-    });
-  }
-  const { status: existingStatus } = await Notifications.getPermissionsAsync();
-  let finalStatus = existingStatus;
-  if (existingStatus !== 'granted') {
-    const { status } = await Notifications.requestPermissionsAsync();
-    finalStatus = status;
-  }
-  if (finalStatus !== 'granted') return;
-
-  const projectId = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-  const token = (await Notifications.getExpoPushTokenAsync(projectId ? { projectId } : undefined)).data;
-  await Promise.all([
-    supabase.from('profiles').update({ push_token: token }).eq('id', userId),
-    supabase.from('push_tokens').upsert({ user_id: userId, token, platform: 'expo' }, { onConflict: 'user_id,token' }),
-  ]);
-}
-
-async function registerPushNotifications(userId: string) {
-  // Auth events also fire on token refreshes; one in-flight attempt per user is enough.
-  const pending = pushRegistrationInFlight.get(userId);
-  if (pending) return pending;
-  const attempt = registerPushNotificationsOnce(userId).finally(() => {
-    if (pushRegistrationInFlight.get(userId) === attempt) pushRegistrationInFlight.delete(userId);
-  });
-  pushRegistrationInFlight.set(userId, attempt);
-  return attempt;
-}
 
 export default function RootLayout() {
   const router = useRouter();
@@ -79,6 +43,7 @@ export default function RootLayout() {
     if (lastUserIdRef.current !== undefined && lastUserIdRef.current !== nextUserId) {
       // Never let one account read another account's cached pages or payloads.
       clearQueries();
+      void clearCachedContentPreferences();
     }
     lastUserIdRef.current = nextUserId;
     setSession(next);
@@ -137,18 +102,30 @@ export default function RootLayout() {
 
   useEffect(() => {
     colorScheme.set('dark');
-
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    setupQueryCachePersistence();
+    let cancelled = false;
+    let hydrationDone = false;
+    const finish = (session: Session | null) => {
+      if (cancelled) return;
+      hydrationDone = true;
       applySession(session);
-    });
+    };
+    void Promise.all([
+      hydrateQueryCacheFromStorage().catch(() => {}),
+      hydrateContentPreferencesFromStorage().catch(() => {}),
+    ])
+      .then(() => supabase.auth.getSession())
+      .then(({ data: { session } }) => finish(session))
+      .catch(() => finish(null));
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        applySession(session);
+        if (hydrationDone) applySession(session);
       }
     );
 
     return () => {
+      cancelled = true;
       authListener.subscription.unsubscribe();
     };
   }, []);

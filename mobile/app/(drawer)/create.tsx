@@ -32,6 +32,7 @@ import { useAccountNavigation } from '../../components/AccountNavigation';
 import { PostGallery } from '../../components/PostGallery';
 import MarkdownContent from '../../components/MarkdownContent';
 import { bottleText, shouldLocalizeBottleTemplate } from '../../utils/preference-bottles';
+import { invalidateQueries } from '../../utils/query-cache';
 
 interface ComposerImage {
   localId: string;
@@ -258,6 +259,12 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       const post = await serverOperation<{ id: string }>('/api/posts', { body: form, trackOutcome: true });
       if (!post || typeof post.id !== 'string' || !post.id) throw new RequestOutcomeUnknownError();
       setPublishedId(post.id);
+      invalidateQueries('feed:');
+      invalidateQueries('tag:');
+      invalidateQueries('profile:');
+      invalidateQueries('preference-bottles:');
+      invalidateQueries('trending:tags');
+      invalidateQueries('asks:');
       void refreshUnread();
       router.dismissTo(`/post/${post.id}`);
     } catch (error) {

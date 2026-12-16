@@ -1,21 +1,20 @@
-import type { Client } from './profile';
+import { requireViewerId, type Client } from './profile';
 import { BusinessError } from './rules';
 import { normalizeComment } from './comments';
 import type { CommentWithAuthor } from '@otkr/types';
+import { timelineCursorFilter } from './pagination';
 
 export async function addComment(client: Client, postId: string, text: string, parentCommentId?: string | null) {
   const content = text.trim();
   if (!content || content.length > 500) throw new BusinessError('validation', 'Comment must contain 1-500 characters.');
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
-  const { data, error } = await client.from('comments').insert({ post_id: postId, author_id: user.id, content, ...(parentCommentId ? { parent_comment_id: parentCommentId } : {}) }).select('*, profiles:author_id(username, avatar_url)').single();
+  const userId = await requireViewerId(client);
+  const { data, error } = await client.from('comments').insert({ post_id: postId, author_id: userId, content, ...(parentCommentId ? { parent_comment_id: parentCommentId } : {}) }).select('*, profiles:author_id(username, avatar_url)').single();
   if (error || !data) throw new BusinessError('database', 'Comment was not saved. Please retry.');
   return normalizeComment(data as unknown as CommentWithAuthor);
 }
 export async function removeComment(client: Client, commentId: string) {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
-  const { count, error } = await client.from('comments').delete({ count: 'exact' }).eq('id', commentId).eq('author_id', user.id);
+  const userId = await requireViewerId(client);
+  const { count, error } = await client.from('comments').delete({ count: 'exact' }).eq('id', commentId).eq('author_id', userId);
   if (error || count !== 1) throw new BusinessError('forbidden', 'Comment was not deleted. It may be unavailable or belong to another user.');
 }
 export async function rejectAsk(client: Client, askId: string) {
@@ -24,31 +23,29 @@ export async function rejectAsk(client: Client, askId: string) {
 }
 
 export async function toggleLike(client: Client, postId: string): Promise<{ liked: boolean }> {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const userId = await requireViewerId(client);
   if (!postId) throw new BusinessError('validation', 'Invalid post ID.');
-  const { data: existing } = await client.from('likes').select('post_id').eq('post_id', postId).eq('user_id', user.id).maybeSingle();
+  const { data: existing } = await client.from('likes').select('post_id').eq('post_id', postId).eq('user_id', userId).maybeSingle();
   if (existing) {
-    const { error } = await client.from('likes').delete().eq('post_id', postId).eq('user_id', user.id);
+    const { error } = await client.from('likes').delete().eq('post_id', postId).eq('user_id', userId);
     if (error) throw new BusinessError('database', 'Like was not removed. Please retry.');
     return { liked: false };
   }
-  const { error } = await client.from('likes').insert({ post_id: postId, user_id: user.id });
+  const { error } = await client.from('likes').insert({ post_id: postId, user_id: userId });
   if (error) throw new BusinessError('database', 'Like was not saved. Please retry.');
   return { liked: true };
 }
 
 export async function toggleRepost(client: Client, postId: string): Promise<{ reposted: boolean }> {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const userId = await requireViewerId(client);
   if (!postId) throw new BusinessError('validation', 'Invalid post ID.');
-  const { data: existing } = await client.from('reposts').select('post_id').eq('post_id', postId).eq('user_id', user.id).maybeSingle();
+  const { data: existing } = await client.from('reposts').select('post_id').eq('post_id', postId).eq('user_id', userId).maybeSingle();
   if (existing) {
-    const { error } = await client.from('reposts').delete().eq('post_id', postId).eq('user_id', user.id);
+    const { error } = await client.from('reposts').delete().eq('post_id', postId).eq('user_id', userId);
     if (error) throw new BusinessError('database', 'Repost was not removed. Please retry.');
     return { reposted: false };
   }
-  const { error } = await client.from('reposts').insert({ post_id: postId, user_id: user.id });
+  const { error } = await client.from('reposts').insert({ post_id: postId, user_id: userId });
   if (error) throw new BusinessError('database', 'Repost was not saved. Please retry.');
   return { reposted: true };
 }
@@ -57,7 +54,7 @@ export async function loadFollowerPage(client: Client, userId: string, options: 
   const size = Math.max(1, Math.min(100, options.size ?? 30));
   let query = client.from('follows').select('follower_id, created_at, profile:follower_id(id, username, avatar_url, bio, role)')
     .eq('following_id', userId).order('created_at', { ascending: false }).order('follower_id', { ascending: false }).limit(size + 1);
-  if (options.before) query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},follower_id.lt.${options.before.id})`);
+  if (options.before) query = query.or(timelineCursorFilter(options.before, 'lt', 'follower_id'));
   const { data, error } = await query;
   if (error) throw new BusinessError('database', 'Could not load followers.');
   const rows = (data || []).slice(0, size);
@@ -68,7 +65,7 @@ export async function loadFollowingPage(client: Client, userId: string, options:
   const size = Math.max(1, Math.min(100, options.size ?? 30));
   let query = client.from('follows').select('following_id, created_at, profile:following_id(id, username, avatar_url, bio, role)')
     .eq('follower_id', userId).order('created_at', { ascending: false }).order('following_id', { ascending: false }).limit(size + 1);
-  if (options.before) query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},following_id.lt.${options.before.id})`);
+  if (options.before) query = query.or(timelineCursorFilter(options.before, 'lt', 'following_id'));
   const { data, error } = await query;
   if (error) throw new BusinessError('database', 'Could not load following list.');
   const rows = (data || []).slice(0, size);
@@ -76,16 +73,15 @@ export async function loadFollowingPage(client: Client, userId: string, options:
 }
 
 export async function toggleBookmark(client: Client, postId: string): Promise<{ bookmarked: boolean }> {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
+  const userId = await requireViewerId(client);
   if (!postId) throw new BusinessError('validation', 'Invalid post ID.');
-  const { data: existing } = await client.from('bookmarks').select('post_id').eq('post_id', postId).eq('user_id', user.id).maybeSingle();
+  const { data: existing } = await client.from('bookmarks').select('post_id').eq('post_id', postId).eq('user_id', userId).maybeSingle();
   if (existing) {
-    const { error } = await client.from('bookmarks').delete().eq('post_id', postId).eq('user_id', user.id);
+    const { error } = await client.from('bookmarks').delete().eq('post_id', postId).eq('user_id', userId);
     if (error) throw new BusinessError('database', 'Bookmark was not removed. Please retry.');
     return { bookmarked: false };
   }
-  const { error } = await client.from('bookmarks').insert({ post_id: postId, user_id: user.id });
+  const { error } = await client.from('bookmarks').insert({ post_id: postId, user_id: userId });
   if (error) throw new BusinessError('database', 'Bookmark was not saved. Please retry.');
   return { bookmarked: true };
 }
@@ -94,7 +90,7 @@ export async function loadBookmarkPage(client: Client, options: { viewerId: stri
   const size = Math.max(1, Math.min(100, options.size ?? 30));
   let query = client.from('bookmarks').select('post_id, created_at')
     .eq('user_id', options.viewerId).order('created_at', { ascending: false }).order('post_id', { ascending: false }).limit(size + 1);
-  if (options.before) query = query.or(`created_at.lt.${options.before.created_at},and(created_at.eq.${options.before.created_at},post_id.lt.${options.before.id})`);
+  if (options.before) query = query.or(timelineCursorFilter(options.before, 'lt', 'post_id'));
   const { data, error } = await query;
   if (error) throw new BusinessError('database', 'Could not load bookmarks.');
   const rows = (data || []).slice(0, size);
@@ -112,30 +108,28 @@ export async function loadBookmarkPage(client: Client, options: { viewerId: stri
 }
 
 export async function toggleFollow(client: Client, targetId: string): Promise<{ following: boolean }> {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
-  if (!targetId || user.id === targetId) throw new BusinessError('validation', 'Invalid target user.');
-  const { data: existing } = await client.from('follows').select('follower_id').eq('follower_id', user.id).eq('following_id', targetId).maybeSingle();
+  const userId = await requireViewerId(client);
+  if (!targetId || userId === targetId) throw new BusinessError('validation', 'Invalid target user.');
+  const { data: existing } = await client.from('follows').select('follower_id').eq('follower_id', userId).eq('following_id', targetId).maybeSingle();
   if (existing) {
-    const { error } = await client.from('follows').delete().eq('follower_id', user.id).eq('following_id', targetId);
+    const { error } = await client.from('follows').delete().eq('follower_id', userId).eq('following_id', targetId);
     if (error) throw new BusinessError('database', 'Unfollow failed. Please retry.');
     return { following: false };
   }
-  const { error } = await client.from('follows').insert({ follower_id: user.id, following_id: targetId });
+  const { error } = await client.from('follows').insert({ follower_id: userId, following_id: targetId });
   if (error) throw new BusinessError('database', 'Follow failed. Please retry.');
   return { following: true };
 }
 
 export async function toggleCommentLike(client: Client, commentId: string) {
-  const { data: { user } } = await client.auth.getUser();
-  if (!user) throw new BusinessError('unauthorized', 'Please sign in again.');
-  const { data: existing } = await client.from('comment_likes').select('user_id').eq('user_id', user.id).eq('comment_id', commentId).maybeSingle();
+  const userId = await requireViewerId(client);
+  const { data: existing } = await client.from('comment_likes').select('user_id').eq('user_id', userId).eq('comment_id', commentId).maybeSingle();
   if (existing) {
-    const { error } = await client.from('comment_likes').delete().eq('user_id', user.id).eq('comment_id', commentId);
+    const { error } = await client.from('comment_likes').delete().eq('user_id', userId).eq('comment_id', commentId);
     if (error) throw new BusinessError('database', 'Unlike comment failed.');
     return { liked: false };
   }
-  const { error } = await client.from('comment_likes').insert({ user_id: user.id, comment_id: commentId });
+  const { error } = await client.from('comment_likes').insert({ user_id: userId, comment_id: commentId });
   if (error) throw new BusinessError('database', 'Like comment failed.');
   return { liked: true };
 }

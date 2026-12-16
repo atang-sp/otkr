@@ -3,13 +3,17 @@ import {
   DEFAULT_STALE_TIME,
   MAX_QUERY_ENTRIES,
   clearQueries,
+  collectPersistedEntries,
   fetchQuery,
+  hydrateQueryEntries,
+  invalidatePostCaches,
   invalidateQueries,
   isQueryLoading,
   isQueryStale,
   peekQuery,
   setQueryData,
   subscribeQuery,
+  subscribeQueryCacheChanges,
 } from '../mobile/utils/query-cache';
 
 test('a fresh entry is served from memory without calling the fetcher again', async () => {
@@ -120,5 +124,56 @@ test('the cache evicts the oldest unattached entries past its bound', () => {
   expect(peekQuery('evict-1')).toBeUndefined();
   expect(peekQuery(`evict-${MAX_QUERY_ENTRIES + 9}`)).toBe(MAX_QUERY_ENTRIES + 9);
   unsubscribe();
+  clearQueries();
+});
+
+test('persisted entries keep only allowlisted JSON-friendly keys and hydrate as stale', () => {
+  clearQueries();
+  setQueryData('feed:forYou::u1', { posts: [1], hasMore: false });
+  setQueryData('profile:alice:u1:header', { profile: { username: 'alice' } });
+  setQueryData('post:p1:u1:comment-likes:1', new Set(['c1']));
+  setQueryData('search:posts:q:u1', { posts: [] });
+  const entries = collectPersistedEntries();
+  expect(Object.keys(entries).sort()).toEqual(['feed:forYou::u1', 'profile:alice:u1:header']);
+  clearQueries();
+  expect(peekQuery('feed:forYou::u1')).toBeUndefined();
+  expect(hydrateQueryEntries({ ...entries, 'unlisted:key': { value: 1, updatedAt: 999 } })).toBe(2);
+  expect(peekQuery('feed:forYou::u1')).toEqual({ posts: [1], hasMore: false });
+  expect(isQueryStale('feed:forYou::u1')).toBe(true);
+  setQueryData('feed:forYou::u1', { posts: [2] });
+  hydrateQueryEntries({ 'feed:forYou::u1': { value: { posts: [1] }, updatedAt: 1 } });
+  expect(peekQuery('feed:forYou::u1')).toEqual({ posts: [2] });
+  clearQueries();
+});
+
+test('cache change notifications cover writes, invalidation and clearing', () => {
+  clearQueries();
+  let changes = 0;
+  const unsubscribe = subscribeQueryCacheChanges(() => { changes += 1; });
+  setQueryData('feed:notify', 'one');
+  expect(changes).toBe(1);
+  invalidateQueries('feed:notify');
+  expect(changes).toBe(2);
+  clearQueries('feed:notify');
+  expect(changes).toBe(3);
+  clearQueries('feed:notify');
+  expect(changes).toBe(3);
+  unsubscribe();
+  setQueryData('feed:notify', 'two');
+  expect(changes).toBe(3);
+  clearQueries();
+});
+
+test('invalidatePostCaches invalidates content tabs but leaves unrelated queries fresh', () => {
+  clearQueries();
+  for (const key of ['feed:forYou', 'tag:sp', 'profile:alice:u1:header', 'post:p1:u1', 'preference-bottles:u1', 'discover-viewer:u1', 'trending:tags', 'chat:c1:u1', 'conversations:u1']) {
+    setQueryData(key, 'value');
+  }
+  invalidatePostCaches();
+  for (const key of ['feed:forYou', 'tag:sp', 'profile:alice:u1:header', 'post:p1:u1', 'preference-bottles:u1', 'discover-viewer:u1', 'trending:tags']) {
+    expect(isQueryStale(key)).toBe(true);
+  }
+  expect(isQueryStale('chat:c1:u1')).toBe(false);
+  expect(isQueryStale('conversations:u1')).toBe(false);
   clearQueries();
 });

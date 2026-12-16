@@ -40,12 +40,18 @@ export async function presentPosts<T extends {
   if (!posts.length) return [];
   const ids = posts.map(post => post.id);
   const trailIds = [...new Set(posts.flatMap(post => post.trail_ids || []))];
-  const [trails, likes, reposts, bookmarks, commentCounts] = await Promise.all([
+  const bottleTemplateIds = [...new Set(posts.flatMap(post =>
+    post.embedded_bottle?.bottle_templates ? [post.embedded_bottle.template_id] : []))];
+  const viewerBottlesQuery = bottleTemplateIds.length && viewerId
+    ? client.from('user_bottles').select('template_id, answers').eq('user_id', viewerId).in('template_id', bottleTemplateIds)
+    : Promise.resolve({ data: null, error: null });
+  const [trails, likes, reposts, bookmarks, commentCounts, viewerBottles] = await Promise.all([
     trailIds.length ? client.from('posts').select('*, profiles:author_id(username, avatar_url)').in('id', trailIds) : Promise.resolve({ data: [], error: null }),
     client.from('likes').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('reposts').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('bookmarks').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     loadCommentCounts(client, ids),
+    viewerBottlesQuery,
   ]);
   if (trails.error || likes.error || reposts.error || bookmarks.error || commentCounts.error) throw new BusinessError('database', 'Could not refresh post interactions. Please retry.');
   const commentsCountMap = new Map((commentCounts.data ?? []).map(row => [row.post_id, row.comment_count] as const));
@@ -135,13 +141,9 @@ export async function presentPosts<T extends {
   const bookmarked = new Set(bookmarks.data?.map(row => row.post_id));
 
   // Batch-resolve viewer's bottle answers for posts that embed a bottle.
-  const bottleTemplateIds = [...new Set(posts.flatMap(post =>
-    post.embedded_bottle?.bottle_templates ? [post.embedded_bottle.template_id] : []))];
   const viewerBottleMap = new Map<string, Record<string, number>>();
   if (bottleTemplateIds.length && viewerId) {
-    const { data: viewerBottles } = await client.from('user_bottles').select('template_id, answers')
-      .eq('user_id', viewerId).in('template_id', bottleTemplateIds);
-    for (const vb of viewerBottles || []) {
+    for (const vb of viewerBottles?.data || []) {
       const template = posts.find(p => p.embedded_bottle?.template_id === vb.template_id)?.embedded_bottle?.bottle_templates;
       viewerBottleMap.set(vb.template_id, bottleAnswers(vb.answers, template?.schema));
     }

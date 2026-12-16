@@ -40,7 +40,10 @@ export default function EditPostScreen() {
       await editPost(supabase, id, caption || null, tagList);
       setQueryData(editKey, { post: { ...post, caption: caption || null, tags: tagList }, expired });
       invalidateQueries(`post:${id}`);
+      invalidateQueries('feed:');
+      invalidateQueries('tag:');
       invalidateQueries('profile:');
+      invalidateQueries('trending:tags');
       Alert.alert(t('Post.editSaved'));
       router.back();
     } catch (e) { Alert.alert(t('Error'), errorText(e)); }
