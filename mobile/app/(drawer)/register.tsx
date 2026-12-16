@@ -1,16 +1,19 @@
 import * as Linking from "expo-linking";
+import * as Clipboard from "expo-clipboard";
 import { useLanguage } from '../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useState } from 'react';
 import { supabase } from '../../utils/supabase';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { checkInviteCode, checkUsernameAvailable } from '@otkr/api';
+import { normalizeInviteCode, parseInviteParam, MAX_INVITE_CODE_LENGTH } from '../../utils/invite-code';
 
 export default function RegisterScreen() {
   const { t, errorText } = useLanguage();
+  const { invite } = useLocalSearchParams<{ invite?: string | string[] }>();
   const [step, setStep] = useState<'invite' | 'details'>('invite');
-  const [inviteCode, setInviteCode] = useState('');
+  const [inviteCode, setInviteCode] = useState(() => parseInviteParam(invite));
   
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
@@ -19,14 +22,28 @@ export default function RegisterScreen() {
   const headerHeight = useHeaderHeight();
   const router = useRouter();
 
+  async function pasteInviteCode() {
+    try {
+      const pasted = normalizeInviteCode(await Clipboard.getStringAsync());
+      if (!pasted) {
+        Alert.alert(t("Error"), t("Auth.invalidInvite"));
+        return;
+      }
+      setInviteCode(pasted);
+    } catch {
+      Alert.alert(t("Error"), t("Operation failed. Please retry."));
+    }
+  }
+
   async function handleValidateInvite() {
-    if (!inviteCode || inviteCode.length < 6) {
+    const code = normalizeInviteCode(inviteCode);
+    if (code.length < 6) {
       Alert.alert(t("Error"), t("Please enter a valid invite code."));
       return;
     }
     setLoading(true);
     try {
-      const data = await checkInviteCode(supabase, inviteCode.trim().toUpperCase());
+      const data = await checkInviteCode(supabase, code);
       setLoading(false);
       
       if (!data) {
@@ -34,6 +51,7 @@ export default function RegisterScreen() {
         return;
       }
       
+      setInviteCode(code);
       setStep('details');
     } catch {
       setLoading(false);
@@ -81,7 +99,7 @@ export default function RegisterScreen() {
         emailRedirectTo: Linking.createURL('/auth/callback'),
         data: {
           username: username.trim(),
-          invite_code: inviteCode.trim().toUpperCase(),
+          invite_code: normalizeInviteCode(inviteCode),
         }
       }
     });
@@ -114,15 +132,28 @@ export default function RegisterScreen() {
       {step === 'invite' ? (
         <View className="mb-8">
           <Text className="text-sm font-medium text-foreground mb-1">{t("Invite Code")}</Text>
-          <TextInput
-            className="border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card uppercase text-center tracking-widest font-bold"
-            onChangeText={(text) => setInviteCode(text.toUpperCase())}
-            value={inviteCode}
-            placeholder={t("XXXXXX")}
-            placeholderTextColor="#666"
-            autoCapitalize="characters"
-            maxLength={12}
-          />
+          <View className="flex-row items-center gap-2">
+            <TextInput
+              testID="register-invite-input"
+              className="flex-1 border border-border rounded-lg px-4 py-3 text-base text-foreground bg-card uppercase text-center tracking-widest font-bold"
+              onChangeText={(text) => setInviteCode(text.toUpperCase())}
+              value={inviteCode}
+              placeholder={t("XXXXXX")}
+              placeholderTextColor="#666"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              maxLength={MAX_INVITE_CODE_LENGTH}
+            />
+            <TouchableOpacity
+              testID="register-paste-invite"
+              accessibilityRole="button"
+              accessibilityLabel={t("Invites.pasteCode")}
+              onPress={() => void pasteInviteCode()}
+              className="bg-card border border-border rounded-lg px-4 py-3"
+            >
+              <Text className="text-rose-400 font-semibold">{t("Invites.pasteCode")}</Text>
+            </TouchableOpacity>
+          </View>
           <TouchableOpacity 
             className="bg-primary py-3 rounded-lg items-center mt-6" 
             disabled={loading} 

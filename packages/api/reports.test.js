@@ -156,6 +156,37 @@ test('submitReport validates authentication and reason', async () => {
   await expect(submitReport(authed, 'post', 'id', '   ')).rejects.toMatchObject({ code: 'validation' });
 });
 
+test('submitReport stores the selected target type and rejects duplicate pending reports', async () => {
+  const calls = [];
+  function mockClient(existing = null) {
+    return {
+      auth: {
+        getSession: async () => ({ data: { session: { user: { id: 'reporter-1' } } }, error: null }),
+      },
+      from(table) {
+        expect(table).toBe('reports');
+        return {
+          select() {
+            return {
+              eq() { return this; },
+              maybeSingle: async () => ({ data: existing, error: null }),
+            };
+          },
+          insert: async (row) => { calls.push(row); return { error: null }; },
+        };
+      },
+    };
+  }
+  await submitReport(mockClient(), 'comment', 'comment-1', '  Harassment ');
+  await submitReport(mockClient(), 'user', 'user-1', 'Spam');
+  expect(calls).toEqual([
+    expect.objectContaining({ reporter_id: 'reporter-1', target_type: 'comment', target_id: 'comment-1', reason: 'Harassment' }),
+    expect.objectContaining({ reporter_id: 'reporter-1', target_type: 'user', target_id: 'user-1', reason: 'Spam' }),
+  ]);
+  await expect(submitReport(mockClient({ id: 'existing' }), 'comment', 'comment-1', 'Harassment'))
+    .rejects.toMatchObject({ code: 'validation', message: 'You have already reported this.' });
+});
+
 test('Next.js /api/admin/reports rejects unauthenticated requests cleanly', async () => {
   const getRes = await getAdminReports(new Request('https://app.example/api/admin/reports'));
   expect(getRes.status).toBe(401);

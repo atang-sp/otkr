@@ -191,7 +191,12 @@
     "pronouns_they_them": "Elle",
     "pronouns_she_they": "Ella / Elle",
     "pronouns_he_they": "Él / Elle",
-    "pronouns_any": "Cualquier pronombre"
+    "pronouns_any": "Cualquier pronombre",
+    "reportUser": "Reportar usuario",
+    "reportUserReason": "¿Por qué denuncias a este usuario?",
+    "userReported": "Denuncia enviada. Los administradores la revisarán.",
+    "followsYou": "Te sigue",
+    "mutual": "Mutuo"
   },
   "Settings": {
     "settings": "Ajustes",
@@ -232,7 +237,8 @@
     "askPerm_off": "Pausado",
     "askPromptLabel": "Mensaje de bienvenida del buzón",
     "askPromptPlaceholder": "Sugiere un tema para quien pregunte (opcional)…",
-    "askPromptSaved": "Configuración del buzón guardada."
+    "askPromptSaved": "Configuración del buzón guardada.",
+    "resetPassword": "Cambiar contraseña"
   },
   "Chat": {
     "askInbox": "Buzón de preguntas",
@@ -254,7 +260,8 @@
     "sendError": "No se confirmó la entrega. Reintenta este mensaje.",
     "unreadCount": "{count} mensajes sin leer",
     "startError": "No se pudo iniciar la conversación. Comprueba la conexión o los usuarios bloqueados.",
-    "retry": "Reintentar"
+    "retry": "Reintentar",
+    "blockUserConfirm": "¿Bloquear a este usuario? No podrá enviarte mensajes ni ver tu contenido."
   },
   "Post": {
     "noPostsFound": "No se encontraron publicaciones.",
@@ -298,7 +305,14 @@
     "switchToCarousel": "Vista carrusel",
     "switchToGrid": "Vista cuadrícula",
     "closeGallery": "Cerrar",
-    "blockAuthor": "Bloquear a @{username}"
+    "blockAuthor": "Bloquear a @{username}",
+    "reportComment": "Reportar comentario",
+    "reportCommentReason": "¿Por qué denuncias este comentario?",
+    "commentReported": "Comentario denunciado. Los administradores lo revisarán.",
+    "alreadyReported": "Ya lo has denunciado.",
+    "editHistory": "Historial de ediciones",
+    "editHistoryEmpty": "No hay versiones anteriores guardadas.",
+    "editHistoryNoCaption": "(Sin texto)"
   },
   "Mobile": {
     "p0": "Fallo",
@@ -423,7 +437,11 @@
     "invitedUser": "Usuario invitado",
     "seed": "Miembro fundador",
     "empty": "Aún no has generado invitaciones.",
-    "failure": "No se pudo crear la invitación. Comprueba la conexión y el límite de dos códigos sin usar."
+    "failure": "No se pudo crear la invitación. Comprueba la conexión y el límite de dos códigos sin usar.",
+    "share": "Compartir invitación",
+    "shareMessage": "Únete a mí en OTKr, una comunidad solo por invitación. Usa el código de invitación {code}: {url}",
+    "copyLink": "Copiar enlace de invitación",
+    "pasteCode": "Pegar"
   },
   "Parity": {
     "usernameMin": "El nombre necesita al menos 3 caracteres.",
@@ -741,7 +759,9 @@
     "tab_people": "Personas",
     "tab_tags": "Etiquetas",
     "noResults": "No se encontraron resultados.",
-    "trending": "Tendencias"
+    "trending": "Tendencias",
+    "recent": "Búsquedas recientes",
+    "clearRecent": "Borrar"
   },
   "Tag": {
     "postCount": "{count} publicaciones",

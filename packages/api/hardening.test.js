@@ -4,7 +4,7 @@ import { loadBookmarkPage, loadFollowerPage, loadFollowingPage } from './social'
 import { loadQuoteReposts } from './quote-reposts';
 import { searchPosts, searchProfiles } from './search';
 import { unregisterPushToken } from './notifications';
-import { getBlockStatus } from './profile';
+import { getBlockStatus, getFollowRelationship } from './profile';
 
 const cursor = { id: '00000000-0000-4000-8000-000000000001', created_at: '2026-10-03T00:00:00.123456+00:00' };
 
@@ -103,6 +103,35 @@ test('block status rejects non-UUID identifiers before building an OR filter', a
   };
   expect(await getBlockStatus(client, cursor.id, '00000000-0000-4000-8000-000000000002')).toEqual({ blockedByMe: false, blockedByThem: false });
   expect(calls[0]).toContain(`${cursor.id}`);
+});
+
+test('follow relationship validates UUIDs and reports both directions', async () => {
+  const viewer = cursor.id;
+  const target = '00000000-0000-4000-8000-000000000002';
+  await expect(getFollowRelationship({ from() { throw new Error('should not query'); } }, 'user,id', target)).rejects.toMatchObject({ code: 'validation' });
+  await expect(getFollowRelationship({ from() { throw new Error('should not query'); } }, viewer, 'bad')).rejects.toMatchObject({ code: 'validation' });
+
+  let filter = '';
+  const rows = [{ follower_id: viewer, following_id: target }];
+  const client = {
+    from(table) {
+      expect(table).toBe('follows');
+      return {
+        select() {
+          return {
+            async or(value) { filter = value; return { data: rows, error: null }; },
+          };
+        },
+      };
+    },
+  };
+  expect(await getFollowRelationship(client, viewer, target)).toEqual({ viewerFollows: true, followsViewer: false });
+  expect(filter).toContain(`follower_id.eq.${viewer},following_id.eq.${target}`);
+  expect(filter).toContain(`follower_id.eq.${target},following_id.eq.${viewer}`);
+
+  rows.push({ follower_id: target, following_id: viewer });
+  expect(await getFollowRelationship(client, viewer, target)).toEqual({ viewerFollows: true, followsViewer: true });
+  expect(await getFollowRelationship({ from() { throw new Error('self relationship must not query'); } }, viewer, viewer)).toEqual({ viewerFollows: false, followsViewer: false });
 });
 
 function searchClient({ postRows = [], profileRows = [] } = {}) {

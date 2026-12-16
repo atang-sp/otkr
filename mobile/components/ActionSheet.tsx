@@ -6,6 +6,7 @@ export interface ActionSheetOption {
   onPress: () => void;
   destructive?: boolean;
   disabled?: boolean;
+  testID?: string;
 }
 
 interface ActionSheetProps {
@@ -37,6 +38,7 @@ export default function ActionSheet({ visible, title, message, options, onClose 
             {options.map((option, index) => (
               <TouchableOpacity
                 key={`${option.text}-${index}`}
+                testID={option.testID}
                 accessibilityRole="button"
                 accessibilityState={{ disabled: Boolean(option.disabled) }}
                 disabled={option.disabled}
@@ -54,6 +56,7 @@ export default function ActionSheet({ visible, title, message, options, onClose 
             ))}
           </ScrollView>
           <TouchableOpacity
+            testID="action-sheet-cancel"
             accessibilityRole="button"
             onPress={onClose}
             className="py-3.5 items-center mt-1"

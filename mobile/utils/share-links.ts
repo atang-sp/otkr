@@ -7,3 +7,7 @@ export function postShareUrl(postId: string): string {
 export function profileShareUrl(username: string): string {
   return `${SHARE_BASE_URL}/profile/${encodeURIComponent(username)}`;
 }
+
+export function inviteShareUrl(code: string): string {
+  return `${SHARE_BASE_URL}/register?invite=${encodeURIComponent(code.trim().toUpperCase())}`;
+}

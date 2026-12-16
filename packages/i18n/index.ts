@@ -53,6 +53,7 @@ const errorAliases: Record<string, string> = {
   'Invalid report status.': 'Admin.invalidFilter',
   'Invalid report target type.': 'Admin.invalidFilter',
   'Moderation note cannot exceed 1000 characters.': 'Admin.noteTooLong',
+  'You have already reported this.': 'Post.alreadyReported',
 };
 /** Display known interface errors; never echo an arbitrary backend response. */
 export function translateError(locale: Locale, error: unknown) {

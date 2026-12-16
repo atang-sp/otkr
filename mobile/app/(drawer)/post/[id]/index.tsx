@@ -1,14 +1,15 @@
 import { useLanguage } from '../../../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Alert } from 'react-native';
-import { useLocalSearchParams, Stack } from 'expo-router';
+import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Alert, Modal, ScrollView } from 'react-native';
+import { useLocalSearchParams, Stack, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../../../utils/supabase';
 import { formatDate } from '../../../../utils/time';
 import PostItem from '../../../../components/PostItem';
+import ReportReasonSheet, { type ReportReason } from '../../../../components/ReportReasonSheet';
 import { ContentGate } from '../../../../components/ContentPreferences';
 import { useAccountNavigation } from '../../../../components/AccountNavigation';
-import { addComment, removeComment, presentPosts, getPostWithAuthor, loadCommentPage, mergeComments, toggleCommentLike as apiToggleCommentLike, loadQuoteReposts, type TimelineCursor } from '@otkr/api';
+import { addComment, removeComment, presentPosts, getPostWithAuthor, getPostEditHistory, loadCommentPage, mergeComments, submitReport, toggleCommentLike as apiToggleCommentLike, loadQuoteReposts, type TimelineCursor } from '@otkr/api';
 import type { CommentWithAuthor, PostWithAuthor } from '@otkr/types';
 import * as LucideIcons from 'lucide-react-native';
 import { useQuery } from '../../../../hooks/useQuery';
@@ -24,17 +25,22 @@ export default function PostScreen() {
   return <PostDetail key={id} id={id} />;
 }
 function PostDetail({ id }: { id: string }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, errorText } = useLanguage();
   const headerHeight = useHeaderHeight();
+  const router = useRouter();
   const [commentText, setCommentText] = useState('');
   const { session } = useAccountNavigation();
   const userId = session?.user.id ?? null;
   const [submitting, setSubmitting] = useState(false);
   const [actionError, setActionError] = useState(false);
   const [replyTarget, setReplyTarget] = useState<{ id: string; username: string } | null>(null);
+  const [reportTarget, setReportTarget] = useState<CommentWithAuthor | null>(null);
+  const [showAllQuotes, setShowAllQuotes] = useState(false);
+  const [historyVisible, setHistoryVisible] = useState(false);
   const [expandedReplies, setExpandedReplies] = useState<Record<string, CommentWithAuthor[]>>({});
   const [likeState, setLikeState] = useState<Record<string, CommentLikeState>>({});
   const likeCommentBusy = useRef(false);
+  const reportPending = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
@@ -47,6 +53,13 @@ function PostDetail({ id }: { id: string }) {
     const quoteReposts = await loadQuoteReposts(supabase, id, userId ?? '').then(result => result.posts).catch(() => []);
     return { post: displayed, quoteReposts };
   }, { staleTime: 30_000 });
+
+  const historyKey = historyVisible ? `post-edit-history:${id}:${userId ?? ''}` : null;
+  const historyQuery = useQuery<Awaited<ReturnType<typeof getPostEditHistory>>>(
+    historyKey,
+    () => getPostEditHistory(supabase, id),
+    { staleTime: 60_000 },
+  );
 
   const loadComments = useCallback(async (cursor: TimelineCursor | null) => {
     const page = await loadCommentPage(supabase, id, { after: cursor ?? undefined });
@@ -180,6 +193,19 @@ function PostDetail({ id }: { id: string }) {
     } },
   ]);
 
+  const submitCommentReport = async (comment: CommentWithAuthor, reason: ReportReason) => {
+    if (reportPending.current) return;
+    reportPending.current = true;
+    try {
+      await submitReport(supabase, 'comment', comment.id, reason);
+      if (alive.current) Alert.alert(t('Reported'), t('Post.commentReported'));
+    } catch (error) {
+      if (alive.current) Alert.alert(t('Error'), errorText(error));
+    } finally {
+      reportPending.current = false;
+    }
+  };
+
   const reload = () => {
     void postQuery.refresh();
     void comments.refresh();
@@ -197,7 +223,8 @@ function PostDetail({ id }: { id: string }) {
     <Stack.Screen options={{ title: t('Post'), headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
     <FlatList testID="comment-history" data={comments.items} keyExtractor={row => row.id}
       ListHeaderComponent={<View className="mb-4"><PostItem item={post} currentUserId={userId ?? ''} initialLiked={post.initial_liked ?? false} initialReposted={post.initial_reposted ?? false} warningRevealed />
-        {quoteReposts.length > 0 && <View className="px-4 mt-4 mb-2"><Text className="text-foreground font-bold text-lg mb-2">{t('Post.quoteReposts', { count: quoteReposts.length })}</Text>{quoteReposts.slice(0, 3).map(qr => <View key={qr.id} className="border border-border rounded-lg mb-2 p-3"><Text className="text-sm font-bold text-foreground">{qr.profiles?.username ?? 'Anonymous'}</Text><Text className="text-sm text-muted-foreground mt-1" numberOfLines={2}>{qr.caption}</Text></View>)}{quoteReposts.length > 3 && <Text className="text-rose-400 text-xs">{t('Post.moreQuoteReposts', { count: quoteReposts.length - 3 })}</Text>}</View>}
+        {!!post.edited_at && <TouchableOpacity testID="post-edit-history-open" accessibilityRole="button" onPress={() => setHistoryVisible(true)} className="px-4 pt-2"><Text className="text-xs text-rose-400">{t('Post.editHistory')}</Text></TouchableOpacity>}
+        {quoteReposts.length > 0 && <View className="px-4 mt-4 mb-2"><Text className="text-foreground font-bold text-lg mb-2">{t('Post.quoteReposts', { count: quoteReposts.length })}</Text>{(showAllQuotes ? quoteReposts : quoteReposts.slice(0, 3)).map(qr => <TouchableOpacity key={qr.id} testID={`quote-repost-${qr.id}`} accessibilityRole="button" onPress={() => router.push(`/post/${qr.id}`)} className="border border-border rounded-lg mb-2 p-3"><Text className="text-sm font-bold text-foreground">{qr.profiles?.username ?? 'Anonymous'}</Text>{!!qr.caption && <Text className="text-sm text-muted-foreground mt-1" numberOfLines={showAllQuotes ? undefined : 2}>{qr.caption}</Text>}</TouchableOpacity>)}{quoteReposts.length > 3 && !showAllQuotes && <TouchableOpacity testID="quote-reposts-expand" accessibilityRole="button" onPress={() => setShowAllQuotes(true)}><Text className="text-rose-400 text-xs">{t('Post.moreQuoteReposts', { count: quoteReposts.length - 3 })}</Text></TouchableOpacity>}</View>}
         <Text className="text-foreground font-bold text-lg px-4 mt-4 mb-2">{t('Comments')}</Text></View>}
       renderItem={({ item }) => <View className="px-4 py-3 border-b border-border">
         <View className="flex-row items-center mb-1"><Text className="text-sm font-bold text-foreground mr-2">{item.profiles?.username ?? t('Anonymous')}</Text><Text className="text-xs text-muted-foreground">{formatDate(item.created_at, locale)}</Text></View>
@@ -206,6 +233,12 @@ function PostDetail({ id }: { id: string }) {
           {userId && <TouchableOpacity onPress={() => setReplyTarget({ id: item.id, username: item.profiles?.username ?? 'Anonymous' })} className="flex-row items-center"><LucideIcons.Reply size={14} color="#9ca3af" /><Text className="text-xs text-muted-foreground ml-1">{t('Post.reply')}</Text></TouchableOpacity>}
           {userId && <TouchableOpacity onPress={() => void handleCommentLike(item)} className="flex-row items-center"><LucideIcons.Heart size={14} color={isLiked(item) ? "#ef4444" : "#9ca3af"} fill={isLiked(item) ? "#ef4444" : "none"} />{likeCount(item) > 0 && <Text className={`text-xs ml-1 ${isLiked(item) ? "text-red-500" : "text-muted-foreground"}`}>{likeCount(item)}</Text>}</TouchableOpacity>}
           {item.author_id === userId && <TouchableOpacity accessibilityRole="button" onPress={() => deleteComment(item.id)}><Text className="text-red-400 text-xs">{t('Delete comment')}</Text></TouchableOpacity>}
+          {userId && item.author_id !== userId && (
+            <TouchableOpacity testID={`report-comment-${item.id}`} accessibilityRole="button" accessibilityLabel={t('Post.reportComment')} onPress={() => setReportTarget(item)} className="flex-row items-center">
+              <LucideIcons.Flag size={14} color="#9ca3af" />
+              <Text className="text-xs text-muted-foreground ml-1">{t('Post.reportComment')}</Text>
+            </TouchableOpacity>
+          )}
         </View>
         {(item.reply_count > 0 || (expandedReplies[item.id]?.length ?? 0) > 0) && (
           <View className="ml-4 mt-2 border-l-2 border-border pl-3">
@@ -214,6 +247,11 @@ function PostDetail({ id }: { id: string }) {
                 <View className="flex-row items-center mb-0.5"><Text className="text-xs font-bold text-foreground mr-2">{reply.profiles?.username ?? t('Anonymous')}</Text><Text className="text-[10px] text-muted-foreground">{formatDate(reply.created_at, locale)}</Text></View>
                 <Text className="text-sm text-muted-foreground">{reply.content}</Text>
                 {reply.author_id === userId && <TouchableOpacity accessibilityRole="button" onPress={() => deleteComment(reply.id, item.id)}><Text className="text-red-400 text-xs mt-1">{t('Delete comment')}</Text></TouchableOpacity>}
+                {userId && reply.author_id !== userId && (
+                  <TouchableOpacity testID={`report-reply-${reply.id}`} accessibilityRole="button" accessibilityLabel={t('Post.reportComment')} onPress={() => setReportTarget(reply)}>
+                    <Text className="text-xs text-muted-foreground mt-1">{t('Post.reportComment')}</Text>
+                  </TouchableOpacity>
+                )}
               </View>
             )) : (
               <TouchableOpacity onPress={() => void loadReplies(item.id)}>
@@ -230,5 +268,41 @@ function PostDetail({ id }: { id: string }) {
       {replyTarget && <View className="flex-row items-center px-3 pt-2"><Text className="text-xs text-muted-foreground flex-1">{t('Post.replyingTo', { username: replyTarget.username })}</Text><TouchableOpacity onPress={() => setReplyTarget(null)}><LucideIcons.X size={14} color="#9ca3af" /></TouchableOpacity></View>}
       <View className="flex-row items-center p-3"><TextInput testID="comment-input" className="flex-1 bg-card border border-border text-foreground rounded-full px-4 py-2 mr-2" placeholder={replyTarget ? t('Post.replyPlaceholder') : t('Write a comment...')} placeholderTextColor="#71717a" value={commentText} onChangeText={setCommentText} multiline maxLength={500} /><TouchableOpacity accessibilityRole="button" onPress={() => void submitComment()} disabled={submitting || !commentText.trim()} className="px-4 py-2 rounded-full bg-rose-500"><Text className="font-bold text-white">{t('Post')}</Text></TouchableOpacity></View>
     </View> : <View className="p-4 border-t border-border"><Text className="text-muted-foreground">{t('Log in to comment')}</Text></View>}
+    <ReportReasonSheet
+      visible={!!reportTarget}
+      title={t('Post.reportComment')}
+      message={t('Post.reportCommentReason')}
+      onClose={() => setReportTarget(null)}
+      onSelect={reason => { if (reportTarget) void submitCommentReport(reportTarget, reason); }}
+    />
+    <Modal visible={historyVisible} transparent animationType="fade" onRequestClose={() => setHistoryVisible(false)}>
+      <View className="flex-1 bg-black/70 justify-center px-4">
+        <View testID="post-edit-history-modal" className="bg-background border border-border rounded-2xl p-4" style={{ maxHeight: '70%' }}>
+          <View className="flex-row items-center justify-between mb-3">
+            <Text className="text-foreground text-lg font-bold">{t('Post.editHistory')}</Text>
+            <TouchableOpacity testID="post-edit-history-close" accessibilityRole="button" onPress={() => setHistoryVisible(false)}>
+              <Text className="text-rose-400">{t('Close')}</Text>
+            </TouchableOpacity>
+          </View>
+          {historyQuery.loading ? <ActivityIndicator color="#fb7185" /> : historyQuery.error ? (
+            <TouchableOpacity accessibilityRole="button" onPress={() => void historyQuery.refresh()} className="py-3">
+              <Text className="text-rose-400">{t('Loading failed. Please retry.')} {t('Retry')}</Text>
+            </TouchableOpacity>
+          ) : !(historyQuery.data?.length) ? (
+            <Text className="text-muted-foreground py-3">{t('Post.editHistoryEmpty')}</Text>
+          ) : (
+            <ScrollView>
+              {historyQuery.data!.map((row, index) => (
+                <View key={row.id ?? String(index)} testID={`edit-history-row-${index}`} className="border-b border-border py-3">
+                  <Text className="text-xs text-muted-foreground mb-1">{formatDate(row.edited_at, locale)}</Text>
+                  <Text className="text-sm text-foreground">{row.caption || t('Post.editHistoryNoCaption')}</Text>
+                  {(row.tags?.length ?? 0) > 0 && <Text className="text-xs text-rose-400 mt-1">{row.tags.map((tag: string) => `#${tag}`).join(' ')}</Text>}
+                </View>
+              ))}
+            </ScrollView>
+          )}
+        </View>
+      </View>
+    </Modal>
   </KeyboardAvoidingView></ContentGate>;
 }

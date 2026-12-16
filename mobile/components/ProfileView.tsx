@@ -5,7 +5,7 @@ import { supabase } from '../utils/supabase';
 import {
   blockUser,
   getFollowCounts,
-  getFollowStatus,
+  getFollowRelationship,
   getOrCreateConversation,
   getProfileByUsername,
   getUserBottlesWithTemplates,
@@ -13,6 +13,7 @@ import {
   loadPostPage,
   loadProfileActivityPage,
   loadProfileQaPosts,
+  submitReport,
   toggleFollow as apiToggleFollow,
   type TimelineCursor,
 } from '@otkr/api';
@@ -46,13 +47,15 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
   const headerKey = profileKey ? `${profileKey}:header` : null;
   const header = useQuery(headerKey, async () => {
     const next = await getProfileByUsername(supabase, username);
-    const [followStatus, followCounts] = await Promise.all([
-      currentUserId && next.id !== currentUserId ? getFollowStatus(supabase, currentUserId, next.id) : Promise.resolve(false),
+    const [relationship, followCounts] = await Promise.all([
+      currentUserId && next.id !== currentUserId
+        ? getFollowRelationship(supabase, currentUserId, next.id)
+        : Promise.resolve({ viewerFollows: false, followsViewer: false }),
       getFollowCounts(supabase, next.id),
     ]);
-    return { profile: next, isFollowing: followStatus, counts: followCounts };
+    return { profile: next, isFollowing: relationship.viewerFollows, followsViewer: relationship.followsViewer, counts: followCounts };
   }, { staleTime: 60_000 });
-  type ProfileHeaderData = { profile: Awaited<ReturnType<typeof getProfileByUsername>>; isFollowing: boolean; counts: { followers: number; following: number } };
+  type ProfileHeaderData = { profile: Awaited<ReturnType<typeof getProfileByUsername>>; isFollowing: boolean; followsViewer: boolean; counts: { followers: number; following: number } };
   const profileId = header.data?.profile.id;
 
   const loadTabPage = useCallback(async (cursor: TimelineCursor | null) => {
@@ -147,6 +150,15 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
       });
     } }]);
   };
+  const handleReportUser = async (reason: string) => {
+    if (!profileId) return;
+    try {
+      await submitReport(supabase, 'user', profileId, reason);
+      Alert.alert(t('Reported'), t('Profile.userReported'));
+    } catch (error) {
+      Alert.alert(t('Error'), errorText(error));
+    }
+  };
   const handleMessage = () => perform(async current => {
     if (!currentUserId || !profileId) return;
     const conversation = await getOrCreateConversation(supabase, profileId);
@@ -172,6 +184,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
         operationError={operationError}
         pending={pending}
         isFollowing={header.data?.isFollowing ?? false}
+        followsViewer={header.data?.followsViewer ?? false}
         counts={header.data?.counts ?? { followers: 0, following: 0 }}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -185,6 +198,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
         onFollowToggle={handleFollowToggle}
         onMessage={handleMessage}
         onBlockToggle={handleBlockToggle}
+        onReportUser={handleReportUser}
         onDeleted={reloadAll}
         onCompare={setCompareItem}
       />

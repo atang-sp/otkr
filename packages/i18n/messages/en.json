@@ -191,7 +191,12 @@
     "pronouns_they_them": "They/Them",
     "pronouns_she_they": "She/They",
     "pronouns_he_they": "He/They",
-    "pronouns_any": "Any pronouns"
+    "pronouns_any": "Any pronouns",
+    "reportUser": "Report user",
+    "reportUserReason": "Why are you reporting this user?",
+    "userReported": "Report submitted. Admins will review it.",
+    "followsYou": "Follows you",
+    "mutual": "Mutual"
   },
   "Settings": {
     "settings": "Settings",
@@ -232,7 +237,8 @@
     "askPerm_off": "Paused",
     "askPromptLabel": "Ask box welcome prompt",
     "askPromptPlaceholder": "Leave a topic idea for askers (optional)…",
-    "askPromptSaved": "Ask box settings updated."
+    "askPromptSaved": "Ask box settings updated.",
+    "resetPassword": "Change Password"
   },
   "Chat": {
     "askInbox": "Ask Inbox",
@@ -254,7 +260,8 @@
     "sendError": "Delivery could not be confirmed. Retry this message.",
     "unreadCount": "{count} unread messages",
     "startError": "Could not start this conversation. Check your connection or blocked users.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "blockUserConfirm": "Block this user? They will not be able to message you or see your content."
   },
   "Post": {
     "noPostsFound": "No posts found.",
@@ -298,7 +305,14 @@
     "switchToCarousel": "Carousel view",
     "switchToGrid": "Grid view",
     "closeGallery": "Close",
-    "blockAuthor": "Block @{username}"
+    "blockAuthor": "Block @{username}",
+    "reportComment": "Report comment",
+    "reportCommentReason": "Why are you reporting this comment?",
+    "commentReported": "Comment reported. Admins will review it.",
+    "alreadyReported": "You have already reported this.",
+    "editHistory": "Edit history",
+    "editHistoryEmpty": "No earlier versions recorded.",
+    "editHistoryNoCaption": "(No text)"
   },
   "Bottle": {
     "page_title": "Attribute Test (Demo)",
@@ -604,7 +618,11 @@
     "invitedUser": "Invited user",
     "seed": "Founding member",
     "empty": "You have not generated any invites yet.",
-    "failure": "Invite creation failed. Check your connection and the two-unused-code limit."
+    "failure": "Invite creation failed. Check your connection and the two-unused-code limit.",
+    "share": "Share invite",
+    "shareMessage": "Join me on OTKr, an invite-only community. Use invite code {code}: {url}",
+    "copyLink": "Copy invite link",
+    "pasteCode": "Paste"
   },
   "Parity": {
     "usernameMin": "Username needs at least 3 characters.",
@@ -741,7 +759,9 @@
     "tab_people": "People",
     "tab_tags": "Tags",
     "noResults": "No results found.",
-    "trending": "Trending"
+    "trending": "Trending",
+    "recent": "Recent searches",
+    "clearRecent": "Clear"
   },
   "Tag": {
     "postCount": "{count} posts",

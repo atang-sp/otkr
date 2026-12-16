@@ -11,6 +11,7 @@ import * as LucideIcons from 'lucide-react-native';
 import { localizeRole } from '../../utils/profile-labels';
 import { useQuery } from '../../hooks/useQuery';
 import { useInfiniteQuery } from '../../hooks/useInfiniteQuery';
+import { useRecentSearches } from '../../hooks/useRecentSearches';
 import { useAccountNavigation } from '../../components/AccountNavigation';
 
 type ProfileResult = { id: string; username: string; avatar_url: string | null; bio: string | null; role: string | null };
@@ -31,6 +32,7 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [submitted, setSubmitted] = useState('');
   const [activeTab, setActiveTab] = useState<SearchTab>('posts');
+  const { searches: recentSearches, add: addRecentSearch, clear: clearRecentSearches } = useRecentSearches(userId);
 
   const trending = useQuery('trending:tags', () => getTrendingTags(supabase), { staleTime: 300_000 });
   const searched = submitted.length > 0;
@@ -97,6 +99,7 @@ export default function SearchScreen() {
   const submit = (tabOverride?: SearchTab) => {
     const text = query.trim();
     if (!text) return;
+    void addRecentSearch(text);
     const target = tabOverride ?? activeTab;
     if (target !== activeTab) setActiveTab(target);
     if (text === submitted && target === activeTab) {
@@ -208,6 +211,33 @@ export default function SearchScreen() {
         </View>
       ) : !searched ? (
         <View className="p-4">
+          {recentSearches.length > 0 && (
+            <View className="mb-5">
+              <View className="flex-row items-center justify-between mb-3">
+                <Text className="text-foreground font-bold">{t('Search.recent')}</Text>
+                <TouchableOpacity testID="search-clear-recent" accessibilityRole="button" onPress={() => void clearRecentSearches()}>
+                  <Text className="text-muted-foreground text-xs">{t('Search.clearRecent')}</Text>
+                </TouchableOpacity>
+              </View>
+              <View className="flex-row flex-wrap gap-2">
+                {recentSearches.map(term => (
+                  <TouchableOpacity
+                    key={term}
+                    testID={`search-recent-${term}`}
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setQuery(term);
+                      setSubmitted(term);
+                      void addRecentSearch(term);
+                    }}
+                    className="px-3 py-1.5 bg-card border border-border rounded-full"
+                  >
+                    <Text className="text-foreground text-sm">{term}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+          )}
           {(trending.data?.length ?? 0) > 0 && <>
             <Text className="text-foreground font-bold mb-3">{t('Search.trending')}</Text>
             <View className="flex-row flex-wrap gap-2">

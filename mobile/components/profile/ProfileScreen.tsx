@@ -1,5 +1,6 @@
 import { useLanguage } from '../Language';
 import { Alert, View, Text, ActivityIndicator, Image, TouchableOpacity, ScrollView } from 'react-native';
+import { useState } from 'react';
 import PostItem from '../PostItem';
 import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from '../BottlePoster';
@@ -10,6 +11,8 @@ import { shareContent } from '../../utils/share';
 import * as LucideIcons from 'lucide-react-native';
 import { PostList } from '../PostList';
 import { Link, useRouter } from 'expo-router';
+import ActionSheet from '../ActionSheet';
+import ReportReasonSheet, { type ReportReason } from '../ReportReasonSheet';
 
 type UserBottle = Database['public']['Tables']['user_bottles']['Row'];
 export type ProfileBottle = UserBottle & { bottle_templates: Database['public']['Tables']['bottle_templates']['Row'] | null };
@@ -25,6 +28,7 @@ export interface ProfileScreenProps {
   operationError: string;
   pending: boolean;
   isFollowing: boolean;
+  followsViewer: boolean;
   counts: { followers: number; following: number };
   activeTab: ProfileTab;
   onSelectTab: (tab: ProfileTab) => void;
@@ -38,6 +42,7 @@ export interface ProfileScreenProps {
   onFollowToggle: () => void;
   onMessage: () => void;
   onBlockToggle: () => void;
+  onReportUser: (reason: ReportReason) => void;
   onDeleted: () => void;
   onCompare: (item: ProfileBottle) => void;
 }
@@ -52,6 +57,7 @@ export function ProfileScreen({
   operationError,
   pending,
   isFollowing,
+  followsViewer,
   counts,
   activeTab,
   onSelectTab,
@@ -65,11 +71,14 @@ export function ProfileScreen({
   onFollowToggle,
   onMessage,
   onBlockToggle,
+  onReportUser,
   onDeleted,
   onCompare,
 }: ProfileScreenProps) {
   const { t } = useLanguage();
   const router = useRouter();
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [reportVisible, setReportVisible] = useState(false);
   const isCurrentUser = profile?.id === currentUserId;
 
   if (loading) {
@@ -148,9 +157,9 @@ export function ProfileScreen({
                       {isFollowing ? t("Following") : t("Follow")}
                     </Text>
                   </TouchableOpacity>
-                  <TouchableOpacity accessibilityRole="button" disabled={pending} accessibilityLabel={t('Block User')}
+                  <TouchableOpacity testID="profile-more" accessibilityRole="button" disabled={pending} accessibilityLabel={t('More Options')}
                     className="w-12 h-12 items-center justify-center rounded-full bg-muted"
-                    onPress={onBlockToggle}
+                    onPress={() => setMenuVisible(true)}
                   >
                     <LucideIcons.MoreHorizontal size={18} color="#9ca3af" />
                   </TouchableOpacity>
@@ -180,6 +189,11 @@ export function ProfileScreen({
               </Link>
             </View>
             <View className="flex-row flex-wrap gap-2 mb-3">
+              {!isCurrentUser && followsViewer && (
+                <View testID="profile-relationship-badge" className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/20">
+                  <Text className="text-rose-400 text-xs font-medium">{t(isFollowing ? 'Profile.mutual' : 'Profile.followsYou')}</Text>
+                </View>
+              )}
               {!!profile.role && (
                 <View className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/20">
                   <Text className="text-rose-500 text-xs font-medium">{localizeRole(t, profile.role)}</Text>
@@ -308,6 +322,22 @@ export function ProfileScreen({
             </View>
           )
         }
+      />
+      <ActionSheet
+        visible={menuVisible}
+        title={t('More Options')}
+        options={[
+          { text: t('Profile.reportUser'), destructive: true, testID: 'profile-report-user', onPress: () => setReportVisible(true) },
+          { text: t('Profile.blockUser'), destructive: true, testID: 'profile-block-user', onPress: onBlockToggle },
+        ]}
+        onClose={() => setMenuVisible(false)}
+      />
+      <ReportReasonSheet
+        visible={reportVisible}
+        title={t('Profile.reportUser')}
+        message={t('Profile.reportUserReason')}
+        onClose={() => setReportVisible(false)}
+        onSelect={onReportUser}
       />
     </View>
   );

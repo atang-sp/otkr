@@ -191,7 +191,12 @@
     "pronouns_they_them": "TA (They/Them)",
     "pronouns_she_they": "她 / TA (She/They)",
     "pronouns_he_they": "他 / TA (He/They)",
-    "pronouns_any": "任意代词"
+    "pronouns_any": "任意代词",
+    "reportUser": "举报用户",
+    "reportUserReason": "你为什么举报该用户？",
+    "userReported": "已收到举报，管理员会审核处理。",
+    "followsYou": "关注了你",
+    "mutual": "互关"
   },
   "Settings": {
     "settings": "设置中心",
@@ -232,7 +237,8 @@
     "askPerm_off": "暂停接收提问",
     "askPromptLabel": "问答箱欢迎语",
     "askPromptPlaceholder": "写一句你想聊的话题提示（可选）…",
-    "askPromptSaved": "问答箱设置已保存。"
+    "askPromptSaved": "问答箱设置已保存。",
+    "resetPassword": "修改密码"
   },
   "Chat": {
     "askInbox": "提问箱收件箱",
@@ -254,7 +260,8 @@
     "sendError": "尚未确认发送成功，请重试这条消息。",
     "unreadCount": "{count} 条未读消息",
     "startError": "无法开始会话，请检查网络或拉黑状态。",
-    "retry": "重试"
+    "retry": "重试",
+    "blockUserConfirm": "拉黑该用户？对方将无法给你发私信或查看你的内容。"
   },
   "Post": {
     "noPostsFound": "未找到帖子。",
@@ -298,7 +305,14 @@
     "switchToCarousel": "横滑浏览",
     "switchToGrid": "宫格浏览",
     "closeGallery": "关闭",
-    "blockAuthor": "拉黑 @{username}"
+    "blockAuthor": "拉黑 @{username}",
+    "reportComment": "举报评论",
+    "reportCommentReason": "你为什么举报这条评论？",
+    "commentReported": "已举报该评论，管理员会审核。",
+    "alreadyReported": "你已经举报过了。",
+    "editHistory": "编辑记录",
+    "editHistoryEmpty": "暂无历史版本。",
+    "editHistoryNoCaption": "（无正文）"
   },
   "Bottle": {
     "page_title": "属性测试 (Demo)",
@@ -604,7 +618,11 @@
     "invitedUser": "已邀请用户",
     "seed": "创始成员",
     "empty": "你还没有生成邀请码。",
-    "failure": "邀请码生成失败，请检查网络及两个未使用邀请码的上限。"
+    "failure": "邀请码生成失败，请检查网络及两个未使用邀请码的上限。",
+    "share": "分享邀请",
+    "shareMessage": "来 OTKr 加入我的小圈社区，注册时填写邀请码 {code}：{url}",
+    "copyLink": "复制邀请链接",
+    "pasteCode": "粘贴"
   },
   "Parity": {
     "usernameMin": "用户名至少需要 3 个字符。",
@@ -741,7 +759,9 @@
     "tab_people": "用户",
     "tab_tags": "标签",
     "noResults": "没有找到结果。",
-    "trending": "热门标签"
+    "trending": "热门标签",
+    "recent": "最近搜索",
+    "clearRecent": "清空"
   },
   "Tag": {
     "postCount": "{count} 篇帖子",

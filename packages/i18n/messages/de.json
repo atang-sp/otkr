@@ -191,7 +191,12 @@
     "pronouns_they_them": "They/Them (Neutral)",
     "pronouns_she_they": "Sie/They",
     "pronouns_he_they": "Er/They",
-    "pronouns_any": "Beliebige Pronomen"
+    "pronouns_any": "Beliebige Pronomen",
+    "reportUser": "Benutzer melden",
+    "reportUserReason": "Warum meldest du diesen Benutzer?",
+    "userReported": "Meldung eingegangen. Admins prüfen sie.",
+    "followsYou": "Folgt dir",
+    "mutual": "Gegenseitig"
   },
   "Settings": {
     "settings": "Einstellungen",
@@ -232,7 +237,8 @@
     "askPerm_off": "Pausiert",
     "askPromptLabel": "Willkommenstext für Fragen",
     "askPromptPlaceholder": "Schlag ein Thema für Fragen vor (optional)…",
-    "askPromptSaved": "Einstellungen der Fragenbox gespeichert."
+    "askPromptSaved": "Einstellungen der Fragenbox gespeichert.",
+    "resetPassword": "Passwort ändern"
   },
   "Chat": {
     "askInbox": "Fragebox-Eingang",
@@ -254,7 +260,8 @@
     "sendError": "Zustellung nicht bestätigt. Diese Nachricht erneut senden.",
     "unreadCount": "{count} ungelesene Nachrichten",
     "startError": "Unterhaltung konnte nicht gestartet werden. Prüfe Verbindung und blockierte Nutzer.",
-    "retry": "Erneut versuchen"
+    "retry": "Erneut versuchen",
+    "blockUserConfirm": "Diesen Benutzer blockieren? Er kann dir nicht mehr schreiben und deine Inhalte nicht sehen."
   },
   "Post": {
     "noPostsFound": "Keine Beiträge gefunden.",
@@ -298,7 +305,14 @@
     "switchToCarousel": "Karussell-Ansicht",
     "switchToGrid": "Raster-Ansicht",
     "closeGallery": "Schließen",
-    "blockAuthor": "@{username} blockieren"
+    "blockAuthor": "@{username} blockieren",
+    "reportComment": "Kommentar melden",
+    "reportCommentReason": "Warum meldest du diesen Kommentar?",
+    "commentReported": "Kommentar gemeldet. Admins prüfen ihn.",
+    "alreadyReported": "Du hast dies bereits gemeldet.",
+    "editHistory": "Bearbeitungsverlauf",
+    "editHistoryEmpty": "Keine früheren Versionen gespeichert.",
+    "editHistoryNoCaption": "(Kein Text)"
   },
   "Mobile": {
     "p0": "Fehler",
@@ -423,7 +437,11 @@
     "invitedUser": "Eingeladener Nutzer",
     "seed": "Gründungsmitglied",
     "empty": "Du hast noch keine Einladungscodes erstellt.",
-    "failure": "Einladung konnte nicht erstellt werden. Prüfe Verbindung und das Limit von zwei ungenutzten Codes."
+    "failure": "Einladung konnte nicht erstellt werden. Prüfe Verbindung und das Limit von zwei ungenutzten Codes.",
+    "share": "Einladung teilen",
+    "shareMessage": "Komm zu mir auf OTKr, einer Community nur mit Einladung. Nutze den Einladungscode {code}: {url}",
+    "copyLink": "Einladungslink kopieren",
+    "pasteCode": "Einfügen"
   },
   "Parity": {
     "usernameMin": "Der Benutzername benötigt mindestens 3 Zeichen.",
@@ -741,7 +759,9 @@
     "tab_people": "Personen",
     "tab_tags": "Schlagwörter",
     "noResults": "Keine Ergebnisse gefunden.",
-    "trending": "Trends"
+    "trending": "Trends",
+    "recent": "Letzte Suchanfragen",
+    "clearRecent": "Leeren"
   },
   "Tag": {
     "postCount": "{count} Beiträge",

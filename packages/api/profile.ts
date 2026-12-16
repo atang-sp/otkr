@@ -81,6 +81,26 @@ export async function getFollowStatus(client: Client, followerId: string, follow
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export async function getFollowRelationship(
+  client: Client,
+  viewerId: string,
+  targetId: string,
+): Promise<{ viewerFollows: boolean; followsViewer: boolean }> {
+  if (!viewerId || !targetId || viewerId === targetId) {
+    return { viewerFollows: false, followsViewer: false };
+  }
+  if (!UUID_PATTERN.test(viewerId) || !UUID_PATTERN.test(targetId)) {
+    throw new BusinessError('validation', 'Invalid user.');
+  }
+  const { data, error } = await client.from('follows').select('follower_id, following_id')
+    .or(`and(follower_id.eq.${viewerId},following_id.eq.${targetId}),and(follower_id.eq.${targetId},following_id.eq.${viewerId})`);
+  if (error) throw new BusinessError('database', 'Could not check follow status.');
+  return {
+    viewerFollows: (data || []).some(row => row.follower_id === viewerId && row.following_id === targetId),
+    followsViewer: (data || []).some(row => row.follower_id === targetId && row.following_id === viewerId),
+  };
+}
+
 export async function getBlockStatus(client: Client, currentUserId: string, targetId: string): Promise<{ blockedByMe: boolean; blockedByThem: boolean }> {
   if (currentUserId === targetId) return { blockedByMe: false, blockedByThem: false };
   if (!UUID_PATTERN.test(currentUserId) || !UUID_PATTERN.test(targetId)) {

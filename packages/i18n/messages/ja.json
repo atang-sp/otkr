@@ -191,7 +191,12 @@
     "pronouns_they_them": "They/Them（中立）",
     "pronouns_she_they": "She/They（彼女・中立）",
     "pronouns_he_they": "He/They（彼・中立）",
-    "pronouns_any": "代名詞を問わない"
+    "pronouns_any": "代名詞を問わない",
+    "reportUser": "ユーザーを報告",
+    "reportUserReason": "このユーザーを報告する理由は何ですか？",
+    "userReported": "報告を受け付けました。管理者が確認します。",
+    "followsYou": "あなたをフォロー中",
+    "mutual": "相互フォロー"
   },
   "Settings": {
     "settings": "設定",
@@ -232,7 +237,8 @@
     "askPerm_off": "受付停止",
     "askPromptLabel": "質問箱のウェルカムメッセージ",
     "askPromptPlaceholder": "話したいテーマや一言を書いておけます（任意）…",
-    "askPromptSaved": "質問箱の設定を保存しました。"
+    "askPromptSaved": "質問箱の設定を保存しました。",
+    "resetPassword": "パスワード変更"
   },
   "Chat": {
     "askInbox": "質問箱の受信トレイ",
@@ -254,7 +260,8 @@
     "sendError": "送信を確認できません。このメッセージを再送してください。",
     "unreadCount": "未読メッセージ {count} 件",
     "startError": "会話を開始できません。接続やブロック状態を確認してください。",
-    "retry": "再試行"
+    "retry": "再試行",
+    "blockUserConfirm": "このユーザーをブロックしますか？メッセージの送信やあなたのコンテンツの閲覧ができなくなります。"
   },
   "Post": {
     "noPostsFound": "投稿が見つかりません。",
@@ -298,7 +305,14 @@
     "switchToCarousel": "カルーセル表示",
     "switchToGrid": "グリッド表示",
     "closeGallery": "閉じる",
-    "blockAuthor": "@{username} をブロック"
+    "blockAuthor": "@{username} をブロック",
+    "reportComment": "コメントを報告",
+    "reportCommentReason": "このコメントを報告する理由は何ですか？",
+    "commentReported": "コメントを報告しました。管理者が確認します。",
+    "alreadyReported": "すでに報告済みです。",
+    "editHistory": "編集履歴",
+    "editHistoryEmpty": "以前のバージョンはありません。",
+    "editHistoryNoCaption": "（本文なし）"
   },
   "Mobile": {
     "p0": "エラー",
@@ -423,7 +437,11 @@
     "invitedUser": "招待したユーザー",
     "seed": "初期メンバー",
     "empty": "招待コードはまだありません。",
-    "failure": "招待コードを作成できません。接続と未使用コードの上限2個を確認してください。"
+    "failure": "招待コードを作成できません。接続と未使用コードの上限2個を確認してください。",
+    "share": "招待を共有",
+    "shareMessage": "招待制コミュニティ OTKr に参加しませんか。招待コード {code} を入力してください：{url}",
+    "copyLink": "招待リンクをコピー",
+    "pasteCode": "貼り付け"
   },
   "Parity": {
     "usernameMin": "ユーザー名は3文字以上にしてください。",
@@ -741,7 +759,9 @@
     "tab_people": "ユーザー",
     "tab_tags": "タグ",
     "noResults": "結果が見つかりませんでした。",
-    "trending": "トレンド"
+    "trending": "トレンド",
+    "recent": "最近の検索",
+    "clearRecent": "クリア"
   },
   "Tag": {
     "postCount": "{count} 件の投稿",

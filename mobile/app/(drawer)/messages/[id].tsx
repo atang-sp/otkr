@@ -1,18 +1,20 @@
 import { useLanguage } from '../../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Keyboard } from 'react-native';
-import { useLocalSearchParams, Stack, useFocusEffect } from 'expo-router';
+import { View, Text, FlatList, ActivityIndicator, TextInput, TouchableOpacity, KeyboardAvoidingView, Keyboard, Alert } from 'react-native';
+import { useLocalSearchParams, Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, useRef, useEffect } from 'react';
 import { supabase } from '../../../utils/supabase';
-import { Send } from 'lucide-react-native';
+import { MoreHorizontal, Send } from 'lucide-react-native';
 import { randomUUID } from 'expo-crypto';
-import { markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, getConversationParticipants, type Message, type MessageCursor } from '@otkr/api';
+import { blockUser, markMessagesRead, mergeMessages, sendTextMessage, loadMessagePage, catchUpMessages, getConversationParticipants, submitReport, type Message, type MessageCursor } from '@otkr/api';
 import { observeForeground } from '../../../utils/foreground';
 import { formatTime } from '../../../utils/time';
 import { useColorScheme } from 'nativewind';
 import { useQuery } from '../../../hooks/useQuery';
 import { invalidateQueries, peekQuery, setQueryData } from '../../../utils/query-cache';
 import { useAccountNavigation } from '../../../components/AccountNavigation';
+import ActionSheet from '../../../components/ActionSheet';
+import ReportReasonSheet from '../../../components/ReportReasonSheet';
 
 type ChatState = { messages: Message[]; hasOlder: boolean };
 
@@ -22,15 +24,19 @@ export default function ChatScreen() {
 }
 
 function ChatConversation({ id }: { id: string }) {
-  const { t, locale } = useLanguage();
+  const { t, locale, errorText } = useLanguage();
   const { colorScheme } = useColorScheme();
   const headerHeight = useHeaderHeight();
+  const router = useRouter();
   const { session, refreshUnread } = useAccountNavigation();
   const userId = session?.user.id ?? null;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [error, setError] = useState('');
+  const [menuVisible, setMenuVisible] = useState(false);
+  const [reportVisible, setReportVisible] = useState(false);
+  const [blocking, setBlocking] = useState(false);
   const active = useRef(false);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -86,6 +92,49 @@ function ChatConversation({ id }: { id: string }) {
   const otherUsername = participants.data
     ? (participants.data.participant1_id === userId ? participants.data.participant2 : participants.data.participant1)?.username || null
     : null;
+  const otherId = participants.data && userId
+    ? (participants.data.participant1_id === userId ? participants.data.participant2_id : participants.data.participant1_id)
+    : null;
+
+  const handleBlockFromChat = () => {
+    if (!userId || !otherId || !otherUsername || blocking) return;
+    Alert.alert(t('Block User'), t('Chat.blockUserConfirm'), [
+      { text: t('Cancel'), style: 'cancel' },
+      {
+        text: t('Block'),
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            setBlocking(true);
+            try {
+              await blockUser(supabase, userId, otherId);
+              invalidateQueries('conversations:');
+              invalidateQueries('chat:');
+              invalidateQueries('feed:');
+              invalidateQueries('profile:');
+              invalidateQueries('post:');
+              invalidateQueries('tag:');
+              router.dismissTo('/(drawer)/(tabs)/messages');
+            } catch (cause) {
+              Alert.alert(t('Error'), errorText(cause));
+            } finally {
+              if (alive.current) setBlocking(false);
+            }
+          })();
+        },
+      },
+    ]);
+  };
+
+  const handleReportFromChat = async (reason: string) => {
+    if (!otherId) return;
+    try {
+      await submitReport(supabase, 'user', otherId, reason);
+      Alert.alert(t('Reported'), t('Profile.userReported'));
+    } catch (cause) {
+      Alert.alert(t('Error'), errorText(cause));
+    }
+  };
 
   const mergeIncoming = useCallback((incoming: Message[]) => {
     if (!chatKey) return;
@@ -168,7 +217,23 @@ function ChatConversation({ id }: { id: string }) {
   const errorMessage = chat.error ? t('Chat.loadError') : error;
 
   return <KeyboardAvoidingView className="flex-1 bg-background" behavior="padding" keyboardVerticalOffset={headerHeight}>
-    <Stack.Screen options={{ title: otherUsername || t('Sidebar.messages'), headerStyle: { backgroundColor: '#000' }, headerTintColor: '#fff' }} />
+    <Stack.Screen options={{
+      title: otherUsername || t('Sidebar.messages'),
+      headerStyle: { backgroundColor: '#000' },
+      headerTintColor: '#fff',
+      headerRight: otherUsername ? () => (
+        <TouchableOpacity
+          testID="chat-menu"
+          accessibilityRole="button"
+          accessibilityLabel={t('More Options')}
+          disabled={blocking}
+          onPress={() => setMenuVisible(true)}
+          style={{ minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <MoreHorizontal size={22} color="#fff" />
+        </TouchableOpacity>
+      ) : undefined,
+    }} />
     {!!errorMessage && <TouchableOpacity onPress={() => void revalidate()} accessibilityRole="button" className="p-3"><Text className="text-rose-400">{errorMessage} {t('Mobile.retry')}</Text></TouchableOpacity>}
     {chat.loading ? <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color={colorScheme === 'dark' ? '#ffffff' : '#000000'} /></View> : <FlatList
       testID="chat-history" data={messages} keyExtractor={item => item.id} inverted keyboardShouldPersistTaps="handled"
@@ -188,5 +253,22 @@ function ChatConversation({ id }: { id: string }) {
         <Send size={20} color={text.trim() ? 'white' : '#666'} />
       </TouchableOpacity>
     </View>
+    <ActionSheet
+      visible={menuVisible}
+      title={t('More Options')}
+      options={[
+        ...(otherUsername ? [{ text: t('Discover.viewProfile'), testID: 'chat-view-profile', onPress: () => router.push(`/profile/${otherUsername}`) }] : []),
+        { text: t('Profile.reportUser'), destructive: true, testID: 'chat-report-user', onPress: () => setReportVisible(true) },
+        { text: t('Profile.blockUser'), destructive: true, testID: 'chat-block-user', disabled: blocking, onPress: handleBlockFromChat },
+      ]}
+      onClose={() => setMenuVisible(false)}
+    />
+    <ReportReasonSheet
+      visible={reportVisible}
+      title={t('Profile.reportUser')}
+      message={t('Profile.reportUserReason')}
+      onClose={() => setReportVisible(false)}
+      onSelect={reason => { void handleReportFromChat(reason); }}
+    />
   </KeyboardAvoidingView>;
 }

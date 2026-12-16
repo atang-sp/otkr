@@ -190,7 +190,7 @@ const titles: Record<string, string> = {
   "/settings/blocks": "已屏蔽用户",
   "/settings/muted-tags": "屏蔽标签",
   "/settings/invites": "邀请好友",
-  "/settings/reset-password": "修改密码",
+  "/settings/reset-password": "Settings.resetPassword",
   "/asks/inbox": "提问箱",
   "/admin/reports": "Admin.reportsTitle",
   "/create": "发布动态",
