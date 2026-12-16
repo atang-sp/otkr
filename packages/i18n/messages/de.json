@@ -297,7 +297,8 @@
     "revealContent": "Zum Anzeigen tippen",
     "switchToCarousel": "Karussell-Ansicht",
     "switchToGrid": "Raster-Ansicht",
-    "closeGallery": "Schließen"
+    "closeGallery": "Schließen",
+    "blockAuthor": "@{username} blockieren"
   },
   "Mobile": {
     "p0": "Fehler",
@@ -744,7 +745,13 @@
   },
   "Tag": {
     "postCount": "{count} Beiträge",
-    "empty": "Noch keine Beiträge mit diesem Tag."
+    "empty": "Noch keine Beiträge mit diesem Tag.",
+    "hide": "Tag verbergen",
+    "blur": "Tag verwischen",
+    "unfilter": "Filter entfernen",
+    "followed": "Gefolgte Tags",
+    "follow": "Tag folgen",
+    "unfollow": "Tag nicht mehr folgen"
   },
   "Discover": {
     "regionCount": "{region} hat {count} Personen auf OTKr",
@@ -905,5 +912,48 @@
     "noteTooLong": "Die Moderationsnotiz darf höchstens 1000 Zeichen lang sein.",
     "confirmBanWarning": "Dies sperrt das Konto und eingeladene Folgekonten dauerhaft.",
     "backHome": "Zurück"
+  },
+  "Safety": {
+    "title": "Sicherheit & Einvernehmen",
+    "ageGateTitle": "Nur für Erwachsene (18+)",
+    "ageGateIntro": "OTKr ist eine einladungsbasierte Community für einvernehmliche Erwachsene. Hier gibt es Inhalte für Erwachsene und sensible Themen.\n\nMit dem Eintritt bestätigst du, dass du mindestens 18 Jahre alt (oder nach lokalem Recht volljährig) bist und die Community-Regeln akzeptierst.",
+    "ageGateConfirm": "Ich bin 18 oder älter — eintreten",
+    "ageGateExit": "Ich bin unter 18 — beenden",
+    "ageGateExitMessage": "OTKr ist nur für Erwachsene. Bitte schließe die App.",
+    "ruleConsentTitle": "Einvernehmen zuerst",
+    "ruleConsentBody": "Alle hier sind erwachsen. Respektiere Grenzen, Safewörter und das Recht, jederzeit Nein zu sagen. Übe niemals Druck aus und stelle niemanden bloß.",
+    "ruleMinorsTitle": "Keine Minderjährigen, keine nicht-einvernehmlichen Inhalte",
+    "ruleMinorsBody": "Jede sexuelle Darstellung von Minderjährigen oder ohne Einvernehmen geteilte Inhalte wird entfernt und kann den Behörden gemeldet werden.",
+    "rulePrivacyTitle": "Privatsphäre schützen",
+    "rulePrivacyBody": "Mache keine Screenshots von Fotos, Standort oder privaten Chats anderer und verbreite sie nicht außerhalb der Community.",
+    "ruleRespectTitle": "Respektvoll bleiben",
+    "ruleRespectBody": "Keine Belästigung, Hass, Doxxing oder unerwünschte explizite Inhalte. Markiere sensible Beiträge mit dem NSFW-Schalter.",
+    "ruleReportTitle": "Jederzeit melden und blockieren",
+    "ruleReportBody": "Blockiere Autor*innen oder melde Inhalte über das Beitragsmenü. Admins prüfen Meldungen; blockierte Personen können dich weder sehen noch kontaktieren.",
+    "footnote": "Wenn du dich unsicher fühlst, beende die Interaktion, blockiere das Konto und melde es den Admins."
+  },
+  "Drafts": {
+    "title": "Entwürfe",
+    "saveButton": "Entwurf speichern",
+    "saving": "Speichern…",
+    "savedStatus": "Gespeichert",
+    "empty": "Noch keine Entwürfe.",
+    "emptyHint": "Entwürfe speichern nur Text auf diesem Gerät. Bilder werden nicht gespeichert.",
+    "textOnlyHint": "Entwürfe speichern nur Text; Fotos müssen nach dem Wiederherstellen erneut hinzugefügt werden.",
+    "deleteTitle": "Entwurf löschen?",
+    "deleteBody": "Dieser Entwurf wird von diesem Gerät entfernt.",
+    "delete": "Löschen",
+    "untitled": "Unbenannter Entwurf",
+    "banner": "Unveröffentlichte Entwürfe: {count}",
+    "edit": "Bearbeiten"
+  },
+  "Share": {
+    "post": "Beitrag teilen",
+    "profile": "Profil teilen",
+    "copyPostLink": "Beitragslink kopieren",
+    "linkCopiedTitle": "Link kopiert",
+    "shareFailed": "Das Teilen-Menü konnte nicht geöffnet werden.",
+    "postMessage": "{username} auf OTKr\n{url}",
+    "profileMessage": "@{username} auf OTKr folgen\n{url}"
   }
 }

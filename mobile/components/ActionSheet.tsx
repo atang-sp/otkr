@@ -1,4 +1,4 @@
-import { Modal, Pressable, Text, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, TouchableOpacity } from 'react-native';
 import { useLanguage } from './Language';
 
 export interface ActionSheetOption {
@@ -33,7 +33,7 @@ export default function ActionSheet({ visible, title, message, options, onClose 
           {!!message && (
             <Text className="text-muted-foreground text-sm text-center mt-1">{message}</Text>
           )}
-          <View className="mt-4 gap-2">
+          <ScrollView className="mt-4" style={{ maxHeight: 420 }} contentContainerStyle={{ gap: 8 }}>
             {options.map((option, index) => (
               <TouchableOpacity
                 key={`${option.text}-${index}`}
@@ -52,14 +52,14 @@ export default function ActionSheet({ visible, title, message, options, onClose 
                 </Text>
               </TouchableOpacity>
             ))}
-            <TouchableOpacity
-              accessibilityRole="button"
-              onPress={onClose}
-              className="py-3.5 items-center mt-1"
-            >
-              <Text className="text-muted-foreground font-medium">{t('Cancel')}</Text>
-            </TouchableOpacity>
-          </View>
+          </ScrollView>
+          <TouchableOpacity
+            accessibilityRole="button"
+            onPress={onClose}
+            className="py-3.5 items-center mt-1"
+          >
+            <Text className="text-muted-foreground font-medium">{t('Cancel')}</Text>
+          </TouchableOpacity>
         </Pressable>
       </Pressable>
     </Modal>

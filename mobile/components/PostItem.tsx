@@ -12,7 +12,9 @@ import { serverOperation } from '../utils/server';
 import { formatRelativeTime } from '../utils/time';
 import MarkdownContent from './MarkdownContent';
 import { useAccountNavigation } from './AccountNavigation';
-import { RequestOutcomeUnknownError, getPostMediaItems, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport } from '@otkr/api';
+import { RequestOutcomeUnknownError, getPostMediaItems, toggleLike as apiToggleLike, toggleRepost as apiToggleRepost, toggleBookmark as apiToggleBookmark, submitReport, blockUser } from '@otkr/api';
+import { postShareUrl } from '../utils/share-links';
+import { copyShareLink, shareContent } from '../utils/share';
 import type { PostWithAuthor, TrailPost } from '@otkr/types';
 import PreferenceBottleGrid from './PreferenceBottleGrid';
 import ActionSheet, { type ActionSheetOption } from './ActionSheet';
@@ -137,6 +139,43 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       Alert.alert(t("Error"), errorText(error));
     } finally { reportPending.current = false; }
   };
+  const handleSharePost = async () => {
+    const url = postShareUrl(item.id);
+    const outcome = await shareContent({
+      title: t('Share.post'),
+      message: t('Share.postMessage', { username, url }),
+      url,
+    });
+    if (outcome === 'copied') Alert.alert(t('Share.linkCopiedTitle'), url);
+    else if (outcome === 'failed') Alert.alert(t('Error'), t('Share.shareFailed'));
+  };
+  const handleCopyPostLink = async () => {
+    const url = postShareUrl(item.id);
+    if (await copyShareLink(url)) Alert.alert(t('Share.linkCopiedTitle'), url);
+    else Alert.alert(t('Error'), t('Parity.copyFailed'));
+  };
+  const handleBlockAuthor = () => {
+    if (!currentUserId || currentUserId === item.author_id) return;
+    Alert.alert(t('Block User'), t('Block this user? Manage blocked users in Settings.'), [
+      { text: t('Cancel'), style: 'cancel' },
+      {
+        text: t('Block'),
+        style: 'destructive',
+        onPress: () => {
+          void (async () => {
+            try {
+              await blockUser(supabase, currentUserId, item.author_id);
+              invalidatePostCaches();
+              if (isDetail) router.dismissTo('/(drawer)/(tabs)');
+              else onDeleted?.();
+            } catch (error) {
+              Alert.alert(t('Error'), errorText(error));
+            }
+          })();
+        },
+      },
+    ]);
+  };
   const menuOptions: ActionSheetOption[] = [
     ...(currentUserId === item.author_id
       ? [
@@ -150,6 +189,11 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
             ]),
           },
         ]
+      : []),
+    { text: t('Share.post'), onPress: () => { void handleSharePost(); } },
+    { text: t('Share.copyPostLink'), onPress: () => { void handleCopyPostLink(); } },
+    ...(currentUserId && currentUserId !== item.author_id
+      ? [{ text: t('Post.blockAuthor', { username }), destructive: true, onPress: handleBlockAuthor }]
       : []),
     { text: t("Report Post"), destructive: true, onPress: () => setReportVisible(true) },
   ];

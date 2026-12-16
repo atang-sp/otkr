@@ -20,6 +20,7 @@ export default function AppStackLayout() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="my-profile" />
         <Stack.Screen name="create" />
+        <Stack.Screen name="drafts" />
         <Stack.Screen name="search" />
         <Stack.Screen name="post/[id]/index" />
         <Stack.Screen name="post/[id]/edit" />
@@ -43,6 +44,7 @@ export default function AppStackLayout() {
         <Stack.Screen name="settings/invites" />
         <Stack.Screen name="settings/reset-password" />
         <Stack.Screen name="settings/link-forum" />
+        <Stack.Screen name="safety" />
         <Stack.Screen name="about" />
       </Stack.Protected>
       <Stack.Protected guard={!session}>

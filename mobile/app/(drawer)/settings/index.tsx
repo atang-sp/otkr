@@ -197,6 +197,7 @@ export default function SettingsScreen() {
           <SettingItem IconComponent={LucideIcons.Ticket} title={t("Invites")} route="/settings/invites" />
           <SettingItem IconComponent={LucideIcons.Key} title={t("Reset Password")} route="/settings/reset-password" />
           <SettingItem IconComponent={LucideIcons.Link} title={t("关联论坛账号")} route="/settings/link-forum" />
+          <SettingItem IconComponent={LucideIcons.ShieldCheck} title={t("Safety.title")} route="/safety" />
         </View>
 
         <TouchableOpacity 

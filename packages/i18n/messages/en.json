@@ -297,7 +297,8 @@
     "revealContent": "Tap to reveal",
     "switchToCarousel": "Carousel view",
     "switchToGrid": "Grid view",
-    "closeGallery": "Close"
+    "closeGallery": "Close",
+    "blockAuthor": "Block @{username}"
   },
   "Bottle": {
     "page_title": "Attribute Test (Demo)",
@@ -744,7 +745,13 @@
   },
   "Tag": {
     "postCount": "{count} posts",
-    "empty": "No posts with this tag yet."
+    "empty": "No posts with this tag yet.",
+    "hide": "Hide tag",
+    "blur": "Blur tag",
+    "unfilter": "Remove filter",
+    "followed": "Followed tags",
+    "follow": "Follow tag",
+    "unfollow": "Unfollow tag"
   },
   "Discover": {
     "regionCount": "{region} has {count} people on OTKr",
@@ -905,5 +912,48 @@
     "noteTooLong": "Moderation note cannot exceed 1000 characters.",
     "confirmBanWarning": "This permanently bans the account and downstream invited users.",
     "backHome": "Go back"
+  },
+  "Safety": {
+    "title": "Safety & Consent",
+    "ageGateTitle": "Adults only (18+)",
+    "ageGateIntro": "OTKr is an invite-only community for consenting adults. This space includes adult and sensitive themes.\n\nBy entering, you confirm that you are at least 18 years old (or the age of majority where you live) and agree to the community guidelines.",
+    "ageGateConfirm": "I am 18 or older — enter",
+    "ageGateExit": "I am under 18 — exit",
+    "ageGateExitMessage": "OTKr is for adults only. Please close the app.",
+    "ruleConsentTitle": "Consent comes first",
+    "ruleConsentBody": "Everyone here is an adult. Respect limits, safewords, and the right to say no at any time. Never pressure or expose anyone.",
+    "ruleMinorsTitle": "No minors, no non-consensual content",
+    "ruleMinorsBody": "Any sexual content involving minors, or content shared without consent, will be removed and may be reported to authorities.",
+    "rulePrivacyTitle": "Protect privacy",
+    "rulePrivacyBody": "Do not screenshot, repost, or share others' photos, location, or private chats outside the community.",
+    "ruleRespectTitle": "Keep it respectful",
+    "ruleRespectBody": "No harassment, hate, doxxing, or unsolicited explicit content. Mark sensitive posts with the NSFW switch.",
+    "ruleReportTitle": "Report and block freely",
+    "ruleReportBody": "Use the post menu to block an author or report content. Admins review reports, and blocked users cannot see you or contact you.",
+    "footnote": "If you ever feel unsafe, stop interacting, block the account, and report it to the admins."
+  },
+  "Drafts": {
+    "title": "Drafts",
+    "saveButton": "Save draft",
+    "saving": "Saving…",
+    "savedStatus": "Saved",
+    "empty": "No drafts yet.",
+    "emptyHint": "Drafts keep your text on this device. Images are not saved.",
+    "textOnlyHint": "Drafts save text only; photos need to be added again after restoring.",
+    "deleteTitle": "Delete draft?",
+    "deleteBody": "This draft will be removed from this device.",
+    "delete": "Delete",
+    "untitled": "Untitled draft",
+    "banner": "Unpublished drafts: {count}",
+    "edit": "Edit"
+  },
+  "Share": {
+    "post": "Share post",
+    "profile": "Share profile",
+    "copyPostLink": "Copy post link",
+    "linkCopiedTitle": "Link copied",
+    "shareFailed": "Could not open the share sheet.",
+    "postMessage": "{username} on OTKr\n{url}",
+    "profileMessage": "Follow @{username} on OTKr\n{url}"
   }
 }

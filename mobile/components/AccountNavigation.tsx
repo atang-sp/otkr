@@ -27,10 +27,12 @@ import {
   Search,
   Settings,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   User,
   X,
   Info,
+  FileText,
 } from "lucide-react-native";
 import type { Session } from "@supabase/supabase-js";
 import type { Database } from "@otkr/types";
@@ -192,8 +194,10 @@ const titles: Record<string, string> = {
   "/asks/inbox": "提问箱",
   "/admin/reports": "Admin.reportsTitle",
   "/create": "发布动态",
+  "/drafts": "Drafts.title",
   "/bottles/templates": "选择喜好模板",
   "/about": "Sidebar.about",
+  "/safety": "Safety.title",
   "/login": "登录",
   "/register": "注册",
   "/forgot-password": "找回密码",
@@ -326,12 +330,14 @@ export function AppHeader({
 const menuItems = [
   { href: "/(drawer)/(tabs)", label: "首页", Icon: Home, path: "/" },
   { href: "/my-profile", label: "个人主页", Icon: User, path: "/my-profile" },
+  { href: "/drafts", label: "Drafts.title", Icon: FileText, path: "/drafts" },
   { href: "/bottles", label: "SP 喜好瓶子", Icon: Sparkles, path: "/bottles" },
   { href: "/discover", label: "发现", Icon: Compass, path: "/discover" },
   { href: "/notifications", label: "通知", Icon: Bell, path: "/notifications" },
   { href: "/messages", label: "私信", Icon: MessageCircle, path: "/messages" },
   { href: "/asks/inbox", label: "提问箱", Icon: Mail, path: "/asks/inbox" },
   { href: "/settings", label: "设置", Icon: Settings, path: "/settings" },
+  { href: "/safety", label: "Safety.title", Icon: ShieldCheck, path: "/safety" },
   { href: "/about", label: "Sidebar.about", Icon: Info, path: "/about" },
 ] as const;
 

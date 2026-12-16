@@ -16,6 +16,8 @@ import { StatusBar } from 'expo-status-bar';
 import { AccountDrawerContent, AccountNavigationProvider } from '../components/AccountNavigation';
 import { LanguageProvider } from "../components/Language";
 import { ContentPreferencesProvider } from '../components/ContentPreferences';
+import AgeGate from '../components/AgeGate';
+import { hasConfirmedAge } from '../utils/age-gate';
 import "../global.css";
 
 Notifications.setNotificationHandler({
@@ -31,6 +33,7 @@ export default function RootLayout() {
   const rootNavState = useRootNavigationState();
   const navReady = Boolean(rootNavState?.key);
   const [session, setSession] = useState<Session | null>(null);
+  const [ageConfirmed, setAgeConfirmed] = useState<boolean | null>(null);
   const [initialized, setInitialized] = useState(false);
   const sessionRef = useRef<Session | null>(null);
   const readyRef = useRef(false);
@@ -113,8 +116,12 @@ export default function RootLayout() {
     void Promise.all([
       hydrateQueryCacheFromStorage().catch(() => {}),
       hydrateContentPreferencesFromStorage().catch(() => {}),
+      hasConfirmedAge().catch(() => false),
     ])
-      .then(() => supabase.auth.getSession())
+      .then(async ([, , confirmed]) => {
+        if (!cancelled) setAgeConfirmed(confirmed);
+        return supabase.auth.getSession();
+      })
       .then(({ data: { session } }) => finish(session))
       .catch(() => finish(null));
 
@@ -143,12 +150,12 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <AccountNavigationProvider session={session}>
       <ContentPreferencesProvider userId={session?.user.id}><LanguageProvider>
-        <Drawer initialRouteName="(drawer)" drawerContent={(props) => <AccountDrawerContent {...props} />}
+        {ageConfirmed ? <Drawer initialRouteName="(drawer)" drawerContent={(props) => <AccountDrawerContent {...props} />}
           screenOptions={{ headerShown: false, drawerType: 'front', drawerStyle: { backgroundColor: '#09090b', width: '85%', maxWidth: 360 } }}>
           <Drawer.Screen name="(drawer)" />
           <Drawer.Screen name="auth/callback" options={{ drawerItemStyle: { display: 'none' } }} />
           <Drawer.Screen name="index" options={{ drawerItemStyle: { display: 'none' } }} />
-        </Drawer>
+        </Drawer> : <AgeGate onConfirmed={() => setAgeConfirmed(true)} />}
       </LanguageProvider></ContentPreferencesProvider>
       </AccountNavigationProvider>
     </GestureHandlerRootView>

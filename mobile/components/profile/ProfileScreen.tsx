@@ -1,10 +1,12 @@
 import { useLanguage } from '../Language';
-import { View, Text, ActivityIndicator, Image, TouchableOpacity, ScrollView } from 'react-native';
+import { Alert, View, Text, ActivityIndicator, Image, TouchableOpacity, ScrollView } from 'react-native';
 import PostItem from '../PostItem';
 import type { Database, Profile, PostWithAuthor } from '@otkr/types';
 import BottlePoster from '../BottlePoster';
 import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../../utils/preference-bottles';
 import { localizePronouns, localizeRole } from '../../utils/profile-labels';
+import { profileShareUrl } from '../../utils/share-links';
+import { shareContent } from '../../utils/share';
 import * as LucideIcons from 'lucide-react-native';
 import { PostList } from '../PostList';
 import { Link, useRouter } from 'expo-router';
@@ -87,6 +89,19 @@ export function ProfileScreen({
     );
   }
 
+  const handleShareProfile = () => {
+    const shareUsername = profile.username;
+    const url = profileShareUrl(shareUsername);
+    void shareContent({
+      title: t('Share.profile'),
+      message: t('Share.profileMessage', { username: shareUsername, url }),
+      url,
+    }).then(outcome => {
+      if (outcome === 'copied') Alert.alert(t('Share.linkCopiedTitle'), url);
+      else if (outcome === 'failed') Alert.alert(t('Error'), t('Share.shareFailed'));
+    });
+  };
+
   return (
     <View className="flex-1 bg-background">
       <PostList<PostWithAuthor | ProfileBottle>
@@ -142,7 +157,18 @@ export function ProfileScreen({
                 </View>
               )}
             </View>
-            <Text className="text-xl font-bold text-foreground mb-1">{profile.username}</Text>
+            <View className="flex-row items-center justify-between mb-1">
+              <Text className="text-xl font-bold text-foreground flex-1 mr-2">{profile.username}</Text>
+              <TouchableOpacity
+                testID="profile-share"
+                accessibilityRole="button"
+                accessibilityLabel={t('Share.profile')}
+                onPress={handleShareProfile}
+                className="w-10 h-10 rounded-full bg-muted items-center justify-center"
+              >
+                <LucideIcons.Share2 size={18} color="#a1a1aa" />
+              </TouchableOpacity>
+            </View>
             <Text className="text-sm text-muted-foreground mb-3">{t("@")}{profile.username}</Text>
 
             <View className="flex-row gap-4 mb-3">

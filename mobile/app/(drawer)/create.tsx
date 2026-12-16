@@ -2,7 +2,7 @@ import MarkdownEditor from "../../components/MarkdownEditor";
 import { useLanguage } from '../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Image, Switch } from 'react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
@@ -33,6 +33,8 @@ import { PostGallery } from '../../components/PostGallery';
 import MarkdownContent from '../../components/MarkdownContent';
 import { bottleText, shouldLocalizeBottleTemplate } from '../../utils/preference-bottles';
 import { invalidateQueries } from '../../utils/query-cache';
+import { deleteDraftById, loadDrafts, saveDraft } from '../../utils/draft-storage';
+import { hasDraftContent, type DraftInput, type PostDraft } from '../../utils/draft-model';
 
 interface ComposerImage {
   localId: string;
@@ -42,11 +44,11 @@ interface ComposerImage {
 }
 
 export default function CreatePostScreen() {
-  const { ask_ids, parent_post_id } = useLocalSearchParams<{ ask_ids?: string; parent_post_id?: string }>();
-  return <Composer key={(ask_ids || '') + ':' + (parent_post_id || '')} ask_ids={ask_ids} parent_post_id={parent_post_id} />;
+  const { ask_ids, parent_post_id, draft_id } = useLocalSearchParams<{ ask_ids?: string; parent_post_id?: string; draft_id?: string }>();
+  return <Composer key={(ask_ids || '') + ':' + (parent_post_id || '') + ':' + (draft_id || '')} ask_ids={ask_ids} parent_post_id={parent_post_id} draft_id={draft_id} />;
 }
 
-function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_id?: string }) {
+function Composer({ ask_ids, parent_post_id, draft_id }: { ask_ids?: string; parent_post_id?: string; draft_id?: string }) {
   const { t, errorText } = useLanguage();
   const { session, refreshUnread } = useAccountNavigation();
   const userId = session?.user.id ?? null;
@@ -77,6 +79,22 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
   const router = useRouter();
   const { settings, refresh } = useContentPreferences();
 
+  const draftsEnabled = !ask_ids && !parent_post_id && !!userId;
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftStatus, setDraftStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [draftCount, setDraftCount] = useState(0);
+  const draftRef = useRef<Pick<PostDraft, 'id' | 'createdAt'> | null>(null);
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const draftPayloadRef = useRef<DraftInput | null>(null);
+  const lastSavedDraftRef = useRef('');
+  const draftsPublishedRef = useRef(false);
+  const aliveRef = useRef(true);
+
+  useEffect(() => {
+    aliveRef.current = true;
+    return () => { aliveRef.current = false; };
+  }, []);
+
   const updateImages = (updater: (prev: ComposerImage[]) => ComposerImage[]) => {
     const next = updater(imagesRef.current);
     imagesRef.current = next;
@@ -89,6 +107,127 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       initializedPreference.current = true;
     }
   }, [settings]);
+
+  useEffect(() => {
+    let active = true;
+    async function restoreDraft() {
+      if (!draftsEnabled || !userId) {
+        if (active) setDraftReady(true);
+        return;
+      }
+      const list = await loadDrafts(userId);
+      if (!active) return;
+      setDraftCount(list.length);
+      const target = draft_id ? list.find(item => item.id === draft_id) : null;
+      if (target) {
+        initializedPreference.current = true;
+        setTitle(target.title);
+        setContent(target.caption);
+        setTagsText(target.tags);
+        setVisibility(target.visibility);
+        setIsNsfw(target.isNsfw);
+        setSelectedBottleId(target.selectedBottleId);
+        draftRef.current = { id: target.id, createdAt: target.createdAt };
+        lastSavedDraftRef.current = JSON.stringify({
+          title: target.title,
+          caption: target.caption,
+          tags: target.tags,
+          visibility: target.visibility,
+          isNsfw: target.isNsfw,
+          selectedBottleId: target.selectedBottleId,
+        } satisfies DraftInput);
+      } else {
+        lastSavedDraftRef.current = JSON.stringify({
+          title: '',
+          caption: '',
+          tags: '',
+          visibility: 'public',
+          isNsfw: false,
+          selectedBottleId: null,
+        } satisfies DraftInput);
+      }
+      setDraftReady(true);
+    }
+    void restoreDraft().catch(() => { if (active) setDraftReady(true); });
+    return () => { active = false; };
+  }, [draft_id, draftsEnabled, userId]);
+
+  const persistDraft = useCallback(async (input: DraftInput, serialized: string) => {
+    if (!userId || draftsPublishedRef.current) return;
+    try {
+      const saved = await saveDraft(userId, input, draftRef.current);
+      if (draftsPublishedRef.current) {
+        await deleteDraftById(userId, saved.id).catch(() => {});
+        return;
+      }
+      draftRef.current = { id: saved.id, createdAt: saved.createdAt };
+      lastSavedDraftRef.current = serialized;
+      if (aliveRef.current) setDraftStatus('saved');
+      const list = await loadDrafts(userId);
+      if (aliveRef.current) setDraftCount(list.length);
+    } catch {
+      if (aliveRef.current) setDraftStatus('idle');
+    }
+  }, [userId]);
+
+  useEffect(() => {
+    if (!draftsEnabled || !userId || !draftReady || draftsPublishedRef.current) return;
+    const input: DraftInput = { title, caption: content, tags: tagsText, visibility, isNsfw, selectedBottleId };
+    const serialized = JSON.stringify(input);
+    if (serialized === lastSavedDraftRef.current) return;
+    draftPayloadRef.current = input;
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    if (!hasDraftContent(input)) {
+      draftTimer.current = setTimeout(() => {
+        draftTimer.current = null;
+        lastSavedDraftRef.current = serialized;
+        setDraftStatus('idle');
+        const existingId = draftRef.current?.id;
+        if (existingId) {
+          draftRef.current = null;
+          void deleteDraftById(userId, existingId)
+            .then(list => { if (aliveRef.current) setDraftCount(list.length); })
+            .catch(() => {});
+        }
+      }, 600);
+      return;
+    }
+    draftTimer.current = setTimeout(() => {
+      draftTimer.current = null;
+      setDraftStatus('saving');
+      void persistDraft(input, serialized);
+    }, 600);
+  }, [content, draftReady, draftsEnabled, isNsfw, persistDraft, selectedBottleId, tagsText, title, userId, visibility]);
+
+  useEffect(() => {
+    if (!draftsEnabled || !userId) return;
+    return () => {
+      if (!draftTimer.current) return;
+      clearTimeout(draftTimer.current);
+      draftTimer.current = null;
+      const input = draftPayloadRef.current;
+      if (!draftsPublishedRef.current && input) {
+        if (hasDraftContent(input)) {
+          void saveDraft(userId, input, draftRef.current).catch(() => {});
+        } else if (draftRef.current) {
+          const emptyDraftId = draftRef.current.id;
+          draftRef.current = null;
+          void deleteDraftById(userId, emptyDraftId).catch(() => {});
+        }
+      }
+    };
+  }, [draftsEnabled, userId]);
+
+  const handleSaveDraft = async () => {
+    if (!draftsEnabled || !userId || loading || publishedId || draftsPublishedRef.current) return;
+    const input: DraftInput = { title, caption: content, tags: tagsText, visibility, isNsfw, selectedBottleId };
+    if (!hasDraftContent(input)) return;
+    draftPayloadRef.current = input;
+    if (draftTimer.current) { clearTimeout(draftTimer.current); draftTimer.current = null; }
+    setDraftStatus('saving');
+    await persistDraft(input, JSON.stringify(input));
+  };
+
   useEffect(() => {
     let active = true;
     async function loadContext() {
@@ -259,6 +398,14 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       const post = await serverOperation<{ id: string }>('/api/posts', { body: form, trackOutcome: true });
       if (!post || typeof post.id !== 'string' || !post.id) throw new RequestOutcomeUnknownError();
       setPublishedId(post.id);
+      draftsPublishedRef.current = true;
+      if (draftTimer.current) { clearTimeout(draftTimer.current); draftTimer.current = null; }
+      draftPayloadRef.current = null;
+      if (draftsEnabled && userId && draftRef.current) {
+        const draftIdToDelete = draftRef.current.id;
+        draftRef.current = null;
+        void deleteDraftById(userId, draftIdToDelete).catch(() => {});
+      }
       invalidateQueries('feed:');
       invalidateQueries('tag:');
       invalidateQueries('profile:');
@@ -283,7 +430,41 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
 
   return <KeyboardAvoidingView keyboardVerticalOffset={headerHeight} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} className="flex-1 bg-background">
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 64 }}>
-      <Text className="text-2xl font-bold text-foreground mb-4">{t("Create New Post")}</Text>
+      <Text className="text-2xl font-bold text-foreground mb-3">{t("Create New Post")}</Text>
+      {draftsEnabled && (
+        <View className="mb-3">
+          <View className="flex-row items-center justify-between">
+            <TouchableOpacity testID="composer-open-drafts" accessibilityRole="button" onPress={() => router.push('/drafts')} className="flex-row items-center py-2">
+              <LucideIcons.FileText size={16} color="#fb7185" />
+              <Text className="text-rose-400 font-semibold ml-1.5">{t('Drafts.title')}{draftCount > 0 ? ` (${draftCount})` : ''}</Text>
+            </TouchableOpacity>
+            <View className="flex-row items-center gap-2">
+              {draftStatus !== 'idle' && (
+                <Text testID="composer-draft-status" className="text-xs text-muted-foreground">
+                  {t(draftStatus === 'saving' ? 'Drafts.saving' : 'Drafts.savedStatus')}
+                </Text>
+              )}
+              <TouchableOpacity
+                testID="composer-save-draft"
+                accessibilityRole="button"
+                onPress={() => void handleSaveDraft()}
+                disabled={loading || !canPublish}
+                className={`px-3 py-1.5 rounded-full bg-card border border-border ${loading || !canPublish ? 'opacity-50' : ''}`}
+              >
+                <Text className="text-xs font-semibold text-foreground">{t('Drafts.saveButton')}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+          {!draft_id && draftCount > 0 && (
+            <TouchableOpacity testID="composer-drafts-banner" accessibilityRole="button" onPress={() => router.push('/drafts')} className="mt-1 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30">
+              <Text className="text-amber-300 text-xs">{t('Drafts.banner', { count: draftCount })}</Text>
+            </TouchableOpacity>
+          )}
+          {!!draft_id && (
+            <Text className="text-muted-foreground text-xs mt-1">{t('Drafts.textOnlyHint')}</Text>
+          )}
+        </View>
+      )}
       {!!contextError && <TouchableOpacity accessibilityRole="button" onPress={() => setContextAttempt(value => value + 1)} className="p-3"><Text className="text-red-400">{contextError} {t('Mobile.retry')}</Text></TouchableOpacity>}
       {!contextReady && !contextError && <ActivityIndicator color="white" />}
       {source && (

@@ -297,7 +297,8 @@
     "revealContent": "Toca para mostrar",
     "switchToCarousel": "Vista carrusel",
     "switchToGrid": "Vista cuadrícula",
-    "closeGallery": "Cerrar"
+    "closeGallery": "Cerrar",
+    "blockAuthor": "Bloquear a @{username}"
   },
   "Mobile": {
     "p0": "Fallo",
@@ -744,7 +745,13 @@
   },
   "Tag": {
     "postCount": "{count} publicaciones",
-    "empty": "Aún no hay publicaciones con esta etiqueta."
+    "empty": "Aún no hay publicaciones con esta etiqueta.",
+    "hide": "Ocultar etiqueta",
+    "blur": "Difuminar etiqueta",
+    "unfilter": "Quitar filtro",
+    "followed": "Etiquetas seguidas",
+    "follow": "Seguir etiqueta",
+    "unfollow": "Dejar de seguir etiqueta"
   },
   "Discover": {
     "regionCount": "{region} tiene {count} personas en OTKr",
@@ -905,5 +912,48 @@
     "noteTooLong": "La nota de moderación no puede superar los 1000 caracteres.",
     "confirmBanWarning": "Esto suspende permanentemente la cuenta y los usuarios invitados por ella.",
     "backHome": "Volver"
+  },
+  "Safety": {
+    "title": "Seguridad y consentimiento",
+    "ageGateTitle": "Solo adultos (18+)",
+    "ageGateIntro": "OTKr es una comunidad por invitación para adultos que consienten. Aquí hay temas para adultos y contenido sensible.\n\nAl entrar confirmas que tienes al menos 18 años (o la mayoría de edad de tu país) y aceptas las normas de la comunidad.",
+    "ageGateConfirm": "Tengo 18 años o más — entrar",
+    "ageGateExit": "Tengo menos de 18 — salir",
+    "ageGateExitMessage": "OTKr es solo para adultos. Cierra la aplicación.",
+    "ruleConsentTitle": "El consentimiento es primero",
+    "ruleConsentBody": "Todas las personas aquí son adultas. Respeta los límites, las palabras de seguridad y el derecho a decir «no» en cualquier momento. Nunca presiones ni expongas a nadie.",
+    "ruleMinorsTitle": "Sin menores ni contenido no consentido",
+    "ruleMinorsBody": "Cualquier contenido sexual con menores o compartido sin consentimiento se eliminará y podrá denunciarse a las autoridades.",
+    "rulePrivacyTitle": "Protege la privacidad",
+    "rulePrivacyBody": "No hagas capturas ni compartas fotos, ubicación o chats privados de otras personas fuera de la comunidad.",
+    "ruleRespectTitle": "Mantén el respeto",
+    "ruleRespectBody": "Prohibidos el acoso, el odio, el doxxing y el contenido explícito no solicitado. Marca las publicaciones sensibles con el interruptor NSFW.",
+    "ruleReportTitle": "Denuncia y bloquea con libertad",
+    "ruleReportBody": "Usa el menú de la publicación para bloquear al autor o denunciar contenido. Los administradores revisan las denuncias y los usuarios bloqueados no pueden verte ni contactarte.",
+    "footnote": "Si alguna vez te sientes inseguro, deja de interactuar, bloquea la cuenta y denúncialo a los administradores."
+  },
+  "Drafts": {
+    "title": "Borradores",
+    "saveButton": "Guardar borrador",
+    "saving": "Guardando…",
+    "savedStatus": "Guardado",
+    "empty": "Aún no hay borradores.",
+    "emptyHint": "Los borradores guardan solo el texto en este dispositivo. Las imágenes no se guardan.",
+    "textOnlyHint": "Los borradores guardan solo texto; las fotos deben añadirse de nuevo tras restaurarlo.",
+    "deleteTitle": "¿Eliminar borrador?",
+    "deleteBody": "Este borrador se eliminará de este dispositivo.",
+    "delete": "Eliminar",
+    "untitled": "Borrador sin título",
+    "banner": "Borradores sin publicar: {count}",
+    "edit": "Editar"
+  },
+  "Share": {
+    "post": "Compartir publicación",
+    "profile": "Compartir perfil",
+    "copyPostLink": "Copiar enlace de la publicación",
+    "linkCopiedTitle": "Enlace copiado",
+    "shareFailed": "No se pudo abrir el menú para compartir.",
+    "postMessage": "{username} en OTKr\n{url}",
+    "profileMessage": "Sigue a @{username} en OTKr\n{url}"
   }
 }

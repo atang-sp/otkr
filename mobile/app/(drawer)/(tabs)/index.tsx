@@ -1,5 +1,5 @@
 import { useLanguage } from '../../../components/Language';
-import { View, Text, ActivityIndicator, RefreshControl, TouchableOpacity } from 'react-native';
+import { View, Text, ActivityIndicator, RefreshControl, TouchableOpacity, ScrollView } from 'react-native';
 import { loadPostPage, normalizeTags, getTrendingTags, type TimelineCursor } from '@otkr/api';
 import type { PostWithAuthor } from '@otkr/types';
 import { FlashList } from '@shopify/flash-list';
@@ -10,6 +10,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useColorScheme } from 'nativewind';
 import { useAccountNavigation } from '../../../components/AccountNavigation';
 import { useQuery } from '../../../hooks/useQuery';
+import { useFollowedTags } from '../../../hooks/useFollowedTags';
 import { invalidateQueries } from '../../../utils/query-cache';
 
 export default function FeedScreen() {
@@ -18,6 +19,7 @@ export default function FeedScreen() {
   const router = useRouter();
   const { session } = useAccountNavigation();
   const userId = session?.user.id ?? null;
+  const { tags: followedTags } = useFollowedTags(userId);
   const { tag: tagParam } = useLocalSearchParams<{ tag?: string }>();
   let activeTag: string | null = null;
   try { activeTag = tagParam ? normalizeTags(tagParam)[0] || null : null; } catch { /* Invalid deep-link filter falls back to all posts. */ }
@@ -112,6 +114,27 @@ export default function FeedScreen() {
         </TouchableOpacity>
       </View>
 
+      {followedTags.length > 0 && (
+        <View className="border-b border-border py-1.5">
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 12, gap: 8, alignItems: 'center' }}>
+            <Text className="text-muted-foreground text-xs font-semibold">{t('Tag.followed')}</Text>
+            {followedTags.map(tag => {
+              const active = activeTag === tag;
+              return (
+                <TouchableOpacity
+                  key={tag}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  onPress={() => router.setParams({ tag: active ? undefined : tag })}
+                  className={`px-2.5 py-1 rounded-full border ${active ? 'bg-rose-500 border-rose-500' : 'bg-card border-border'}`}
+                >
+                  <Text className={`text-xs ${active ? 'text-white font-bold' : 'text-rose-400'}`}>#{tag}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
       {!!activeTag && <View className="flex-row items-center justify-between px-4 py-2"><Text className="text-rose-400">#{activeTag}</Text><TouchableOpacity onPress={() => router.setParams({ tag: undefined })}><Text className="text-muted-foreground">{t('Feed.clearFilter')}</Text></TouchableOpacity></View>}
       {!activeTag && (trending.data?.length ?? 0) > 0 && <View className="flex-row flex-wrap px-3 py-2">{trending.data!.map(tag=><TouchableOpacity key={tag} onPress={()=>router.setParams({tag})} className="p-2"><Text className="text-rose-400">#{tag}</Text></TouchableOpacity>)}</View>}
       {errorMessage && <TouchableOpacity accessibilityRole="button" onPress={reload} className="p-3"><Text className="text-red-400">{errorMessage} {t("Tap to retry.")}</Text></TouchableOpacity>}

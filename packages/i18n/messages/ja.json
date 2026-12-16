@@ -297,7 +297,8 @@
     "revealContent": "タップして表示",
     "switchToCarousel": "カルーセル表示",
     "switchToGrid": "グリッド表示",
-    "closeGallery": "閉じる"
+    "closeGallery": "閉じる",
+    "blockAuthor": "@{username} をブロック"
   },
   "Mobile": {
     "p0": "エラー",
@@ -744,7 +745,13 @@
   },
   "Tag": {
     "postCount": "{count} 件の投稿",
-    "empty": "このタグの投稿はまだありません。"
+    "empty": "このタグの投稿はまだありません。",
+    "hide": "タグを非表示",
+    "blur": "タグをぼかす",
+    "unfilter": "フィルターを解除",
+    "followed": "フォロー中のタグ",
+    "follow": "タグをフォロー",
+    "unfollow": "フォロー解除"
   },
   "Discover": {
     "regionCount": "{region}には{count}人がいます",
@@ -905,5 +912,48 @@
     "noteTooLong": "審査メモは1000文字以内で入力してください。",
     "confirmBanWarning": "このアカウントと招待された下流アカウントを永久に凍結します。",
     "backHome": "戻る"
+  },
+  "Safety": {
+    "title": "安全と同意のガイドライン",
+    "ageGateTitle": "成人限定（18歳以上）",
+    "ageGateIntro": "OTKr は同意のある成人のための招待制コミュニティです。成人向け・センシティブな内容が含まれます。\n\n入室することで、18歳以上（またはお住まいの地域の成年年齢）であることを確認し、コミュニティガイドラインに同意したものとみなされます。",
+    "ageGateConfirm": "18歳以上です — 入室する",
+    "ageGateExit": "18歳未満です — 終了する",
+    "ageGateExitMessage": "OTKr は成人専用です。アプリを閉じてください。",
+    "ruleConsentTitle": "同意を最優先に",
+    "ruleConsentBody": "ここにいる全員が成人です。境界、セーフワード、いつでも「いいえ」と言う権利を尊重し、相手に圧力をかけたり、さらしたりしないでください。",
+    "ruleMinorsTitle": "未成年と非同意の内容を禁止",
+    "ruleMinorsBody": "未成年が関わる性的内容や、同意なく共有された内容は削除され、関係機関に通報される場合があります。",
+    "rulePrivacyTitle": "プライバシーを守る",
+    "rulePrivacyBody": "他人の写真、位置情報、非公開チャットをスクリーンショットしたり、コミュニティ外へ転載・共有したりしないでください。",
+    "ruleRespectTitle": "お互いを尊重する",
+    "ruleRespectBody": "嫌がらせ、ヘイト、個人情報の晒し、望まない性的表現は禁止です。センシティブな投稿には NSFW スイッチをオンにしてください。",
+    "ruleReportTitle": "遠慮なく通報・ブロック",
+    "ruleReportBody": "投稿メニューから投稿者をブロックしたり内容を通報したりできます。管理者が通報を確認し、ブロックされた相手はあなたの内容を見たり連絡したりできなくなります。",
+    "footnote": "危険を感じたら、やり取りを止めて相手をブロックし、管理者に通報してください。"
+  },
+  "Drafts": {
+    "title": "下書き",
+    "saveButton": "下書きに保存",
+    "saving": "保存中…",
+    "savedStatus": "保存済み",
+    "empty": "下書きはありません。",
+    "emptyHint": "下書きはこの端末にテキストのみ保存されます。画像は保存されません。",
+    "textOnlyHint": "下書きはテキストのみ保存されます。復元後、写真はもう一度追加してください。",
+    "deleteTitle": "下書きを削除しますか？",
+    "deleteBody": "この下書きはこの端末から削除されます。",
+    "delete": "削除",
+    "untitled": "無題の下書き",
+    "banner": "未公開の下書き：{count} 件",
+    "edit": "編集"
+  },
+  "Share": {
+    "post": "投稿を共有",
+    "profile": "プロフィールを共有",
+    "copyPostLink": "投稿リンクをコピー",
+    "linkCopiedTitle": "リンクをコピーしました",
+    "shareFailed": "共有シートを開けませんでした。",
+    "postMessage": "OTKr の {username} の投稿\n{url}",
+    "profileMessage": "OTKr で @{username} をフォロー\n{url}"
   }
 }
