@@ -40,7 +40,7 @@ export default function AsksInboxScreen() {
   const { colorScheme } = useColorScheme();
   const router = useRouter();
 
-  const { session } = useAccountNavigation();
+  const { session, refreshUnread } = useAccountNavigation();
   const userId = session?.user.id ?? null;
   const [tab, setTab] = useState<InboxTab>('pending');
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -108,6 +108,7 @@ export default function AsksInboxScreen() {
       setReportReason('');
       setReportDetails('');
       invalidateQueries(prefix);
+      void refreshUnread();
       await pending.refresh();
       Alert.alert(
         t('Asks.blockedTitle'),
@@ -153,6 +154,7 @@ export default function AsksInboxScreen() {
                 try {
                   await rejectAsk(supabase, item.id);
                   invalidateQueries(prefix);
+                  void refreshUnread();
                   await pending.refresh();
                 } catch (err) {
                   Alert.alert(t('Error'), errorText(err));
@@ -195,6 +197,7 @@ export default function AsksInboxScreen() {
             try {
               await restoreAsk(supabase, item.id);
               invalidateQueries(prefix);
+              void refreshUnread();
               await rejected.refresh();
             } catch (err) {
               Alert.alert(t('Error'), errorText(err));
@@ -250,6 +253,7 @@ export default function AsksInboxScreen() {
                     try {
                       await retractAsk(supabase, item.id);
                       invalidateQueries(prefix);
+                      void refreshUnread();
                       await sent.refresh();
                     } catch (err) {
                       Alert.alert(t('Error'), errorText(err));

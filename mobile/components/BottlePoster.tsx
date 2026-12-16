@@ -40,7 +40,7 @@ export default function BottlePoster({ title, sections, answers, color, username
         const permission = await requestPermissionsAsync(true, ['photo']);
         if (!permission.granted) throw new Error(t("请允许保存图片到相册，或使用分享功能。"));
         await Asset.create(uri);
-        Alert.alert(t("已保存"), t("海报已保存到相册。"));
+        Alert.alert(t("Mobile.savedTitle"), t("海报已保存到相册。"));
       } else await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: t('Mobile.p33') });
     } catch (error) { Alert.alert(t("海报生成失败"), errorText(error)); }
     finally { if (uri) releaseCapture(uri); setBusy(false); }

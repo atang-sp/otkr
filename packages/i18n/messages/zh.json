@@ -567,7 +567,8 @@
     "p63": "分享到主页",
     "p64": "该瓶子可能已分享过，或请稍后重试。",
     "version": "版本号",
-    "buildDate": "构建日期"
+    "buildDate": "构建日期",
+    "savedTitle": "已保存"
   },
   "Notifications": {
     "title": "通知",

@@ -64,14 +64,21 @@ export async function loadPostPage(client: Client, options: { viewerId: string; 
     followingIds = [...new Set(followingPage.slice(0, size).map(row => row.id))];
   }
   let forYouPage: { id: string; created_at: string }[] | undefined;
+  let forYouFallback = false;
   if (options.forYou && !options.following) {
     const tags = options.tag ? normalizeTags(options.tag) : [];
     if (options.tag && tags.length !== 1) throw new BusinessError('validation','Select one valid tag.');
     const result = await client.rpc('get_for_you_feed_ids', { p_limit: size + 1, p_before_time: options.before?.created_at, p_before_id: options.before?.id, p_tag: tags[0] });
     if (result.error) throw new BusinessError('database','Could not load the feed. Please retry.');
     const rows = result.data || [];
-    if (!rows.length) return { posts: [], hasMore: false, cursor: null };
-    forYouPage = rows.map(r => ({ id: r.post_id, created_at: r.created_at }));
+    if (!rows.length) {
+      if (options.before) return { posts: [], hasMore: false, cursor: null };
+      // A quiet community (or a brand-new follow graph with no recent posts)
+      // should still land on readable posts instead of an empty first screen.
+      forYouFallback = true;
+    } else {
+      forYouPage = rows.map(r => ({ id: r.post_id, created_at: r.created_at }));
+    }
   }
   let query = client.from('posts').select(POST_WITH_AUTHOR_SELECT)
     .order('created_at',{ascending:false}).order('id',{ascending:false}).limit(size+1);
@@ -79,6 +86,7 @@ export async function loadPostPage(client: Client, options: { viewerId: string; 
   if (options.authorIds) query=query.in('author_id',options.authorIds);
   if (followingIds) query=query.in('id',followingIds);
   if (forYouPage) query=query.in('id',forYouPage.slice(0,size).map(row=>row.id));
+  if (forYouFallback) query=query.eq('visibility','public').neq('author_id',options.viewerId);
   if (options.tag) {
     const normalized=normalizeTags(options.tag);
     if (normalized.length !== 1) throw new BusinessError('validation','Select one valid tag.');

@@ -15,9 +15,8 @@ export default function MyProfileScreen() {
   const me = useQuery(
     userId ? `my-profile:${userId}` : null,
     async () => {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError || !user || user.id !== userId) throw new Error('Session unavailable');
-      const profile = await getProfile(supabase, user.id);
+      if (!userId) throw new Error('Session unavailable');
+      const profile = await getProfile(supabase, userId);
       return profile.username;
     },
     { staleTime: 60_000 },

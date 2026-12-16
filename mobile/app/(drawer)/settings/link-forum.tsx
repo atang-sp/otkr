@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import { supabase } from '../../../utils/supabase';
 import { claimShowcaseProfile, getShowcaseBySourceUsername, updateProfile } from '@otkr/api';
+import { invalidateQueries } from '../../../utils/query-cache';
+import { useAccountNavigation } from '../../../components/AccountNavigation';
 import * as LucideIcons from 'lucide-react-native';
 
 function truncateUtf16(value: string, maxUnits: number): string {
@@ -18,6 +20,8 @@ function truncateUtf16(value: string, maxUnits: number): string {
 
 export default function LinkForumScreen() {
   const { t, errorText } = useLanguage();
+  const { session, refreshProfile } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const router = useRouter();
   const [username, setUsername] = useState('');
   const [loading, setLoading] = useState(false);
@@ -43,9 +47,8 @@ export default function LinkForumScreen() {
         return;
       }
 
-      const { data: { user } } = await supabase.auth.getUser();
       let prefillSaved = true;
-      if (user && showcase) {
+      if (userId && showcase) {
         const prefill: Record<string, unknown> = {};
         if (showcase.bio) prefill.bio = truncateUtf16(showcase.bio, 160);
         if (showcase.role) prefill.role = truncateUtf16(showcase.role, 50);
@@ -59,7 +62,11 @@ export default function LinkForumScreen() {
         if (showcase.avatar_url) prefill.avatar_url = showcase.avatar_url;
         if (Object.keys(prefill).length) {
           try {
-            await updateProfile(supabase, user.id, prefill);
+            await updateProfile(supabase, userId, prefill);
+            invalidateQueries('my-profile:');
+            invalidateQueries('profile:');
+            invalidateQueries('discover-viewer:');
+            await refreshProfile();
           } catch {
             prefillSaved = false;
           }

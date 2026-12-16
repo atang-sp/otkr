@@ -16,7 +16,7 @@ type NotificationCursor = { id: string; created_at: string };
 export default function NotificationsScreen() {
   const { t, locale } = useLanguage();
   const { colorScheme } = useColorScheme();
-  const { session } = useAccountNavigation();
+  const { session, refreshUnread } = useAccountNavigation();
   const userId = session?.user.id ?? null;
   const foreground = useRef<ReturnType<typeof observeForeground> | null>(null);
 
@@ -25,12 +25,21 @@ export default function NotificationsScreen() {
     notificationsKey,
     async (cursor) => {
       const page = await loadNotificationPage(supabase, userId as string, cursor ?? undefined);
-      if (foreground.current?.visible()) {
-        await markNotificationsRead(supabase, userId as string, page.items.filter(item => !item.is_read).map(item => item.id));
+      let items = page.items;
+      const unreadIds = items.filter(item => !item.is_read).map(item => item.id);
+      if (unreadIds.length && foreground.current?.visible()) {
+        try {
+          await markNotificationsRead(supabase, userId as string, unreadIds);
+          void refreshUnread();
+          const unread = new Set(unreadIds);
+          items = items.map(item => unread.has(item.id) ? { ...item, is_read: true } : item);
+        } catch {
+          // Leave the rows unread so a later refresh can retry the write.
+        }
       }
       return {
-        items: page.items,
-        cursor: page.hasMore ? page.items.at(-1) ?? null : null,
+        items,
+        cursor: page.hasMore ? items.at(-1) ?? null : null,
         hasMore: page.hasMore,
       };
     },
@@ -45,10 +54,12 @@ export default function NotificationsScreen() {
         invalidateQueries(notificationsKey);
         void refresh();
       };
-      const channel = supabase.channel('notification-inbox').on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications' }, reload).subscribe(status => { if (status === 'SUBSCRIBED') void revalidate(); });
+      const channel = supabase.channel(`notification-inbox:${userId ?? ''}`)
+        .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', ...(userId ? { filter: `recipient_id=eq.${userId}` } : {}) }, reload)
+        .subscribe(status => { if (status === 'SUBSCRIBED') void revalidate(); });
       foreground.current = observeForeground(() => { void revalidate(); });
       return () => { foreground.current?.remove(); foreground.current = null; void supabase.removeChannel(channel); };
-    }, [notificationsKey, refresh, revalidate]),
+    }, [notificationsKey, refresh, revalidate, userId]),
   );
 
   const renderItem = ({ item }: { item: NotificationItem }) => {

@@ -92,8 +92,7 @@ function ProfileContent({ username, currentUserId }: ProfileProps) {
     const token = ++operationSequence.current;
     operation.current = token; setPending(true); setOperationError('');
     try {
-      const { data: { user }, error } = await supabase.auth.getUser();
-      if (error || !user || user.id !== currentUserId) throw new Error('Please sign in again.');
+      if (!currentUserId) throw new Error('Please sign in again.');
       if (operation.current === token) await task(() => focused.current && operation.current === token);
     } catch (cause) { if (operation.current === token) setOperationError(errorText(cause)); }
     finally { if (operation.current === token) { operation.current = null; setPending(false); } }

@@ -1,6 +1,6 @@
 import { useLanguage } from '../../components/Language';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, Alert, ActivityIndicator, KeyboardAvoidingView, ScrollView } from 'react-native';
 import { useState } from 'react';
 import { supabase } from '../../utils/supabase';
 import { useRouter } from 'expo-router';

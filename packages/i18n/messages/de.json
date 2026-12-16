@@ -386,7 +386,8 @@
     "p63": "Im Feed teilen",
     "p64": "Diese Flasche wurde möglicherweise bereits geteilt, oder bitte versuche es später erneut.",
     "version": "Versionsnummer",
-    "buildDate": "Erstellungsdatum"
+    "buildDate": "Erstellungsdatum",
+    "savedTitle": "Gespeichert"
   },
   "Notifications": {
     "title": "Mitteilungen",

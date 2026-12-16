@@ -25,7 +25,7 @@ function ChatConversation({ id }: { id: string }) {
   const { t, locale } = useLanguage();
   const { colorScheme } = useColorScheme();
   const headerHeight = useHeaderHeight();
-  const { session } = useAccountNavigation();
+  const { session, refreshUnread } = useAccountNavigation();
   const userId = session?.user.id ?? null;
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
@@ -41,17 +41,16 @@ function ChatConversation({ id }: { id: string }) {
 
   const markRead = useCallback(async (messages: Message[]) => {
     if (!userId || !foreground.current?.visible()) return;
+    const unreadIds = messages.filter(item => !item.is_read && item.sender_id !== userId).map(item => item.id);
+    if (!unreadIds.length) return;
     try {
-      await markMessagesRead(
-        supabase,
-        userId,
-        id,
-        messages.filter(item => !item.is_read && item.sender_id !== userId).map(item => item.id),
-      );
+      await markMessagesRead(supabase, userId, id, unreadIds);
+      invalidateQueries('conversations:');
+      void refreshUnread();
     } catch {
       setError(t('Chat.readError'));
     }
-  }, [id, t, userId]);
+  }, [id, refreshUnread, t, userId]);
 
   const chat = useQuery<ChatState>(chatKey, async () => {
     const previous = peekQuery<ChatState>(chatKey as string);
@@ -68,19 +67,19 @@ function ChatConversation({ id }: { id: string }) {
       next = { messages: page.messages, hasOlder: page.hasMore };
     }
     if (userId && foreground.current?.visible()) {
-      await markMessagesRead(
-        supabase,
-        userId,
-        id,
-        next.messages.filter(item => !item.is_read && item.sender_id !== userId).map(item => item.id),
-      ).catch(() => { /* read receipts are best effort */ });
+      const unreadIds = next.messages.filter(item => !item.is_read && item.sender_id !== userId).map(item => item.id);
+      if (unreadIds.length) {
+        await markMessagesRead(supabase, userId, id, unreadIds)
+          .then(() => { invalidateQueries('conversations:'); void refreshUnread(); })
+          .catch(() => { /* read receipts are best effort */ });
+      }
     }
     return next;
   }, { staleTime: 30_000 });
   const { revalidate } = chat;
 
   const participants = useQuery(
-    chatKey ? `conversation:${id}:participants` : null,
+    chatKey ? `conversation:${id}:${userId ?? ''}:participants` : null,
     () => getConversationParticipants(supabase, id),
     { staleTime: 300_000 },
   );

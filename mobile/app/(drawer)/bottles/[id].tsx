@@ -9,6 +9,7 @@ import { supabase } from '../../../utils/supabase';
 import { invalidateQueries } from '../../../utils/query-cache';
 import PreferenceBottleGrid from '../../../components/PreferenceBottleGrid';
 import ShareBottleModal from '../../../components/ShareBottleModal';
+import { useAccountNavigation } from '../../../components/AccountNavigation';
 import { bottleAnswers, bottleSections, bottleText, shouldLocalizeBottleTemplate } from '../../../utils/preference-bottles';
 
 type Template = Database['public']['Tables']['bottle_templates']['Row'];
@@ -18,10 +19,11 @@ export default function FillBottleScreen() {
   const { t } = useLanguage();
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [template, setTemplate] = useState<Template | null>(null);
   const [answers, setAnswers] = useState<Record<string, number>>({});
   const [color, setColor] = useState('#9370DB');
-  const [userId, setUserId] = useState<string | null>(null);
   const [savedBottleId, setSavedBottleId] = useState<string | null>(null);
   const [sharedPostId, setSharedPostId] = useState<string | null>(null);
   const [shareModalVisible, setShareModalVisible] = useState(false);
@@ -37,18 +39,15 @@ export default function FillBottleScreen() {
       setError(null);
       setTemplate(null);
       try {
-        const { data: auth, error: authError } = await supabase.auth.getUser();
-        if (authError) throw authError;
-        if (!auth.user) throw new Error("Mobile.p32");
+        if (!userId) throw new Error("Mobile.p32");
         const [data, savedData] = await Promise.all([
           getBottleTemplate(supabase, id),
-          getSavedBottle(supabase, auth.user.id, id),
+          getSavedBottle(supabase, userId, id),
         ]);
         if (!active) return;
         const sections = bottleSections(data.schema);
         if (!sections.some((section) => section.labels.length)) throw new Error("Parity.bottleUnsupported");
         const initialAnswers = Object.fromEntries(sections.flatMap((section) => section.labels.map((label) => [label, 0])));
-        setUserId(auth.user.id);
         setTemplate(data);
         setSavedBottleId(savedData?.id ?? null);
         setAnswers({ ...initialAnswers, ...bottleAnswers(savedData?.answers, data.schema) });
@@ -67,36 +66,34 @@ export default function FillBottleScreen() {
     }
     void load();
     return () => { active = false; };
-  }, [id, reload]);
+  }, [id, reload, userId]);
 
   const executeSave = async () => {
     if (!template || saving) return;
     setSaving(true);
     try {
-      const { data: auth, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      if (!auth.user) {
+      if (!userId) {
         Alert.alert(t("请先登录"), t("登录后才能保存喜好瓶子。"));
         return;
       }
-      const savedBottle = await saveUserBottle(supabase, auth.user.id, id, answers, color);
+      const savedBottle = await saveUserBottle(supabase, userId, id, answers, color);
       invalidateQueries('bottle-template:');
       invalidateQueries('bottle-template-respondents:');
       invalidateQueries('preference-bottles:');
       invalidateQueries('profile:');
-      setUserId(auth.user.id);
+      invalidateQueries('discover-viewer:');
       setSavedBottleId(savedBottle.id);
       const shareMap = await getBottleShareStatus(supabase, [savedBottle.id]);
       const existingPostId = shareMap.get(savedBottle.id) ?? null;
       setSharedPostId(existingPostId);
 
       if (existingPostId) {
-        Alert.alert(t("已保存"), t("Bottle.liveSyncHint"), [
+        Alert.alert(t("Mobile.savedTitle"), t("Bottle.liveSyncHint"), [
           { text: t("完成"), onPress: () => router.back() },
           { text: t("Bottle.viewSharedPost"), onPress: () => router.push(`/post/${existingPostId}`) },
         ]);
       } else {
-        Alert.alert(t("已保存"), t("你的 SP 喜好瓶子已更新，可在“我的喜好”和个人主页查看。"), [
+        Alert.alert(t("Mobile.savedTitle"), t("你的 SP 喜好瓶子已更新，可在“我的喜好”和个人主页查看。"), [
           { text: t("完成"), onPress: () => router.back() },
           { text: t("分享到主页"), onPress: () => setShareModalVisible(true) },
         ]);
@@ -140,7 +137,7 @@ export default function FillBottleScreen() {
       <Text className="text-foreground text-center mb-3">{t("瓶子颜色")}</Text>
       <View className="flex-row flex-wrap justify-center mb-8">
         {COLORS.map((value) => <TouchableOpacity key={value} disabled={saving} onPress={() => setColor(value)}
-          accessibilityRole="button" accessibilityLabel={`选择颜色 ${value}`} accessibilityState={{ selected: color === value }}
+          accessibilityRole="button" accessibilityLabel={`${t('Bottle.select_color')} ${value}`} accessibilityState={{ selected: color === value }}
           style={{ backgroundColor: value, margin: 4 }}
           className={`w-10 h-10 rounded-full ${color === value ? 'border-4 border-white' : ''}`} />)}
       </View>

@@ -89,6 +89,7 @@ export default function PreferenceBottlesScreen() {
       invalidateQueries('preference-bottles:');
       invalidateQueries('bottle-template-respondents:');
       invalidateQueries('profile:');
+      invalidateQueries('discover-viewer:');
       await query.refresh();
     } catch (err) {
       Alert.alert(t('Error'), errorText(err));

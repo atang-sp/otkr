@@ -4,6 +4,7 @@ import * as LucideIcons from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { languages } from "@otkr/i18n";
 import { useLanguage } from "../../../components/Language";
+import { useAccountNavigation } from '../../../components/AccountNavigation';
 import { supabase } from '../../../utils/supabase';
 import {
   ASK_PERMISSIONS,
@@ -34,6 +35,8 @@ function SettingItem ({ IconComponent, title, route }: { IconComponent: typeof L
 export default function SettingsScreen() {
   const router = useRouter();
   const { locale, t, setLocale, errorText } = useLanguage();
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [anonymousAllowed, setAnonymousAllowed] = useState(false);
   const [askPermission, setAskPermission] = useState<AskPermission>('everyone');
   const [askPromptDraft, setAskPromptDraft] = useState('');
@@ -45,34 +48,31 @@ export default function SettingsScreen() {
 
   useEffect(() => {
     let active = true;
-    void supabase.auth.getUser().then(async ({ data: { user } }) => {
-      if (!user) return;
-      const [askSettings, vis] = await Promise.all([
-        getProfileAskSettings(supabase, user.id),
-        getLocationVisibility(supabase, user.id),
-      ]);
-      if (active) {
-        setAnonymousAllowed(askSettings.allowAnonymousAsks);
-        setAskPermission(askSettings.askPermission);
-        setAskPromptDraft(askSettings.askPrompt ?? '');
-        setAskSettingsReady(true);
-        setLocVisibility(vis);
-        setLocVisReady(true);
-      }
+    if (!userId) return;
+    void Promise.all([
+      getProfileAskSettings(supabase, userId),
+      getLocationVisibility(supabase, userId),
+    ]).then(([askSettings, vis]) => {
+      if (!active) return;
+      setAnonymousAllowed(askSettings.allowAnonymousAsks);
+      setAskPermission(askSettings.askPermission);
+      setAskPromptDraft(askSettings.askPrompt ?? '');
+      setAskSettingsReady(true);
+      setLocVisibility(vis);
+      setLocVisReady(true);
     }).catch(() => Alert.alert(t('Error'), t('Loading failed. Please retry.')));
     return () => { active = false; };
-  }, [t]);
+  }, [t, userId]);
 
   const changeAskSettings = async (patch: { allowAnonymousAsks?: boolean; askPermission?: AskPermission; askPrompt?: string | null }, notifyPromptSaved = false) => {
     if (savingAskSettings) return;
     setSavingAskSettings(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Please sign in again.');
-      await updateProfileAskSettings(supabase, user.id, patch);
+      if (!userId) throw new Error('Please sign in again.');
+      await updateProfileAskSettings(supabase, userId, patch);
       if (patch.allowAnonymousAsks !== undefined) setAnonymousAllowed(patch.allowAnonymousAsks);
       if (patch.askPermission !== undefined) setAskPermission(patch.askPermission);
-      if (notifyPromptSaved) Alert.alert(t('已保存'), t('Settings.askPromptSaved'));
+      if (notifyPromptSaved) Alert.alert(t('Mobile.savedTitle'), t('Settings.askPromptSaved'));
     } catch (err) {
       Alert.alert(t('Error'), errorText(err));
     } finally {
@@ -84,9 +84,8 @@ export default function SettingsScreen() {
     if (savingLocVis || value === locVisibility) return;
     setSavingLocVis(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Please sign in again.');
-      await setLocationVisibility(supabase, user.id, value);
+      if (!userId) throw new Error('Please sign in again.');
+      await setLocationVisibility(supabase, userId, value);
       setLocVisibility(value);
     } catch { Alert.alert(t('Error'), t('Operation failed. Please retry.')); }
     finally { setSavingLocVis(false); }

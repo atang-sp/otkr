@@ -51,7 +51,7 @@ export const parityAliases: Record<string, string> = {
   'Like': 'Parity.like', 'Copy Link': 'Parity.copyLink',
   'Private': 'Mobile.p5', 'Followers Only': 'Profile.followers', 'Mutuals Only': 'Mobile.p6',
   'Loading template...': 'Notifications.loading', 'Template not found.': 'Parity.unavailable',
-  'Submitted Successfully!': 'Settings.saved', 'Here is your result. You can download and share it.': 'Parity.bottleUpdated', 'View My Profile': 'Sidebar.profile',
+  'Submitted Successfully!': 'Mobile.savedTitle', 'Here is your result. You can download and share it.': 'Parity.bottleUpdated', 'View My Profile': 'Sidebar.profile',
   'Create Bottle Template': 'Mobile.p34', 'Template Title': 'Bottles.title', 'e.g., Anime Preferences': 'Bottles.title',
   'Description (Optional)': 'Bottles.description', 'Describe what this bottle is about...': 'Parity.descriptionPlaceholder',
   'Make this template public': 'Bottles.publicTemplate', 'Sections & Bottles': 'Parity.sections',

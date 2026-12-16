@@ -241,7 +241,7 @@ export default function BottlePoster({ title, sections, answers, color, username
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
-      Alert.alert(t("已保存"), t("Bottle.posterDownloaded"));
+      Alert.alert(t("Mobile.savedTitle"), t("Bottle.posterDownloaded"));
     } catch (error) {
       if ((error as { name?: string } | null)?.name !== 'AbortError') {
         Alert.alert(t("海报生成失败"), errorText(error));

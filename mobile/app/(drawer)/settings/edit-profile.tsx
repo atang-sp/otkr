@@ -10,6 +10,7 @@ import { serverOperation } from '../../../utils/server';
 import { appendPickedImage } from '../../../utils/image-upload';
 import { localizePronouns, localizeRole } from '../../../utils/profile-labels';
 import { invalidateQueries } from '../../../utils/query-cache';
+import { useAccountNavigation } from '../../../components/AccountNavigation';
 
 const fields = [
   ['username', 'Username', 30], ['bio', 'Bio', 160], ['role', 'Role', 50],
@@ -23,6 +24,8 @@ const FIELD_PRESETS: Partial<Record<(typeof fields)[number][0], readonly string[
 };
 export default function EditProfileScreen() {
   const { t, errorText } = useLanguage();
+  const { session, refreshProfile } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [form, setForm] = useState({ username: '', bio: '', role: '', pronouns: '', location_region: '', kinks: '' });
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatar, setAvatar] = useState<ImagePicker.ImagePickerAsset | null>(null);
@@ -38,9 +41,8 @@ export default function EditProfileScreen() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error('Please sign in again.');
-      const profile = await getProfile(supabase, user.id);
+      if (!userId) throw new Error('Please sign in again.');
+      const profile = await getProfile(supabase, userId);
       if (!active) return;
       setForm({ username: profile.username, bio: profile.bio || '', role: profile.role || '', pronouns: profile.pronouns || '', location_region: profile.location_region || '', kinks: profile.kinks?.join(', ') || '' });
       setAvatarUrl(profile.avatar_url);
@@ -48,7 +50,7 @@ export default function EditProfileScreen() {
     }
     void load().catch(() => { if (active) setError('Mobile.p30'); }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [attempt]);
+  }, [attempt, userId]);
   const pickAvatar = async () => {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1 });
@@ -61,6 +63,7 @@ export default function EditProfileScreen() {
     setSaving(true);
     setError('');
     try {
+      if (!userId) throw new Error('Please sign in again.');
       const input = validateProfileInput(form);
       const body = new FormData();
       for (const [key, value] of Object.entries(input)) body.append(key, Array.isArray(value) ? value.join(',') : value || '');
@@ -68,6 +71,8 @@ export default function EditProfileScreen() {
       await serverOperation<{ username: string }>('/api/profile', { body });
       invalidateQueries('my-profile:');
       invalidateQueries('profile:');
+      invalidateQueries('discover-viewer:');
+      await refreshProfile();
       router.dismissAll();
       router.replace('/my-profile');
     } catch (error) { setError(errorText(error)); }

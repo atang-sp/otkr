@@ -265,7 +265,7 @@ test('merged Settings, Sidebar.about, bottle aliases, Time, Tag, Post, Discover,
   expect(resolveTranslationKey('关于')).toBe('Sidebar.about');
   expect(resolveTranslationKey('About')).toBe('Sidebar.about');
   expect(resolveTranslationKey('已屏蔽用户')).toBe('Settings.blockedUsers');
-  expect(resolveTranslationKey('已保存')).toBe('Settings.saved');
+  expect(resolveTranslationKey('已保存')).toBe('Mobile.savedTitle');
   expect(resolveTranslationKey('bottle_title')).toBe('Bottle.bottle_title');
   expect(resolveTranslationKey('bottle_desc')).toBe('Bottle.bottle_desc');
 
@@ -273,7 +273,7 @@ test('merged Settings, Sidebar.about, bottle aliases, Time, Tag, Post, Discover,
     expect(translate(locale, '关于')).toBe(messages[locale].Sidebar.about);
     expect(translate(locale, 'About')).toBe(messages[locale].Sidebar.about);
     expect(translate(locale, '已屏蔽用户')).toBe(messages[locale].Settings.blockedUsers);
-    expect(translate(locale, '已保存')).toBe(messages[locale].Settings.saved);
+    expect(translate(locale, '已保存')).toBe(messages[locale].Mobile.savedTitle);
     expect(translate(locale, 'bottle_title')).toBe(messages[locale].Bottle.bottle_title);
     expect(translate(locale, 'bottle_desc')).toBe(messages[locale].Bottle.bottle_desc);
     expect(translate(locale, 'Time.justNow')).toBe(messages[locale].Time.justNow);

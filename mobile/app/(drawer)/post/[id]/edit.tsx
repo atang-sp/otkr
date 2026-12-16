@@ -6,17 +6,21 @@ import { supabase } from '../../../../utils/supabase';
 import { getPostWithAuthor, editPost } from '@otkr/api';
 import { useQuery } from '../../../../hooks/useQuery';
 import { invalidateQueries, setQueryData } from '../../../../utils/query-cache';
+import { useAccountNavigation } from '../../../../components/AccountNavigation';
 
 export default function EditPostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t, errorText } = useLanguage();
+  const { session } = useAccountNavigation();
+  const viewerId = session?.user.id ?? '';
+  const editKey = `post-edit:${id}:${viewerId}`;
   const router = useRouter();
   const [captionDraft, setCaptionDraft] = useState<string | null>(null);
   const [tagsDraft, setTagsDraft] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const postQuery = useQuery(
-    id ? `post-edit:${id}` : null,
+    id ? editKey : null,
     async () => {
       const post = await getPostWithAuthor(supabase, id);
       const expired = Boolean(post && new Date(post.created_at).getTime() < Date.now() - 30 * 60 * 1000);
@@ -34,7 +38,7 @@ export default function EditPostScreen() {
     try {
       const tagList = tags.split(/[\s,]+/).filter(Boolean).map(tag => tag.replace(/^#/, ''));
       await editPost(supabase, id, caption || null, tagList);
-      setQueryData(`post-edit:${id}`, { post: { ...post, caption: caption || null, tags: tagList }, expired });
+      setQueryData(editKey, { post: { ...post, caption: caption || null, tags: tagList }, expired });
       invalidateQueries(`post:${id}`);
       invalidateQueries('profile:');
       Alert.alert(t('Post.editSaved'));

@@ -1,5 +1,11 @@
 const fs = require('fs');
 const path = require('path');
+const tailwindLink = path.resolve(__dirname, 'node_modules/tailwindcss');
+const tailwindPackage = path.resolve(__dirname, '../node_modules/tailwindcss');
+if (!fs.existsSync(tailwindLink) && fs.existsSync(tailwindPackage)) {
+  fs.mkdirSync(path.dirname(tailwindLink), { recursive: true });
+  fs.symlinkSync('../../node_modules/tailwindcss', tailwindLink, 'dir');
+}
 const file = path.resolve(__dirname, '../node_modules/nativewind/dist/metro/tailwind/v3/child.js');
 
 if (!fs.existsSync(file)) {

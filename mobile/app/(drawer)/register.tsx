@@ -35,7 +35,7 @@ export default function RegisterScreen() {
       }
       
       setStep('details');
-    } catch (error) {
+    } catch {
       setLoading(false);
       Alert.alert(t("Error"), t("Could not verify invite code."));
     }
@@ -65,7 +65,7 @@ export default function RegisterScreen() {
         Alert.alert(t("Error"), t("Username is already taken or unavailable."));
         return;
       }
-    } catch (error) {
+    } catch {
       setLoading(false);
       Alert.alert(t("Error"), t("Could not verify username."));
       return;

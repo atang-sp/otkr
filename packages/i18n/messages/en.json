@@ -567,7 +567,8 @@
     "p63": "Share to feed",
     "p64": "This bottle may have been shared already, or please retry later.",
     "version": "Version",
-    "buildDate": "Build date"
+    "buildDate": "Build date",
+    "savedTitle": "Saved"
   },
   "Notifications": {
     "title": "Notifications",

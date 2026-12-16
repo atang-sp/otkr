@@ -6,6 +6,7 @@ import { Platform, View, ActivityIndicator } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { extractNotificationRoute } from '@otkr/api';
 import { supabase } from '../utils/supabase';
+import { clearQueries } from '../utils/query-cache';
 import { Session } from '@supabase/supabase-js';
 import { colorScheme } from 'nativewind';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -23,7 +24,9 @@ Notifications.setNotificationHandler({
   } as any),
 });
 
-async function registerPushNotifications(userId: string) {
+const pushRegistrationInFlight = new Map<string, Promise<void>>();
+
+async function registerPushNotificationsOnce(userId: string) {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'default',
@@ -48,6 +51,17 @@ async function registerPushNotifications(userId: string) {
   ]);
 }
 
+async function registerPushNotifications(userId: string) {
+  // Auth events also fire on token refreshes; one in-flight attempt per user is enough.
+  const pending = pushRegistrationInFlight.get(userId);
+  if (pending) return pending;
+  const attempt = registerPushNotificationsOnce(userId).finally(() => {
+    if (pushRegistrationInFlight.get(userId) === attempt) pushRegistrationInFlight.delete(userId);
+  });
+  pushRegistrationInFlight.set(userId, attempt);
+  return attempt;
+}
+
 export default function RootLayout() {
   const router = useRouter();
   const rootNavState = useRootNavigationState();
@@ -58,6 +72,21 @@ export default function RootLayout() {
   const readyRef = useRef(false);
   const pendingRouteRef = useRef<string | null>(null);
   const handledResponseIdsRef = useRef<Set<string>>(new Set());
+  const lastUserIdRef = useRef<string | null | undefined>(undefined);
+
+  const applySession = (next: Session | null) => {
+    const nextUserId = next?.user.id ?? null;
+    if (lastUserIdRef.current !== undefined && lastUserIdRef.current !== nextUserId) {
+      // Never let one account read another account's cached pages or payloads.
+      clearQueries();
+    }
+    lastUserIdRef.current = nextUserId;
+    setSession(next);
+    setInitialized(true);
+    if (next?.user && Platform.OS !== 'web') {
+      void registerPushNotifications(next.user.id).catch((error) => console.warn('Push registration unavailable', error));
+    }
+  };
 
   useEffect(() => {
     sessionRef.current = session;
@@ -110,20 +139,12 @@ export default function RootLayout() {
     colorScheme.set('dark');
 
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setInitialized(true);
-      if (session?.user && Platform.OS !== 'web') {
-        void registerPushNotifications(session.user.id).catch((error) => console.warn('Push registration unavailable', error));
-      }
+      applySession(session);
     });
 
     const { data: authListener } = supabase.auth.onAuthStateChange(
       (_event, session) => {
-        setSession(session);
-        setInitialized(true);
-        if (session?.user && Platform.OS !== 'web') {
-          void registerPushNotifications(session.user.id).catch((error) => console.warn('Push registration unavailable', error));
-        }
+        applySession(session);
       }
     );
 

@@ -12,6 +12,8 @@
  */
 
 export const DEFAULT_STALE_TIME = 30_000;
+/** Upper bound on cached keys so long sessions do not grow without limit. */
+export const MAX_QUERY_ENTRIES = 200;
 
 export interface QuerySnapshot<T> {
   value?: T;
@@ -36,11 +38,23 @@ function notify(key: string) {
   for (const listener of listeners.get(key) ?? []) listener();
 }
 
+function evictOverflow(protectedKey?: string) {
+  if (store.size <= MAX_QUERY_ENTRIES) return;
+  const candidates = [...store.entries()]
+    .filter(([key, entry]) => key !== protectedKey && !entry.promise && !(listeners.get(key)?.size))
+    .sort((a, b) => a[1].snapshot.updatedAt - b[1].snapshot.updatedAt);
+  for (const [key] of candidates) {
+    if (store.size <= MAX_QUERY_ENTRIES) break;
+    store.delete(key);
+  }
+}
+
 function entryFor(key: string): QueryEntry<unknown> {
   const existing = store.get(key);
   if (existing) return existing;
   const created: QueryEntry<unknown> = { snapshot: EMPTY };
   store.set(key, created);
+  evictOverflow(key);
   return created;
 }
 
@@ -57,6 +71,11 @@ export function isQueryStale(key: string, staleTime = DEFAULT_STALE_TIME): boole
   const snapshot = getQuerySnapshot(key);
   if (snapshot.value === undefined) return true;
   return Date.now() - snapshot.updatedAt >= staleTime;
+}
+
+/** A disabled query (`key === null`) is idle, not loading. */
+export function isQueryLoading(key: string | null, snapshot: QuerySnapshot<unknown>): boolean {
+  return key !== null && snapshot.value === undefined && !snapshot.error;
 }
 
 /** Seed or replace a cached value without a request (optimistic updates). */

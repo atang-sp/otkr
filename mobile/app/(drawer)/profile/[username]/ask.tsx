@@ -6,6 +6,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '../../../../utils/supabase';
 import * as LucideIcons from 'lucide-react-native';
 import { getAskProfile, createAsk, type AskProfile } from '@otkr/api';
+import { useAccountNavigation } from '../../../../components/AccountNavigation';
 
 const ICEBREAKER_KEYS = [
   'Asks.icebreaker1',
@@ -24,6 +25,8 @@ export default function AskScreen() {
 
 function QuestionComposer({ username, initialContext }: { username: string; initialContext: string }) {
   const { t, errorText } = useLanguage();
+  const { session } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const headerHeight = useHeaderHeight();
   const router = useRouter();
   const [content, setContent] = useState(() => (initialContext ? t('Asks.contextPrefill', { context: initialContext }) : ''));
@@ -66,18 +69,14 @@ function QuestionComposer({ username, initialContext }: { username: string; init
     if (!content.trim() || loading || !askProfile || !askProfile.can_ask) return;
     setLoading(true);
     try {
-      const { data: userData, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
-      const currentUserId = userData?.user?.id;
-      if (!currentUserId) {
+      if (!userId) {
         Alert.alert(t("Error"), t("You must be logged in to send an ask."));
-        setLoading(false);
         return;
       }
 
       await createAsk(supabase, {
         recipient_id: askProfile.id,
-        asker_id: currentUserId,
+        asker_id: userId,
         content: content.trim(),
         is_anonymous: isAnonymous,
       });

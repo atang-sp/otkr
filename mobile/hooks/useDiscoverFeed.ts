@@ -18,6 +18,7 @@ import {
 } from '@otkr/api';
 import type { DiscoverProfile, LocationVisibility } from '@otkr/api';
 import { supabase } from '../utils/supabase';
+import { isQueryStale, peekQuery, setQueryData } from '../utils/query-cache';
 import { useLocation, type Coords, type LocationStatus } from './useLocation';
 
 const FORUM_BASE_URL = 'https://atang-sp.run.place';
@@ -78,6 +79,9 @@ export function useDiscoverFeed(t: (key: string, values?: Record<string, string 
   const locationRequestId = useRef(0);
   const loadedScope = useRef<string | null>(null);
   const profilesRef = useRef<DiscoverProfile[]>([]);
+  const filtersLoaded = useRef(false);
+  const locationCache = useRef<{ userId: string; status: LocationStatus; coords: Coords | null; at: number } | null>(null);
+  const lastActivePing = useRef(0);
 
   const [locationInfo, setLocationInfo] = useState<ViewerLocationState | null>(null);
 
@@ -167,29 +171,39 @@ export function useDiscoverFeed(t: (key: string, values?: Record<string, string 
   }, [errorText]);
 
   const loadFilters = useCallback(async () => {
+    if (filtersLoaded.current) return;
     try {
       const options = await getDiscoverFilterOptions(supabase);
       setRegions(options.regions);
       setRoles(options.roles);
       setKinkOptions(options.kinks);
+      filtersLoaded.current = true;
     } catch { /* filters are optional */ }
   }, []);
 
   const loadViewerRegion = useCallback(async () => {
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user) return;
+      type ViewerInfo = { region: string | null; regionCount: number | null; hasBottles: boolean };
+      const cacheKey = `discover-viewer:${user.id}`;
+      const cached = peekQuery<ViewerInfo>(cacheKey);
+      if (cached && !isQueryStale(cacheKey, 60_000)) {
+        setViewerRegion(cached.region);
+        setRegionCount(cached.regionCount);
+        setHasViewerBottles(cached.hasBottles);
+        return;
+      }
       const profile = await getProfile(supabase, user.id);
       const region = profile.location_region;
-      setViewerRegion(region);
-      if (region) {
-        const count = await getRegionUserCount(supabase, region);
-        setRegionCount(count);
-      } else {
-        setRegionCount(null);
-      }
+      const count = region ? await getRegionUserCount(supabase, region) : null;
       const bottles = await getUserBottlesWithTemplates(supabase, user.id);
-      setHasViewerBottles(bottles.length > 0);
+      const info: ViewerInfo = { region, regionCount: count, hasBottles: bottles.length > 0 };
+      setQueryData(cacheKey, info);
+      setViewerRegion(info.region);
+      setRegionCount(info.regionCount);
+      setHasViewerBottles(info.hasBottles);
     } catch { /* non-critical */ }
   }, []);
 
@@ -200,12 +214,15 @@ export function useDiscoverFeed(t: (key: string, values?: Record<string, string 
       setError(null);
     }
     try {
-      const { data: { user }, error: authError } = await supabase.auth.getUser();
-      if (authError) throw authError;
+      const { data: { session } } = await supabase.auth.getSession();
+      const user = session?.user;
       if (!user) throw new Error('Please sign in again.');
       if (locReq !== locationRequestId.current) return;
       setUserId(user.id);
-      void touchLastActive(supabase).catch(() => { /* non-critical */ });
+      if (Date.now() - lastActivePing.current > 60_000) {
+        lastActivePing.current = Date.now();
+        void touchLastActive(supabase).catch(() => { /* non-critical */ });
+      }
 
       const visibility = await getLocationVisibility(supabase, user.id).catch((): LocationVisibility => 'precise');
       if (locReq !== locationRequestId.current) return;
@@ -213,12 +230,19 @@ export function useDiscoverFeed(t: (key: string, values?: Record<string, string 
       let status: LocationStatus = 'idle';
       let coords: Coords | null = null;
       if (visibility === 'precise') {
-        const res = await requestLocation();
-        if (locReq !== locationRequestId.current) return;
-        status = res.status;
-        coords = res.coords;
-        if (coords) {
-          void updateLocation(supabase, user.id, coords).catch(() => { /* non-critical */ });
+        const cached = locationCache.current;
+        if (!forceReload && cached && cached.userId === user.id && Date.now() - cached.at < 60_000) {
+          status = cached.status;
+          coords = cached.coords;
+        } else {
+          const res = await requestLocation();
+          if (locReq !== locationRequestId.current) return;
+          status = res.status;
+          coords = res.coords;
+          locationCache.current = { userId: user.id, status, coords, at: Date.now() };
+          if (coords) {
+            void updateLocation(supabase, user.id, coords).catch(() => { /* non-critical */ });
+          }
         }
       }
 

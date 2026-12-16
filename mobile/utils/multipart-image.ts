@@ -103,7 +103,7 @@ export function createXhrFetcher(XhrClass: typeof XMLHttpRequest = globalThis.XM
       };
 
       if (init?.headers) {
-        const entries: Array<[string, string]> = [];
+        const entries: [string, string][] = [];
         if (init.headers instanceof Headers) {
           init.headers.forEach((value, key) => {
             entries.push([key, value]);

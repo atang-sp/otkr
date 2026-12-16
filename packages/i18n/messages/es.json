@@ -386,7 +386,8 @@
     "p63": "Compartir en el feed",
     "p64": "Es posible que esta botella ya se haya compartido, o inténtalo de nuevo más tarde.",
     "version": "Versión",
-    "buildDate": "Fecha de compilación"
+    "buildDate": "Fecha de compilación",
+    "savedTitle": "Guardado"
   },
   "Notifications": {
     "title": "Notificaciones",

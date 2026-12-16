@@ -78,6 +78,7 @@ export default function SearchScreen() {
     () => runSearch(activeTab, submitted),
     { staleTime: 60_000 },
   );
+  const searchLoading = searched && result.loading;
 
   const submit = (tabOverride?: SearchTab) => {
     const text = query.trim();
@@ -129,7 +130,7 @@ export default function SearchScreen() {
             testID="search-submit"
             accessibilityRole="button"
             accessibilityLabel={t('Search.title')}
-            disabled={!query.trim() || result.loading}
+            disabled={!query.trim() || searchLoading}
             onPress={() => { Keyboard.dismiss(); submit(); }}
             className={`ml-1 px-3.5 py-1.5 rounded-full ${query.trim() ? 'bg-rose-500' : 'bg-muted'}`}
           >
@@ -159,8 +160,15 @@ export default function SearchScreen() {
         ))}
       </View>
 
-      {result.loading ? (
+      {searchLoading ? (
         <View className="flex-1 justify-center items-center"><ActivityIndicator size="large" color="#f43f5e" /></View>
+      ) : searched && result.error ? (
+        <View className="flex-1 justify-center items-center p-6">
+          <Text className="text-muted-foreground mb-4">{t('Mobile.p30')}</Text>
+          <TouchableOpacity accessibilityRole="button" onPress={() => void result.refresh()} className="p-3">
+            <Text className="text-rose-400">{t('Retry')}</Text>
+          </TouchableOpacity>
+        </View>
       ) : !searched ? (
         <View className="p-4">
           {(trending.data?.length ?? 0) > 0 && <>

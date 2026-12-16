@@ -386,7 +386,8 @@
     "p63": "Partager dans le fil",
     "p64": "Cette bouteille a peut-être déjà été partagée, ou veuillez réessayer plus tard.",
     "version": "N° de version",
-    "buildDate": "Date de compilation"
+    "buildDate": "Date de compilation",
+    "savedTitle": "Enregistré"
   },
   "Notifications": {
     "title": "Centre de notifications",

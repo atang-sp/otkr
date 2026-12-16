@@ -4,6 +4,7 @@ import {
   DEFAULT_STALE_TIME,
   fetchQuery,
   getQuerySnapshot,
+  isQueryLoading,
   isQueryStale,
   subscribeQuery,
 } from '../utils/query-cache';
@@ -80,8 +81,8 @@ export function useQuery<T>(
   return {
     data: snapshot.value,
     error: snapshot.error,
-    loading: snapshot.value === undefined && !snapshot.error,
-    refreshing: snapshot.pending && snapshot.value !== undefined,
+    loading: isQueryLoading(key, snapshot),
+    refreshing: key !== null && snapshot.pending && snapshot.value !== undefined,
     refresh: useCallback(() => run(key, true), [key, run]),
     revalidate: useCallback(() => run(key, false), [key, run]),
   };

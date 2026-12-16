@@ -3,16 +3,17 @@
 在仓库根目录运行：
 
 ```bash
-bun run build:android:local
+source ~/.config/expo-android/env.sh
+bun run build:android:host
 # 无需 Bun 启动器时等价：
-bash scripts/build-android-apk.sh
+python3 scripts/android-host/build.py
 ```
 
-入口使用本机 JDK、Android SDK/NDK、Expo prebuild 和 Gradle `:app:assembleRelease`。不使用 Docker、EAS 云编译或 Expo 身份查询，不自增远端版本、不发布。版本取自当前 `mobile/app.json`。原 `scripts/build-android-local.sh` 转发到同一入口。
+入口使用本机 JDK、Android SDK/NDK、Expo prebuild 和 Gradle `:app:assembleRelease`。不使用 Docker、EAS 云编译或 Expo 身份查询，不自增远端版本、不发布。版本取自当前 `mobile/app.json`。Docker 构建入口另有 `bun run build:android:local`，见 [Ubuntu Docker 构建](ubuntu-android-docker.md)。
 
 ## 一次性配置
 
-默认明确加载 `~/.config/expo-android/env.sh`，不依赖 shell rc。可用 `OTKR_ANDROID_ENV=/absolute/env.sh` 指定其他工具环境文件，或显式导出 `JAVA_HOME`、`ANDROID_HOME`、`ANDROID_SDK_ROOT` 和 PATH。Node/npm/Python 3/Git 需已安装。本次生成工程要求 platform `android-36`、Build Tools `36.0.0`、NDK `27.1.12297006` 和 Gradle `9.3.1`。生成工程决定实际版本；缺失时查看日志并用本机 sdkmanager 补装，例如 `sdkmanager "platforms;android-36"`。构建入口不修改系统安装或用户全局 Bun。
+先在当前 shell 加载 `~/.config/expo-android/env.sh`（或显式导出 `JAVA_HOME`、`ANDROID_HOME`、`ANDROID_SDK_ROOT` 和 PATH）。Node/npm/Python 3/Git 需已安装。本次生成工程要求 platform `android-36`、Build Tools `36.0.0`、NDK `27.1.12297006` 和 Gradle `9.3.1`。生成工程决定实际版本；缺失时查看日志并用本机 sdkmanager 补装，例如 `sdkmanager "platforms;android-36"`。构建入口不修改系统安装或用户全局 Bun。
 
 在 `~/.config/otkr/android-build.json` 保存本机配置，权限必须是 0600：
 
@@ -38,7 +39,7 @@ bash scripts/build-android-apk.sh
 
 ```bash
 # 只在隔离源码内执行依赖安装和四项检查，不生成 APK
-bash scripts/build-android-apk.sh --checks-only
+python3 scripts/android-host/build.py --checks-only
 ```
 
 首次需要下载 npm/Maven/Gradle 依赖。此入口不声称 OTKr 可离线构建。私有 JSON 可设置 `nodeBin`（Node 可执行文件所在目录）和 `javaToolOptions`（例如 `-DsocksProxyHost=127.0.0.1 -DsocksProxyPort=10808`），让新终端复用已核实的 Node/Java 网络配置。未配置 javaToolOptions 时继承本次进程的 `JAVA_TOOL_OPTIONS`。不要将带密码的代理写进命令行或日志。

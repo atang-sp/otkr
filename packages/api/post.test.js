@@ -70,6 +70,37 @@ test('following pages filter in the database and keep a cursor when a post disap
  expect(calls).toContainEqual(['posts','in','id',[row.id]]);
  expect(calls.some(call=>call[1]==='in'&&call[2]==='author_id')).toBe(false);
 });
+test('for-you falls back to recent public posts when the ranked feed is empty',async()=>{
+ const calls=[];const rpcCalls=[];
+ const client={
+  rpc:async(name,args)=>{rpcCalls.push([name,args]);return name==='get_for_you_feed_ids'?{data:[],error:null}:{data:[],error:null};},
+  from:table=>{
+   const responses=table==='posts'?[{data:[{...row,trail_ids:[],profiles:{username:'author'}}],error:null}]:[{data:[],error:null}];
+   const query={
+    then:resolve=>resolve(responses.shift()),
+    select(){return query;},order(){return query;},limit(){return query;},or(){return query;},contains(){return query;},
+    eq:(...args)=>{calls.push([table,'eq',...args]);return query;},
+    neq:(...args)=>{calls.push([table,'neq',...args]);return query;},
+    in:(...args)=>{calls.push([table,'in',...args]);return query;},
+   };
+   return query;
+  },
+ };
+ const page=await loadPostPage(client,{viewerId:'viewer',forYou:true,size:5});
+ expect(page.posts.map(post=>post.id)).toEqual([row.id]);
+ expect(page.hasMore).toBe(false);
+ expect(page.cursor).toEqual({id:row.id,created_at:row.created_at});
+ expect(calls).toContainEqual(['posts','eq','visibility','public']);
+ expect(calls).toContainEqual(['posts','neq','author_id','viewer']);
+ expect(rpcCalls[0]).toEqual(['get_for_you_feed_ids',{p_limit:6,p_before_time:undefined,p_before_id:undefined,p_tag:undefined}]);
+});
+test('for-you fallback does not repeat on later cursor pages',async()=>{
+ const rpcCalls=[];
+ const client={from:()=>{throw new Error('should not query posts');},rpc:async(name,args)=>{rpcCalls.push([name,args]);return {data:[],error:null};}};
+ const page=await loadPostPage(client,{viewerId:'viewer',forYou:true,before:row,size:5});
+ expect(page).toEqual({posts:[],hasMore:false,cursor:null});
+ expect(rpcCalls).toEqual([['get_for_you_feed_ids',{p_limit:6,p_before_time:row.created_at,p_before_id:row.id,p_tag:undefined}]]);
+});
 test('editPost invokes edit_post RPC with normalized tags and maps domain errors',async()=>{
  const rpcCalls=[];
  const okClient={rpc:async(name,args)=>{rpcCalls.push([name,args]);return {error:null};}};

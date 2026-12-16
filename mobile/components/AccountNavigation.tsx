@@ -1,8 +1,10 @@
 import { useLanguage } from './Language';
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -44,7 +46,9 @@ const AccountContext = createContext<{
   profile: Profile | null;
   isAdmin: boolean;
   unread: { notifications: number; messages: number; pendingAsks: number };
-}>({ session: null, profile: null, isAdmin: false, unread: { notifications: 0, messages: 0, pendingAsks: 0 } });
+  refreshProfile: () => Promise<void>;
+  refreshUnread: () => Promise<void>;
+}>({ session: null, profile: null, isAdmin: false, unread: { notifications: 0, messages: 0, pendingAsks: 0 }, refreshProfile: async () => {}, refreshUnread: async () => {} });
 
 export function AccountNavigationProvider({
   session,
@@ -58,46 +62,71 @@ export function AccountNavigationProvider({
   const [unread, setUnread] = useState({ userId: '', notifications: 0, messages: 0, pendingAsks: 0 });
   const pathname = usePathname();
   const userId = session?.user.id;
+  const unreadRequest = useRef(0);
+  const lastUnreadRefresh = useRef(0);
+  const refreshUnread = useCallback(async () => {
+    if (!userId) return;
+    const request = ++unreadRequest.current;
+    lastUnreadRefresh.current = Date.now();
+    try {
+      const counts = await unreadCounts(supabase, userId);
+      if (request === unreadRequest.current) setUnread({ userId, ...counts });
+    } catch { /* Keep known counts and retry on focus/reconnect. */ }
+  }, [userId]);
   useEffect(() => {
     if (!userId) return;
-    let active = true;
-    const refresh = async () => {
-      try { const counts = await unreadCounts(supabase, userId); if (active) setUnread({ userId, ...counts }); }
-      catch { /* Keep known counts and retry on focus/reconnect. */ }
-    };
-    void refresh();
+    lastUnreadRefresh.current = 0;
+    void Promise.resolve().then(() => refreshUnread());
     const channel = supabase.channel(`account-unread:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refresh(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, () => { void refresh(); })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'asks', filter: `recipient_id=eq.${userId}` }, () => { void refresh(); })
-      .subscribe(status => { if (status === 'SUBSCRIBED') void refresh(); });
-    const listener = AppState.addEventListener('change', status => { if (status === 'active') void refresh(); });
-    return () => { active = false; listener.remove(); void supabase.removeChannel(channel); };
-  }, [userId, pathname]);
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, () => { void refreshUnread(); })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, () => { void refreshUnread(); })
+      .subscribe(status => { if (status === 'SUBSCRIBED') void refreshUnread(); });
+    const listener = AppState.addEventListener('change', status => { if (status === 'active') void refreshUnread(); });
+    return () => { listener.remove(); void supabase.removeChannel(channel); };
+  }, [userId, refreshUnread]);
   useEffect(() => {
-    let active = true;
     if (!userId) return;
-    supabase
+    if (!lastUnreadRefresh.current || Date.now() - lastUnreadRefresh.current < 5_000) return;
+    void Promise.resolve().then(() => refreshUnread());
+  }, [pathname, refreshUnread, userId]);
+  const profileRequest = useRef(0);
+  const fetchProfile = useCallback(async () => {
+    if (!userId) return null;
+    const { data } = await supabase
       .from("profiles")
       .select("id, username, avatar_url, is_premium")
       .eq("id", userId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active) setProfile(data);
-      });
+      .maybeSingle();
+    return data;
+  }, [userId]);
+  const refreshProfile = useCallback(async () => {
+    if (!userId) { setProfile(null); return; }
+    const request = ++profileRequest.current;
+    try {
+      const data = await fetchProfile();
+      if (request === profileRequest.current) setProfile(data);
+    } catch { /* Keep the last known profile; later screens can refresh. */ }
+  }, [fetchProfile, userId]);
+  useEffect(() => {
+    let active = true;
+    if (!userId) return;
+    const request = ++profileRequest.current;
+    void fetchProfile().then((data) => {
+      if (active && request === profileRequest.current) setProfile(data);
+    }).catch(() => {});
     void checkIsAdmin(supabase).then((allowed) => {
       if (active) setAdminState({ userId, isAdmin: allowed });
     });
     return () => {
       active = false;
     };
-    // Profile and admin rights do not change while navigating; only the unread
-    // counters below need a per-route refresh.
-  }, [userId]);
+    // Profile and admin rights do not change while navigating; edit-profile
+    // calls refreshProfile explicitly after saving.
+  }, [userId, fetchProfile]);
   const isAdmin = Boolean(userId && adminState.userId === userId && adminState.isAdmin);
   return (
     <AccountContext.Provider
-      value={{ session, profile: profile?.id === userId ? profile : null, isAdmin, unread: unread.userId === userId ? unread : { notifications: 0, messages: 0, pendingAsks: 0 } }}
+      value={{ session, profile: profile?.id === userId ? profile : null, isAdmin, unread: unread.userId === userId ? unread : { notifications: 0, messages: 0, pendingAsks: 0 }, refreshProfile, refreshUnread }}
     >
       {children}
     </AccountContext.Provider>
@@ -173,6 +202,7 @@ export function AppHeader({
   const isTabRoot = ["/", "/bottles", "/discover", "/notifications", "/messages"].includes(
     pathname,
   );
+  const isLoginLanding = pathname === "/login";
   const hasUnread = unread.notifications + unread.messages + unread.pendingAsks > 0;
   const buttonStyle = {
     width: 48,
@@ -257,7 +287,7 @@ export function AppHeader({
           paddingHorizontal: 4,
         }}
       >
-        {isTabRoot ? menuButton : backButton}
+        {isTabRoot ? menuButton : isLoginLanding ? <View style={buttonStyle} /> : backButton}
         <Text
           numberOfLines={1}
           accessibilityRole="header"

@@ -17,7 +17,6 @@ import {
   saveUserSettings,
   validatePostInput,
   VISIBILITIES,
-  withRequestTimeout,
   getInboxAsks,
   getViewerPremium,
   getPostWithAuthor,
@@ -29,6 +28,7 @@ import type { PostMediaItem, PostWithAuthor } from '@otkr/types';
 import { serverOperation } from '../../utils/server';
 import { appendPickedImage } from '../../utils/image-upload';
 import { ContentGate, useContentPreferences } from '../../components/ContentPreferences';
+import { useAccountNavigation } from '../../components/AccountNavigation';
 import { PostGallery } from '../../components/PostGallery';
 import MarkdownContent from '../../components/MarkdownContent';
 import { bottleText, shouldLocalizeBottleTemplate } from '../../utils/preference-bottles';
@@ -47,6 +47,8 @@ export default function CreatePostScreen() {
 
 function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_id?: string }) {
   const { t, errorText } = useLanguage();
+  const { session, refreshUnread } = useAccountNavigation();
+  const userId = session?.user.id ?? null;
   const [content, setContent] = useState('');
   const [title, setTitle] = useState('');
   const [tagsText, setTagsText] = useState('');
@@ -98,34 +100,30 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
         if (active) setAsks(data);
       }
       if (parent_post_id) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) throw new Error(t('Mobile.sourceUnavailable'));
+        if (!userId) throw new Error(t('Mobile.sourceUnavailable'));
         const raw = await getPostWithAuthor(supabase, parent_post_id);
         if (!raw) throw new Error(t('Mobile.sourceUnavailable'));
-        const [post] = await presentPosts(supabase, [raw as unknown as PostWithAuthor], user.id);
+        const [post] = await presentPosts(supabase, [raw as unknown as PostWithAuthor], userId);
         if (!post || post.source_unavailable) throw new Error(t('Mobile.sourceUnavailable'));
         if (active) setSource(post as PostWithAuthor);
       }
-      if (!ask_ids && !parent_post_id) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const userBottles = await getUserBottlesWithTemplates(supabase, user.id);
-          const sharedMap = await getBottleShareStatus(supabase, userBottles.map(b => b.id));
-          const unshared = userBottles
-            .filter(b => !sharedMap.has(b.id) && b.bottle_templates)
-            .map(b => {
-              const tmpl = b.bottle_templates!;
-              const title = shouldLocalizeBottleTemplate(tmpl) ? bottleText(t, tmpl.title) : tmpl.title;
-              return { id: b.id, title };
-            });
-          if (active) setAttachableBottles(unshared);
-        }
+      if (!ask_ids && !parent_post_id && userId) {
+        const userBottles = await getUserBottlesWithTemplates(supabase, userId);
+        const sharedMap = await getBottleShareStatus(supabase, userBottles.map(b => b.id));
+        const unshared = userBottles
+          .filter(b => !sharedMap.has(b.id) && b.bottle_templates)
+          .map(b => {
+            const tmpl = b.bottle_templates!;
+            const title = shouldLocalizeBottleTemplate(tmpl) ? bottleText(t, tmpl.title) : tmpl.title;
+            return { id: b.id, title };
+          });
+        if (active) setAttachableBottles(unshared);
       }
       if (active) setContextReady(true);
     }
     void loadContext().catch(error => { if (active) setContextError(error instanceof Error ? errorText(error) : t('Mobile.sourceUnavailable')); });
     return () => { active = false; };
-  }, [ask_ids, parent_post_id, contextAttempt, t, errorText]);
+  }, [ask_ids, parent_post_id, contextAttempt, t, errorText, userId]);
 
   const pickImages = async () => {
     const remaining = MAX_POST_IMAGES - imagesRef.current.length;
@@ -190,9 +188,8 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
     initializedPreference.current = true;
     setPrefSaving(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error(t("Please sign in again."));
-      await saveUserSettings(supabase, user.id, { default_post_visibility: value });
+      if (!userId) throw new Error(t("Please sign in again."));
+      await saveUserSettings(supabase, userId, { default_post_visibility: value });
       await refresh();
     } catch (error) { setError(errorText(error)); }
     finally { setPrefSaving(false); }
@@ -204,9 +201,8 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
     setLoading(true);
     setError('');
     try {
-      const { data: { user } } = await withRequestTimeout(supabase.auth.getUser());
-      if (!user) throw new Error(t("Please sign in again."));
-      const isPremium = await getViewerPremium(supabase, user.id);
+      if (!userId) throw new Error(t("Please sign in again."));
+      const isPremium = await getViewerPremium(supabase, userId);
       const currentImages = imagesRef.current;
       const sourceMediaCount = source ? getPostMediaItems(source).length : 0;
       const input = validatePostInput(
@@ -262,6 +258,7 @@ function Composer({ ask_ids, parent_post_id }: { ask_ids?: string; parent_post_i
       const post = await serverOperation<{ id: string }>('/api/posts', { body: form, trackOutcome: true });
       if (!post || typeof post.id !== 'string' || !post.id) throw new RequestOutcomeUnknownError();
       setPublishedId(post.id);
+      void refreshUnread();
       router.dismissTo(`/post/${post.id}`);
     } catch (error) {
       if (error instanceof RequestOutcomeUnknownError) setOutcomeUnknown(true);

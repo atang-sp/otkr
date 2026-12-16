@@ -2,14 +2,20 @@
 import groovy.json.JsonSlurper
 allprojects { project ->
     project.plugins.withId('com.android.application') {
-        def credentials = new JsonSlurper().parse(new File(System.getenv('OTKR_HOST_SIGNING_FILE')))
-        def signing = project.android.signingConfigs.create('otkrHostLocal') {
-            storeFile = new File(credentials.keystorePath)
-            storePassword = credentials.keystorePassword
-            keyAlias = credentials.keyAlias
-            keyPassword = credentials.keyPassword
+        def components = project.extensions.findByName('androidComponents')
+        components.finalizeDsl { androidExtension ->
+            def credentials = new JsonSlurper().parse(new File(System.getenv('OTKR_HOST_SIGNING_FILE')))
+            def signing = androidExtension.signingConfigs.findByName('otkrHostLocal')
+            if (signing == null) {
+                signing = androidExtension.signingConfigs.create('otkrHostLocal') {
+                    storeFile = new File(credentials.keystorePath)
+                    storePassword = credentials.keystorePassword
+                    keyAlias = credentials.keyAlias
+                    keyPassword = credentials.keyPassword
+                }
+            }
+            androidExtension.buildTypes.release.signingConfig = signing
         }
-        project.android.buildTypes.release.signingConfig = signing
         project.afterEvaluate {
             def tools = [gradle: gradle.gradleVersion, compileSdk: project.android.compileSdk,
                          buildTools: project.android.buildToolsVersion, ndk: project.android.ndkVersion,

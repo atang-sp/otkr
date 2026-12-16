@@ -1,9 +1,11 @@
 import { expect, test } from 'bun:test';
 import {
   DEFAULT_STALE_TIME,
+  MAX_QUERY_ENTRIES,
   clearQueries,
   fetchQuery,
   invalidateQueries,
+  isQueryLoading,
   isQueryStale,
   peekQuery,
   setQueryData,
@@ -100,4 +102,23 @@ test('invalidation and clearing can be scoped by key prefix', () => {
   expect(peekQuery('profile:someone')).toBe('c');
   clearQueries();
   expect(peekQuery('profile:someone')).toBeUndefined();
+});
+
+test('a disabled query is idle instead of loading', () => {
+  const empty = { value: undefined, error: null, pending: false, updatedAt: 0 };
+  expect(isQueryLoading(null, empty)).toBe(false);
+  expect(isQueryLoading('search:posts:q', empty)).toBe(true);
+  expect(isQueryLoading('search:posts:q', { ...empty, error: new Error('offline') })).toBe(false);
+  expect(isQueryLoading('search:posts:q', { ...empty, value: [] })).toBe(false);
+});
+
+test('the cache evicts the oldest unattached entries past its bound', () => {
+  clearQueries();
+  const unsubscribe = subscribeQuery('evict-0', () => {});
+  for (let i = 0; i < MAX_QUERY_ENTRIES + 10; i++) setQueryData(`evict-${i}`, i);
+  expect(peekQuery('evict-0')).toBe(0);
+  expect(peekQuery('evict-1')).toBeUndefined();
+  expect(peekQuery(`evict-${MAX_QUERY_ENTRIES + 9}`)).toBe(MAX_QUERY_ENTRIES + 9);
+  unsubscribe();
+  clearQueries();
 });

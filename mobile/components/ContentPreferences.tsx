@@ -1,7 +1,6 @@
 import { useLanguage } from './Language';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Text, TouchableOpacity, View } from 'react-native';
-import { usePathname } from 'expo-router';
 import { contentDecision, getMutedTags, getUserSettings } from '@otkr/api';
 import { supabase } from '../utils/supabase';
 
@@ -10,7 +9,6 @@ export { useContentPreferences };
 export function ContentPreferencesProvider({ userId, children }: { userId?: string; children: ReactNode }) {
   const [state, setState] = useState<State>(empty);
   const generation = useRef(0);
-  const pathname = usePathname();
   const refresh = useCallback(async () => {
     const request = ++generation.current;
     if (!userId) return false;
@@ -23,7 +21,12 @@ export function ContentPreferencesProvider({ userId, children }: { userId?: stri
       return false;
     }
   }, [userId]);
-  useEffect(() => { let active = true; void Promise.resolve().then(() => { if (active) return refresh(); }); return () => { active = false; generation.current++; }; }, [refresh, pathname]);
+  useEffect(() => {
+    let active = true;
+    const invalidate = () => { generation.current += 1; };
+    void Promise.resolve().then(() => { if (active) return refresh(); });
+    return () => { active = false; invalidate(); };
+  }, [refresh]);
   useEffect(() => {
     if (!userId) return;
     const channel = supabase.channel(`native-preferences-${userId}`)

@@ -7,14 +7,15 @@ import { Stack } from 'expo-router';
 export default function AboutScreen() {
   const { t } = useLanguage();
   const version = Application.nativeApplicationVersion || Constants.expoConfig?.version || '0.0.0';
-  const buildDate = process.env.EXPO_PUBLIC_BUILD_DATE || new Date().toISOString().split('T')[0];
+  const build = Application.nativeBuildVersion || (Constants.expoConfig?.android?.versionCode ? String(Constants.expoConfig.android.versionCode) : '');
+  const buildDate = process.env.EXPO_PUBLIC_BUILD_DATE || '';
 
   return (
     <View className="flex-1 bg-background p-6 items-center pt-20">
       <Stack.Screen options={{ title: t("Sidebar.about") }} />
       <Text className="text-foreground text-3xl font-bold mb-4">OTKr</Text>
-      <Text className="text-muted-foreground text-lg mb-2">{t("版本号")}: {version}</Text>
-      <Text className="text-muted-foreground text-lg">{t("构建日期")}: {buildDate}</Text>
+      <Text className="text-muted-foreground text-lg mb-2">{t("版本号")}: {version}{build ? ` (${build})` : ''}</Text>
+      {!!buildDate && <Text className="text-muted-foreground text-lg">{t("构建日期")}: {buildDate}</Text>}
     </View>
   );
 }

@@ -224,7 +224,10 @@ def verify(apk, sdk, app, abis, job):
     if not package or package.groups() != expected:
         raise RuntimeError('APK package/version differs from app.json')
     signature = run([tools / 'apksigner', 'verify', '--verbose', '--print-certs', apk], capture=True)
-    certificate = re.search(r'Signer #1 certificate SHA-256 digest: ([a-fA-F0-9]+)', signature)
+    certificate = re.search(
+        r'(?:Signer #1 certificate SHA-256 digest|V2 Signer: certificate SHA-256 digest):\s*([a-fA-F0-9]+)',
+        signature,
+    )
     if not certificate or certificate[1].lower() != INFO['expected_certificate_sha256']:
         raise RuntimeError('APK certificate differs from selected project key')
     run([tools / 'zipalign', '-c', '-P', '16', '-v', '4', apk])
@@ -305,10 +308,14 @@ def main():
         for name, command in [('bun', [bun, '--version']), ('node', ['node', '--version']), ('jdk', ['java', '-version'])]:
             INFO['tools'][name] = run(command, capture=True).strip()
         run([bun, 'install', '--frozen-lockfile'], source)
+        mobile = source / 'mobile'
+        tailwind_link = mobile / 'node_modules/tailwindcss'
+        if not tailwind_link.exists() and (source / 'node_modules/tailwindcss').exists():
+            tailwind_link.parent.mkdir(parents=True, exist_ok=True)
+            tailwind_link.symlink_to('../../node_modules/tailwindcss')
         run([bun, 'x', '--no-install', 'next', 'typegen'], source)
         run([bun, 'run', 'lint'], source)
         run([bun, 'run', 'typecheck'], source)
-        mobile = source / 'mobile'
         run([bun, 'run', 'lint'], mobile)
         run([bun, 'x', '--no-install', 'tsc', '--noEmit'], mobile)
         INFO['checks'] = 'root lint/typecheck + mobile lint/typecheck passed'
