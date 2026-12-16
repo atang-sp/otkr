@@ -4,6 +4,41 @@ import { BusinessError, MAX_POST_IMAGES } from './rules';
 
 export const POST_MEDIA_BUCKET = 'post-media';
 export const POST_MEDIA_PREFIX = 'otkr-media://post-media/';
+export const SIGNED_POST_MEDIA_TTL_SECONDS = 3600;
+const SIGNED_MEDIA_REFRESH_MARGIN_MS = 5 * 60 * 1000;
+const MAX_SIGNED_MEDIA_CACHE_ENTRIES = 500;
+
+interface SignedMediaCacheEntry {
+  url: string;
+  expiresAt: number;
+}
+
+const signedMediaCache = new WeakMap<object, Map<string, SignedMediaCacheEntry>>();
+
+function signedCacheFor(client: object) {
+  let cache = signedMediaCache.get(client);
+  if (!cache) {
+    cache = new Map();
+    signedMediaCache.set(client, cache);
+  }
+  return cache;
+}
+
+function cacheKey(namespace: string, reference: string) {
+  return `${namespace}\u0000${reference}`;
+}
+
+function pruneSignedCache(cache: Map<string, SignedMediaCacheEntry>) {
+  const now = Date.now();
+  for (const [key, entry] of cache) {
+    if (entry.expiresAt <= now) cache.delete(key);
+  }
+  while (cache.size >= MAX_SIGNED_MEDIA_CACHE_ENTRIES) {
+    const oldest = cache.keys().next().value;
+    if (oldest === undefined) break;
+    cache.delete(oldest);
+  }
+}
 
 export function privatePostMediaKey(value: string | null | undefined): string | null {
   if (!value?.startsWith(POST_MEDIA_PREFIX)) return null;
@@ -21,7 +56,7 @@ export async function refreshPostMediaUrl(client: Client, value: string) {
   const key = decodeURIComponent(new URL(value).pathname.split('/storage/v1/object/sign/post-media/')[1]);
   const reference = POST_MEDIA_PREFIX + key;
   privatePostMediaKey(reference);
-  return (await resolvePostMediaUrls(client, [reference])).get(reference)!;
+  return (await resolvePostMediaUrls(client, [reference], { force: true })).get(reference)!;
 }
 
 /** Normalize a post's media list, falling back to legacy single-image columns. */
@@ -99,17 +134,40 @@ export function validateOwnedPostMedia(raw: unknown, ownerUserId: string): PostM
 }
 
 /** Mint short-lived links using the viewer session and Storage RLS. No service key. */
-export async function resolvePostMediaUrls(client: Client, values: (string | null | undefined)[]) {
+export async function resolvePostMediaUrls(
+  client: Client,
+  values: (string | null | undefined)[],
+  options: { namespace?: string; force?: boolean; ttlSeconds?: number } = {},
+) {
   const references = [...new Set(values.filter((value): value is string => !!value && value.startsWith(POST_MEDIA_PREFIX)))];
   const map = new Map<string, string>();
   if (!references.length) return map;
-  const keys = references.map(value => privatePostMediaKey(value)!);
-  const { data, error } = await client.storage.from(POST_MEDIA_BUCKET).createSignedUrls(keys, 60);
+
+  const ttlSeconds = options.ttlSeconds ?? SIGNED_POST_MEDIA_TTL_SECONDS;
+  const namespace = options.namespace ?? '';
+  const cache = signedCacheFor(client);
+  const now = Date.now();
+  const toSign: string[] = [];
+  for (const reference of references) {
+    const cached = cache.get(cacheKey(namespace, reference));
+    if (!options.force && cached && cached.expiresAt - SIGNED_MEDIA_REFRESH_MARGIN_MS > now) {
+      map.set(reference, cached.url);
+    } else {
+      toSign.push(reference);
+    }
+  }
+  if (!toSign.length) return map;
+
+  const keys = toSign.map(value => privatePostMediaKey(value)!);
+  const { data, error } = await client.storage.from(POST_MEDIA_BUCKET).createSignedUrls(keys, ttlSeconds);
   if (error || !data || data.length !== keys.length || data.some(item => item.error || !item.signedUrl)) throw new BusinessError('storage', 'Images could not be loaded. Refresh to retry.');
-  for (let i = 0; i < references.length; i++) {
+  const expiresAt = Date.now() + ttlSeconds * 1000;
+  pruneSignedCache(cache);
+  for (let i = 0; i < toSign.length; i++) {
     const item = data.find(value => value.path === keys[i]);
     if (!item?.signedUrl) throw new BusinessError('storage', 'Images could not be loaded. Refresh to retry.');
-    map.set(references[i], item.signedUrl);
+    map.set(toSign[i], item.signedUrl);
+    cache.set(cacheKey(namespace, toSign[i]), { url: item.signedUrl, expiresAt });
   }
   return map;
 }

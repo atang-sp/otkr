@@ -39,6 +39,7 @@ import type { Database } from "@otkr/types";
 import { supabase } from "../utils/supabase";
 import { checkIsAdmin, unreadCounts } from '@otkr/api';
 import { signOutAccount } from '../utils/auth';
+import { bindConversationInbox } from '../utils/realtime';
 
 type Profile = Pick<
   Database["public"]["Tables"]["profiles"]["Row"],
@@ -89,8 +90,7 @@ export function AccountNavigationProvider({
     if (!userId) return;
     lastUnreadRefresh.current = 0;
     void Promise.resolve().then(() => refreshUnread());
-    const channel = supabase.channel(`account-unread:${userId}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, scheduleUnreadRefresh)
+    const channel = bindConversationInbox(supabase.channel(`account-unread:${userId}`), userId, scheduleUnreadRefresh)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'notifications', filter: `recipient_id=eq.${userId}` }, scheduleUnreadRefresh)
       .subscribe(status => { if (status === 'SUBSCRIBED') scheduleUnreadRefresh(); });
     const listener = AppState.addEventListener('change', status => { if (status === 'active') void refreshUnread(); });

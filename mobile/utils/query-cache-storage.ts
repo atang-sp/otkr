@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { AppState } from 'react-native';
+import { AppState, InteractionManager } from 'react-native';
 import {
   collectPersistedEntries,
   hydrateQueryEntries,
@@ -8,22 +8,23 @@ import {
 } from './query-cache';
 
 const STORAGE_KEY = 'otkr.queryCache.v1';
-const MAX_ENTRIES = 24;
-const MAX_BYTES = 600_000;
-const PERSIST_DEBOUNCE_MS = 300;
+const MAX_ENTRIES = 12;
+const MAX_BYTES = 300_000;
+const PERSIST_DEBOUNCE_MS = 1000;
 
 let initialized = false;
 let hydrated = false;
 let timer: ReturnType<typeof setTimeout> | null = null;
+let pendingTask: { cancel: () => void } | null = null;
 
-function selectEntries(): Record<string, PersistedQueryEntry> {
+function selectEntriesPayload(): string {
   const entries = collectPersistedEntries();
   const ordered = Object.entries(entries)
-    .sort((a, b) => b[1].updatedAt - a[1].updatedAt)
-    .slice(0, MAX_ENTRIES);
-  const selected: Record<string, PersistedQueryEntry> = {};
+    .sort((a, b) => b[1].updatedAt - a[1].updatedAt);
+  const parts: string[] = [];
   let bytes = 0;
   for (const [key, entry] of ordered) {
+    if (parts.length >= MAX_ENTRIES) break;
     let serialized: string;
     try {
       serialized = JSON.stringify(entry);
@@ -31,25 +32,37 @@ function selectEntries(): Record<string, PersistedQueryEntry> {
       continue;
     }
     if (serialized.length > MAX_BYTES) continue;
-    if (bytes + serialized.length > MAX_BYTES && Object.keys(selected).length > 0) continue;
-    selected[key] = entry;
-    bytes += serialized.length;
+    const keyJson = JSON.stringify(key);
+    const addition = keyJson.length + 1 + serialized.length;
+    if (bytes + addition > MAX_BYTES && parts.length > 0) continue;
+    parts.push(`${keyJson}:${serialized}`);
+    bytes += addition;
   }
-  return selected;
+  return `{"version":1,"entries":{${parts.join(',')}}}`;
 }
 
 function persistNow() {
   if (!hydrated) return;
   timer = null;
-  const entries = selectEntries();
-  const payload = JSON.stringify({ version: 1, entries });
+  const payload = selectEntriesPayload();
   void AsyncStorage.setItem(STORAGE_KEY, payload).catch(() => {});
+}
+
+function flushPersist() {
+  pendingTask?.cancel();
+  pendingTask = null;
+  if (timer) { clearTimeout(timer); timer = null; }
+  persistNow();
 }
 
 function schedulePersist() {
   if (!hydrated) return;
   if (timer) clearTimeout(timer);
-  timer = setTimeout(persistNow, PERSIST_DEBOUNCE_MS);
+  pendingTask?.cancel();
+  pendingTask = InteractionManager.runAfterInteractions(() => {
+    pendingTask = null;
+    timer = setTimeout(persistNow, PERSIST_DEBOUNCE_MS);
+  });
 }
 
 /** Restore allowlisted cache entries before the app renders its first screen. */
@@ -74,9 +87,6 @@ export function setupQueryCachePersistence() {
   initialized = true;
   subscribeQueryCacheChanges(schedulePersist);
   AppState.addEventListener('change', state => {
-    if (state !== 'active' && timer) {
-      clearTimeout(timer);
-      persistNow();
-    }
+    if (state !== 'active' && (timer || pendingTask)) flushPersist();
   });
 }

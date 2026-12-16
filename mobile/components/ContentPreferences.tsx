@@ -1,5 +1,5 @@
 import { useLanguage } from './Language';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Text, TouchableOpacity, View } from 'react-native';
 import { contentDecision, getMutedTags, getUserSettings } from '@otkr/api';
 import { supabase } from '../utils/supabase';
@@ -62,10 +62,40 @@ export function ContentPreferencesProvider({ userId, children }: { userId?: stri
     {children}
   </Context.Provider>;
 }
-export function useContentDecision(post: { tags?: string[] | null; is_nsfw?: boolean; trail_posts?: { tags?: string[] | null; is_nsfw?: boolean }[] }) {
+type DecisionPost = {
+  id?: string;
+  edited_at?: string | null;
+  tags?: string[] | null;
+  is_nsfw?: boolean;
+  trail_posts?: { id?: string; tags?: string[] | null; is_nsfw?: boolean }[];
+};
+
+function contentDecisionToken(post: DecisionPost, prefs: State['prefs'], showSensitive?: boolean) {
+  const parts = [
+    post.id ?? '',
+    post.edited_at ?? '',
+    showSensitive ? '1' : '0',
+    prefs.map(pref => `${pref.tag}:${pref.action}`).join(','),
+    post.tags?.join(',') ?? '',
+    post.is_nsfw ? '1' : '0',
+  ];
+  for (const trail of post.trail_posts ?? []) {
+    parts.push(trail.id ?? '', trail.tags?.join(',') ?? '', trail.is_nsfw ? '1' : '0');
+  }
+  return parts.join('|');
+}
+
+export function useContentDecision(post: DecisionPost) {
   const { prefs, settings, loaded } = useContentPreferences();
-  const decisions = [post, ...(post.trail_posts || [])].map(value => contentDecision(value, prefs, settings?.show_sensitive));
-  return { loaded, decision: decisions.includes('hide') ? 'hide' : decisions.includes('blur') ? 'blur' : 'show', token: JSON.stringify([post, prefs, settings?.show_sensitive]) };
+  const showSensitive = settings?.show_sensitive;
+  return useMemo(() => {
+    const decisions = [post, ...(post.trail_posts || [])].map(value => contentDecision(value, prefs, showSensitive));
+    return {
+      loaded,
+      decision: decisions.includes('hide') ? 'hide' : decisions.includes('blur') ? 'blur' : 'show',
+      token: contentDecisionToken(post, prefs, showSensitive),
+    };
+  }, [loaded, post, prefs, showSensitive]);
 }
 export function ContentGate({ post, children }: { post: Parameters<typeof useContentDecision>[0]; children: ReactNode }) {
   const { t } = useLanguage();

@@ -3,7 +3,7 @@
     "name": "OTKr",
     "slug": "otkr",
     "scheme": "otkr",
-    "version": "0.17.8",
+    "version": "0.17.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -12,7 +12,7 @@
     },
     "android": {
       "package": "com.otkr.app",
-      "versionCode": 20,
+      "versionCode": 21,
       "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",

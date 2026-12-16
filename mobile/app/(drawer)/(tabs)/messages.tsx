@@ -7,6 +7,7 @@ import { loadConversationPage, type ConversationSummary } from '@otkr/api';
 import { useInfiniteQuery } from '../../../hooks/useInfiniteQuery';
 import { useAccountNavigation } from '../../../components/AccountNavigation';
 import { invalidateQueries } from '../../../utils/query-cache';
+import { bindConversationInbox } from '../../../utils/realtime';
 
 type ConversationCursor = { id: string; updated_at: string };
 
@@ -30,18 +31,17 @@ export default function MessagesScreen() {
   const { refresh, revalidate, loadMore } = feed;
 
   useFocusEffect(useCallback(() => {
+    if (!userId) return;
     const reload = () => {
       if (!conversationsKey) return;
       invalidateQueries(conversationsKey);
       void refresh();
     };
-    const channel = supabase.channel('conversation-inbox')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'conversations' }, reload)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'messages' }, reload)
+    const channel = bindConversationInbox(supabase.channel(`conversation-inbox:${userId}`), userId, reload)
       .subscribe(status => { if (status === 'SUBSCRIBED') void revalidate(); });
     const listener = AppState.addEventListener('change', state => { if (state === 'active') void revalidate(); });
     return () => { listener.remove(); void supabase.removeChannel(channel); };
-  }, [conversationsKey, refresh, revalidate]));
+  }, [conversationsKey, refresh, revalidate, userId]));
 
   if (feed.loading) return <View className="flex-1 bg-background justify-center items-center"><ActivityIndicator color="white" /></View>;
   const error = feed.error || feed.moreError ? t('Chat.loadError') : '';

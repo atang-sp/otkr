@@ -48,9 +48,11 @@ function PostDetail({ id }: { id: string }) {
   const postQuery = useQuery<PostState>(postKey, async () => {
     const rawPost = await getPostWithAuthor(supabase, id);
     if (!rawPost) return { post: null, quoteReposts: [] };
-    const displayed = (await presentPosts(supabase, [rawPost as unknown as PostWithAuthor], userId ?? ''))[0] ?? null;
+    const [displayed, quoteReposts] = await Promise.all([
+      presentPosts(supabase, [rawPost as unknown as PostWithAuthor], userId ?? '').then(result => result[0] ?? null),
+      loadQuoteReposts(supabase, id, userId ?? '').then(result => result.posts).catch(() => []),
+    ]);
     if (!displayed) return { post: null, quoteReposts: [] };
-    const quoteReposts = await loadQuoteReposts(supabase, id, userId ?? '').then(result => result.posts).catch(() => []);
     return { post: displayed, quoteReposts };
   }, { staleTime: 30_000 });
 

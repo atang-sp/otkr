@@ -2,8 +2,8 @@ import { useLanguage } from './Language';
 import { View, Text, TouchableOpacity, Pressable, Alert } from 'react-native';
 import { Image } from 'expo-image';
 import { PostGallery } from './PostGallery';
-import { useRef, useState } from 'react';
-import * as LucideIcons from 'lucide-react-native';
+import { memo, useRef, useState } from 'react';
+import { Bookmark, EyeOff, Heart, Lock, MessageCircle, MoreHorizontal, Repeat, Users } from 'lucide-react-native';
 import { Link, usePathname, useRouter } from 'expo-router';
 import { supabase } from '../utils/supabase';
 
@@ -238,7 +238,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       <View className="border-b border-border bg-background">
         <View className="flex-row items-center px-4 pt-2 pb-0.5">
           <View className="w-10 mr-3 items-end">
-            <LucideIcons.MessageCircle size={14} color="#6366f1" />
+            <MessageCircle size={14} color="#6366f1" />
           </View>
           <Link href={`/profile/${fc.author.username}`} asChild>
             <TouchableOpacity>
@@ -275,16 +275,16 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
         <View className="flex-row items-center justify-between px-4 pb-3">
           <Link href={`/post/${item.id}`} asChild>
             <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("评论动态")} className="flex-1 min-h-12 flex-row items-center">
-              <LucideIcons.MessageCircle size={20} color="#9ca3af" />
+              <MessageCircle size={20} color="#9ca3af" />
               <Text className="ml-2 text-sm text-muted-foreground">{(item.comments_count ?? 0) > 0 ? item.comments_count : ''}</Text>
             </TouchableOpacity>
           </Link>
           <TouchableOpacity onPress={handleLike} accessibilityRole="button" accessibilityLabel={t(liked ? "Parity.unlike" : "Parity.like")} accessibilityState={{ selected: liked }} className="flex-1 min-h-12 flex-row items-center justify-center">
-            <LucideIcons.Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
+            <Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
             <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-muted-foreground"}`}>{likeCount > 0 ? likeCount : ''}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={handleBookmark} accessibilityRole="button" accessibilityLabel={t(bookmarked ? "Post.removeBookmark" : "Post.bookmark")} className="min-h-12 flex-row items-center justify-end pl-2">
-            <LucideIcons.Bookmark size={20} color={bookmarked ? "#3b82f6" : "#9ca3af"} fill={bookmarked ? "#3b82f6" : "none"} />
+            <Bookmark size={20} color={bookmarked ? "#3b82f6" : "#9ca3af"} fill={bookmarked ? "#3b82f6" : "none"} />
           </TouchableOpacity>
         </View>
       </View>
@@ -296,7 +296,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       {isRepost && (
         <View className="flex-row items-center px-4 pt-2 pb-0.5">
           <View className="w-10 mr-3 items-end">
-            <LucideIcons.Repeat size={14} color="#10b981" />
+            <Repeat size={14} color="#10b981" />
           </View>
           <Link href={`/profile/${item.reposter!.username}`} asChild>
             <TouchableOpacity>
@@ -331,7 +331,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
             setMenuVisible(true);
           }}
         >
-          <LucideIcons.MoreHorizontal size={20} color="#9ca3af" />
+          <MoreHorizontal size={20} color="#9ca3af" />
         </TouchableOpacity>
       </View>
 
@@ -342,7 +342,7 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
           onPress={event => { event.stopPropagation(); setRevealed(token); }}
           className="p-6 bg-card border border-rose-500/35 rounded-xl items-center mb-3"
         >
-          <LucideIcons.EyeOff size={28} color="#fb7185" />
+          <EyeOff size={28} color="#fb7185" />
           <Text className="text-foreground font-semibold mt-2">{t("Sensitive Content")}</Text>
           <View className="mt-2.5 px-4 py-1.5 rounded-full bg-rose-500/20 border border-rose-500/40">
             <Text className="text-rose-300 text-xs font-semibold">{t("Tap to reveal")}</Text>
@@ -404,9 +404,9 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       {item.visibility && item.visibility !== 'public' && (
         <View className="flex-row items-center mb-2 bg-muted/50 self-start px-2 py-1 rounded-md">
           {item.visibility === 'mutuals_only' ? (
-            <LucideIcons.Users size={12} color="#9ca3af" />
+            <Users size={12} color="#9ca3af" />
           ) : (
-            <LucideIcons.Lock size={12} color="#9ca3af" />
+            <Lock size={12} color="#9ca3af" />
           )}
           <Text className="text-xs text-muted-foreground ml-1">{t({ followers_only: 'Followers', mutuals_only: 'Mutuals', private: 'Only me' }[item.visibility as 'followers_only' | 'mutuals_only' | 'private'])}</Text>
         </View>
@@ -466,20 +466,20 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
       <View className="flex-row items-center justify-between mt-1">
         <Link href={`/post/${item.id}`} asChild>
           <TouchableOpacity accessibilityRole="button" accessibilityLabel={t("评论动态")} className="flex-1 min-h-12 flex-row items-center">
-            <LucideIcons.MessageCircle size={20} color="#9ca3af" />
+            <MessageCircle size={20} color="#9ca3af" />
             <Text className="ml-2 text-sm text-muted-foreground">{(item.comments_count ?? 0) > 0 ? item.comments_count : ''}</Text>
           </TouchableOpacity>
         </Link>
         <TouchableOpacity onPress={showRepostOptions} accessibilityRole="button" accessibilityLabel={t("转发动态")} className="flex-1 min-h-12 flex-row items-center justify-center">
-          <LucideIcons.Repeat size={20} color={reposted ? "#10b981" : "#9ca3af"} />
+          <Repeat size={20} color={reposted ? "#10b981" : "#9ca3af"} />
           <Text className={`ml-2 text-sm ${reposted ? "text-green-500" : "text-muted-foreground"}`}>{repostCount > 0 ? repostCount : ''}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={handleLike} accessibilityRole="button" accessibilityLabel={t(liked ? "Parity.unlike" : "Parity.like")} accessibilityState={{ selected: liked }} className="flex-1 min-h-12 flex-row items-center justify-center">
-          <LucideIcons.Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
+          <Heart size={20} color={liked ? "#ef4444" : "#9ca3af"} fill={liked ? "#ef4444" : "none"} />
           <Text className={`ml-2 text-sm ${liked ? "text-red-500" : "text-muted-foreground"}`}>{likeCount > 0 ? likeCount : ''}</Text>
         </TouchableOpacity>
         <TouchableOpacity onPress={handleBookmark} accessibilityRole="button" accessibilityLabel={t(bookmarked ? "Post.removeBookmark" : "Post.bookmark")} className="min-h-12 flex-row items-center justify-end pl-2">
-          <LucideIcons.Bookmark size={20} color={bookmarked ? "#3b82f6" : "#9ca3af"} fill={bookmarked ? "#3b82f6" : "none"} />
+          <Bookmark size={20} color={bookmarked ? "#3b82f6" : "#9ca3af"} fill={bookmarked ? "#3b82f6" : "none"} />
         </TouchableOpacity>
       </View>
       </View>
@@ -502,6 +502,8 @@ function PostItemContent({ item, currentUserId, initialLiked, initialReposted, c
   );
 }
 
-export default function PostItem(props: PostItemProps) {
+function PostItem(props: PostItemProps) {
   return <PostItemContent key={[props.item.id, props.initialLiked, props.initialReposted, props.item.likes_count, props.item.reposts_count].join(':')} {...props} />;
 }
+
+export default memo(PostItem);

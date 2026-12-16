@@ -136,10 +136,13 @@ export async function getTrendingTags(client: Client): Promise<string[]> {
 export async function loadPostDetail(client: Client, postId: string, viewerId: string) {
   const raw = await getPostWithAuthor(client, postId);
   if (!raw) return null;
-  const commentPage = await loadCommentPage(client, postId).catch(() => ({ comments: [], cursor: null, hasMore: false, loadError: true }));
-  const [post] = await presentPosts(client, [raw as unknown as PostWithAuthor], viewerId);
-  const isLiked = await getLikeStatus(client, postId, viewerId);
-  const isPremium = await getViewerPremium(client, viewerId);
+  const [commentPage, presented, isLiked, isPremium] = await Promise.all([
+    loadCommentPage(client, postId).catch(() => ({ comments: [], cursor: null, hasMore: false, loadError: true })),
+    presentPosts(client, [raw as unknown as PostWithAuthor], viewerId),
+    getLikeStatus(client, postId, viewerId),
+    getViewerPremium(client, viewerId),
+  ]);
+  const post = presented[0];
   const displayImageUrl = isPremium ? post.image_url : (post.compressed_image_url || post.image_url);
   return { post, comments: commentPage.comments, commentCursor: commentPage.cursor, commentHasMore: commentPage.hasMore, commentLoadError: 'loadError' in commentPage ? (commentPage as { loadError: boolean }).loadError : false, isLiked, isPremium, displayImageUrl, isOwner: viewerId === post.author_id };
 }

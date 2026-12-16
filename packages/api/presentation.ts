@@ -4,8 +4,9 @@ import { BusinessError } from './rules';
 import { getPostMediaItems, privatePostMediaKey, resolvePostMediaUrls } from './media';
 import { bottleAnswers } from './preference-bottles';
 
-export const POST_WITH_AUTHOR_SELECT =
-  '*, profiles:author_id(username,avatar_url), answered_asks(id,content,is_anonymous,asker_id,asker_username,asker_avatar_url), embedded_bottle:user_bottle_id(*, bottle_templates(*))';
+export const POST_WITH_AUTHOR_SELECT = 'id,author_id,title,caption,image_url,compressed_image_url,width,height,media,tags,is_nsfw,visibility,likes_count,reposts_count,created_at,edited_at,parent_post_id,root_post_id,trail_ids,user_bottle_id,profiles:author_id(username,avatar_url),answered_asks(id,content,is_anonymous,asker_id,asker_username,asker_avatar_url),embedded_bottle:user_bottle_id(*,bottle_templates(*))' as const;
+
+const TRAIL_POST_SELECT = 'id,author_id,title,caption,image_url,compressed_image_url,width,height,media,tags,is_nsfw,visibility,likes_count,reposts_count,created_at,edited_at,parent_post_id,root_post_id,trail_ids,user_bottle_id,profiles:author_id(username,avatar_url)' as const;
 
 interface CommentCountRow { post_id: string; comment_count: number }
 
@@ -45,27 +46,52 @@ export async function presentPosts<T extends {
   const viewerBottlesQuery = bottleTemplateIds.length && viewerId
     ? client.from('user_bottles').select('template_id, answers').eq('user_id', viewerId).in('template_id', bottleTemplateIds)
     : Promise.resolve({ data: null, error: null });
-  const [trails, likes, reposts, bookmarks, commentCounts, viewerBottles] = await Promise.all([
-    trailIds.length ? client.from('posts').select('*, profiles:author_id(username, avatar_url)').in('id', trailIds) : Promise.resolve({ data: [], error: null }),
+  const hasForeignHD = (post: { author_id?: string; image_url?: string | null; media?: unknown }) => {
+    if (post.author_id === viewerId) return false;
+    if (privatePostMediaKey(post.image_url)?.endsWith('-hd.webp')) return true;
+    return getPostMediaItems(post).some(item => privatePostMediaKey(item.image_url)?.endsWith('-hd.webp'));
+  };
+  const needsViewerPremium = posts.some(hasForeignHD);
+  const viewerPremiumQuery = needsViewerPremium
+    ? client.from('profiles').select('is_premium').eq('id', viewerId).maybeSingle()
+    : Promise.resolve({ data: null, error: null });
+  const prefetchUrls: string[] = [];
+  for (const post of posts) {
+    const owned = post.author_id === viewerId;
+    const candidates = [
+      post.image_url,
+      post.compressed_image_url,
+      ...getPostMediaItems(post).flatMap(item => [item.image_url, item.compressed_image_url]),
+    ];
+    for (const value of candidates) {
+      if (!value) continue;
+      const key = privatePostMediaKey(value);
+      if (!key) continue;
+      if (owned || key.endsWith('-sd.webp')) prefetchUrls.push(value);
+    }
+  }
+  const prefetchSign = prefetchUrls.length && viewerId
+    ? resolvePostMediaUrls(client, prefetchUrls, { namespace: viewerId }).then(
+        () => ({ error: null }),
+        () => ({ error: null }),
+      )
+    : Promise.resolve({ error: null });
+  const [trails, likes, reposts, bookmarks, commentCounts, viewerBottles, viewerPremium] = await Promise.all([
+    trailIds.length ? client.from('posts').select(TRAIL_POST_SELECT).in('id', trailIds) : Promise.resolve({ data: [], error: null }),
     client.from('likes').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('reposts').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     client.from('bookmarks').select('post_id').eq('user_id', viewerId).in('post_id', ids),
     loadCommentCounts(client, ids),
     viewerBottlesQuery,
+    viewerPremiumQuery,
+    prefetchSign,
   ]);
   if (trails.error || likes.error || reposts.error || bookmarks.error || commentCounts.error) throw new BusinessError('database', 'Could not refresh post interactions. Please retry.');
   const commentsCountMap = new Map((commentCounts.data ?? []).map(row => [row.post_id, row.comment_count] as const));
-  const combined = [...posts, ...(trails.data || [])];
-  const foreignHD = combined.some(post => {
-    if (post.author_id === viewerId) return false;
-    if (privatePostMediaKey(post.image_url)?.endsWith('-hd.webp')) return true;
-    return getPostMediaItems(post).some(item => privatePostMediaKey(item.image_url)?.endsWith('-hd.webp'));
-  });
   let premium = false;
-  if (foreignHD) {
-    const viewer = await client.from('profiles').select('is_premium').eq('id', viewerId).maybeSingle();
-    if (viewer.error || !viewer.data) throw new BusinessError('database', 'Could not refresh post permissions. Please retry.');
-    premium = viewer.data.is_premium;
+  if (needsViewerPremium) {
+    if (viewerPremium.error || !viewerPremium.data) throw new BusinessError('database', 'Could not refresh post permissions. Please retry.');
+    premium = viewerPremium.data.is_premium === true;
   }
 
   const gateItem = (authorId: string | undefined, item: PostMediaItem): PostMediaItem | null => {
@@ -88,7 +114,7 @@ export async function presentPosts<T extends {
       return allowed ? [allowed] : [];
     });
 
-  const mediaUrlsToSign = combined.flatMap(post => {
+  const mediaUrlsToSign = posts.flatMap(post => {
     const gated = availableItems(post);
     const topSd = post.compressed_image_url ?? null;
     const topHd = !premium && post.author_id !== viewerId && privatePostMediaKey(post.image_url)?.endsWith('-hd.webp')
@@ -101,7 +127,7 @@ export async function presentPosts<T extends {
     ];
   });
 
-  const mediaMap = await resolvePostMediaUrls(client, mediaUrlsToSign);
+  const mediaMap = await resolvePostMediaUrls(client, mediaUrlsToSign, { namespace: viewerId });
 
   const resolvePostMedia = <P extends {
     author_id?: string;

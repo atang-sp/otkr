@@ -21,7 +21,7 @@ function AuthorizedImage({ uri, ...props }: Omit<ImageProps, 'source'> & { uri: 
     catch { if (mounted.current) setFailed(true); }
   };
   if (failed) return <TouchableOpacity accessibilityRole="button" onPress={() => { retried.current = false; void retry(); }} className="p-4"><Text className="text-red-400">{t('Mobile.p30')}</Text></TouchableOpacity>;
-  return <Image key={revision} {...props} source={{ uri: url }} cachePolicy={isSignedPostMedia(url) ? 'none' : props.cachePolicy} onError={() => {
+  return <Image key={revision} {...props} source={{ uri: url }} cachePolicy={props.cachePolicy ?? 'memory-disk'} onError={() => {
     if (retried.current || !isSignedPostMedia(uri)) { setFailed(true); return; }
     retried.current = true; void retry();
   }} />;

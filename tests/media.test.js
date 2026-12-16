@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { POST_MEDIA_PREFIX, getPostMediaItems, privatePostMediaKey, resolvePostMediaUrls, refreshPostMediaUrl, presentPosts, validateOwnedPostMedia } from '../packages/api';
+import { POST_MEDIA_PREFIX, SIGNED_POST_MEDIA_TTL_SECONDS, getPostMediaItems, privatePostMediaKey, resolvePostMediaUrls, refreshPostMediaUrl, presentPosts, validateOwnedPostMedia } from '../packages/api';
 const key = '00000000-0000-4000-8000-000000000001/posts/11111111-1111-4111-8111-111111111111-hd.webp';
 test('protected references sign through the current session, deduplicate, and preserve public legacy URLs', async () => {
   const calls = [];
@@ -9,13 +9,32 @@ test('protected references sign through the current session, deduplicate, and pr
   } }) } };
   const reference = POST_MEDIA_PREFIX + key;
   const result = await resolvePostMediaUrls(client, [reference, reference, 'https://legacy.example.invalid/photo.webp']);
-  expect(calls).toEqual([{ bucket: 'post-media', keys: [key], lifetime: 60 }]);
+  expect(calls).toEqual([{ bucket: 'post-media', keys: [key], lifetime: SIGNED_POST_MEDIA_TTL_SECONDS }]);
   expect(result.size).toBe(1);
   await refreshPostMediaUrl(client, result.get(reference));
   expect(calls.length).toBe(2);
   expect(privatePostMediaKey('https://legacy.example.invalid/photo.webp')).toBeNull();
   expect(() => privatePostMediaKey(POST_MEDIA_PREFIX + '../private')).toThrow();
 });
+test('fresh signed URLs are reused per viewer namespace and refreshed on demand', async () => {
+  const calls = [];
+  const client = { storage: { from: () => ({ createSignedUrls: async (keys, lifetime) => {
+    calls.push({ keys, lifetime });
+    return { data: keys.map(path => ({ path, signedUrl: `https://fixture.invalid/${calls.length}/${path}` })), error: null };
+  } }) } };
+  const reference = POST_MEDIA_PREFIX + key;
+  const first = await resolvePostMediaUrls(client, [reference], { namespace: 'viewer-a' });
+  const again = await resolvePostMediaUrls(client, [reference], { namespace: 'viewer-a' });
+  expect(again.get(reference)).toBe(first.get(reference));
+  expect(calls).toHaveLength(1);
+  const other = await resolvePostMediaUrls(client, [reference], { namespace: 'viewer-b' });
+  expect(other.get(reference)).not.toBe(first.get(reference));
+  expect(calls).toHaveLength(2);
+  const forced = await resolvePostMediaUrls(client, [reference], { namespace: 'viewer-a', force: true });
+  expect(forced.get(reference)).not.toBe(first.get(reference));
+  expect(calls).toHaveLength(3);
+});
+
 test('post presentation signs only SD for an ordinary viewer, with trusted premium and own-upload exceptions', async () => {
   for (const premium of [false, true]) {
     const signed = [], owner = key.split('/')[0], viewer = '00000000-0000-4000-8000-000000000002';
@@ -78,9 +97,11 @@ test('multi-image posts sign all items in one batch and downgrade foreign HD ima
       },
     };
     const [displayed] = await presentPosts(client, [post], viewer);
-    expect(calls).toHaveLength(1);
+    expect(calls).toHaveLength(premium ? 2 : 1);
     expect(displayed.media).toHaveLength(3);
-    expect(calls[0].some(path => path.endsWith('-hd.webp'))).toBe(premium);
+    const signedKeys = calls.flat();
+    expect(signedKeys.filter(path => path.endsWith('-sd.webp'))).toHaveLength(3);
+    expect(signedKeys.filter(path => path.endsWith('-hd.webp'))).toHaveLength(premium ? 3 : 0);
     expect(displayed.media.every(item => item.image_url.endsWith(premium ? '-hd.webp' : '-sd.webp'))).toBe(true);
     expect(displayed.media[1].width).toBe(1080);
     expect(displayed.media[1].height).toBe(1350);

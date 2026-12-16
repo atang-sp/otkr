@@ -8,7 +8,7 @@ export async function createPrivatePostStorage(client: Client): Promise<ImageSto
   const bucket = client.storage.from(POST_MEDIA_BUCKET);
   return {
     async upload(key, body) {
-      const { error } = await bucket.upload(key, body, { contentType: 'image/webp', cacheControl: '0', upsert: false });
+      const { error } = await bucket.upload(key, body, { contentType: 'image/webp', cacheControl: '31536000', upsert: false });
       if (error) throw error;
       return POST_MEDIA_PREFIX + key;
     },

@@ -12,7 +12,7 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
-import * as LucideIcons from 'lucide-react-native';
+import { ChevronLeft, ChevronRight, GalleryHorizontalEnd, Images, LayoutGrid, X } from 'lucide-react-native';
 import type { PostMediaItem } from '@otkr/types';
 import { PostImage } from './PostImage';
 import { useLanguage } from './Language';
@@ -129,7 +129,7 @@ function GalleryLightboxContent({
           onPress={onClose}
           className="w-10 h-10 rounded-full bg-zinc-800/90 items-center justify-center"
         >
-          <LucideIcons.X size={20} color="#fff" />
+          <X size={20} color="#fff" />
         </TouchableOpacity>
       </View>
 
@@ -185,7 +185,7 @@ function GalleryLightboxContent({
               justifyContent: 'center',
             }}
           >
-            <LucideIcons.ChevronLeft size={24} color="#fff" />
+            <ChevronLeft size={24} color="#fff" />
           </TouchableOpacity>
         )}
         {activeIndex < items.length - 1 && (
@@ -205,7 +205,7 @@ function GalleryLightboxContent({
               justifyContent: 'center',
             }}
           >
-            <LucideIcons.ChevronRight size={24} color="#fff" />
+            <ChevronRight size={24} color="#fff" />
           </TouchableOpacity>
         )}
       </View>
@@ -338,7 +338,7 @@ function GalleryCarousel({
               justifyContent: 'center',
             }}
           >
-            <LucideIcons.ChevronLeft size={20} color="#fff" />
+            <ChevronLeft size={20} color="#fff" />
           </TouchableOpacity>
         )}
         {carouselIndex < items.length - 1 && (
@@ -358,7 +358,7 @@ function GalleryCarousel({
               justifyContent: 'center',
             }}
           >
-            <LucideIcons.ChevronRight size={20} color="#fff" />
+            <ChevronRight size={20} color="#fff" />
           </TouchableOpacity>
         )}
         <View
@@ -537,7 +537,7 @@ export function PostGallery({ media, preferHd, isDetail = false, compact = false
       {items.length > 1 && !compact && (
         <View className="flex-row items-center justify-between mb-1.5">
           <View className="bg-card border border-border px-2.5 py-0.5 rounded-full flex-row items-center gap-1">
-            <LucideIcons.Images size={12} color="#a1a1aa" />
+            <Images size={12} color="#a1a1aa" />
             <Text className="text-xs text-muted-foreground font-medium">
               {activeMode === 'carousel' ? `${boundedCarouselIndex + 1} / ${items.length}` : `${items.length}`}
             </Text>
@@ -553,12 +553,12 @@ export function PostGallery({ media, preferHd, isDetail = false, compact = false
           >
             {activeMode === 'grid' ? (
               <>
-                <LucideIcons.GalleryHorizontalEnd size={12} color="#e4e4e7" />
+                <GalleryHorizontalEnd size={12} color="#e4e4e7" />
                 <Text className="text-xs text-foreground">{t('Post.switchToCarousel')}</Text>
               </>
             ) : (
               <>
-                <LucideIcons.LayoutGrid size={12} color="#e4e4e7" />
+                <LayoutGrid size={12} color="#e4e4e7" />
                 <Text className="text-xs text-foreground">{t('Post.switchToGrid')}</Text>
               </>
             )}
